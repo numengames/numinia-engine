@@ -115,29 +115,54 @@ Escala 1–10 igual para los dos; «Mejor» es el que puntúa más (o empate); �
 | IA en la creación (GPTInput, Whisper) | 5 | 6 | numinia | media | `frontend/features/ai/components/GPTInput/index.tsx:22` | `AGENTS.md:101` |
 | Licencias del contenido y créditos | 5 | 7 | numinia | media | `THIRD_PARTY_NOTICES.md:3,11-12` | `packages/server/src/apps.ts:17-18` |
 
-## B1-ux — 19 capacidades · media Oncyber 6,8 · media nuestra 6,0 · mejor Oncyber 9 / nosotros 5 / empate 5
+## B1-ux — 19 capacidades · media Oncyber 6,7 · media nuestra 6,1 · mejor Oncyber 9 / nosotros 5 / empate 5
 
 | Capacidad | Oncyber | Nosotros | Mejor | Confianza | Primera evidencia Oncyber | Primera evidencia nuestra |
 |---|---|---|---|---|---|---|
-| Primera impresión y propuesta (¿se entiende en 10 s?) | 7 | 4 | oncyber | baja | `docs/brand/README.md:3` | `apps/plaza/index.html:233` |
-| Tiempo y peso hasta ver algo | 5 | 6 | numinia | baja | — | `AGENTS.md:84` |
+| Primera impresión y propuesta (¿se entiende en 10 s?) *(no cuenta en el total: misma capacidad que «Primera impresión y propuesta (¿se entiende en 10 s?)» (B1b-vivo), que es la que cuenta)* | 7 | 4 | oncyber | baja | `docs/brand/README.md:3` | `apps/plaza/index.html:233` |
+| Tiempo y peso hasta ver algo *(no cuenta en el total: misma capacidad que «Tiempo y peso hasta ver algo» (B1b-vivo), que es la que cuenta)* | 5 | 6 | numinia | baja | — | `AGENTS.md:84` |
 | Acción principal y camino para entrar | 8 | 5 | oncyber | media | `frontend/features/landing-carousel/galleryFlow.test.tsx:379-392` | `docs/extender/teclas.md:10` |
-| Bienvenida y onboarding | 7 | 5 | oncyber | media | `frontend/components/_3DExhibit-v2/ui/Menu/D_Menu/InfoSection/Tips.tsx:6-57` | `apps/plaza/main.ts:323` |
-| Controles PC | 7 | 8 | numinia | media | `docs/KEYBOARD-NAVIGATION.md:3` | `docs/extender/teclas.md:7-13` |
-| Controles móvil | 6 | 7 | numinia | baja | `frontend/components/_3DExhibit-v2/ui/Menu/M_Menu/Joystick.tsx:22` | `apps/plaza/movil.ts:85-89` |
-| Interfaz dentro del mundo | 7 | 7 | empate | baja | `frontend/components/_3DExhibit-v2/ui/Help.tsx:8-18` | `apps/plaza/soltar.ts:102` |
-| Encontrarse con gente | 7 | 7 | empate | baja | `docs/lobby-world-v2.md:240` | `docs/extender/teclas.md:19` |
-| Viajar entre espacios y transiciones | 8 | 5 | oncyber | baja | `docs/travel-animations.md:14-17` | `apps/plaza/ciudad.ts:2` |
-| Carga y error (404) | 8 | 5 | oncyber | media | `frontend/features/landing-carousel/NotFoundPage.tsx:5-19` | `apps/plaza/carga.ts:34` |
+| Bienvenida y onboarding | 6 | 5 | oncyber | media | `frontend/components/_3DExhibit-v2/ui/Menu/D_Menu/InfoSection/Tips.tsx:6-57` | `apps/plaza/main.ts:323` |
+| Controles PC *(no cuenta en el total: misma capacidad que «Controles PC» (B1b-vivo), que es la que cuenta)* | 7 | 8 | numinia | media | `docs/KEYBOARD-NAVIGATION.md:3` | `docs/extender/teclas.md:7-13` |
+| Controles móvil *(no cuenta en el total: misma capacidad que «Controles móvil» (B1b-vivo), que es la que cuenta)* | 6 | 7 | numinia | baja | `frontend/components/_3DExhibit-v2/ui/Menu/M_Menu/Joystick.tsx:22` | `apps/plaza/movil.ts:85-89` |
+| Interfaz dentro del mundo *(no cuenta en el total: misma capacidad que «Interfaz dentro del mundo» (B1b-vivo), que es la que cuenta)* | 7 | 7 | empate | baja | `frontend/components/_3DExhibit-v2/ui/Help.tsx:8-18` | `apps/plaza/soltar.ts:102` |
+| Encontrarse con gente *(no cuenta en el total: misma capacidad que «Encontrarse con gente» (B1b-vivo), que es la que cuenta)* | 7 | 7 | empate | baja | `docs/lobby-world-v2.md:240` | `docs/extender/teclas.md:19` |
+| Viajar entre espacios y transiciones | 8 | 6 | oncyber | baja | `docs/travel-animations.md:14-17` | `apps/plaza/ciudad.ts:2` |
+| Carga y error (404) *(no cuenta en el total: misma capacidad que «Carga y error (404)» (B1b-vivo), que es la que cuenta)* | 7 | 6 | oncyber | media | `frontend/features/landing-carousel/NotFoundPage.tsx:5-19` | `apps/plaza/carga.ts:34` |
 | Textos y voz de marca | 7 | 6 | oncyber | baja | — | `apps/plaza/guia.ts:1` |
-| Diseño visual y coherencia | 8 | 7 | oncyber | baja | `docs/brand/README.md:70-71` | `apps/plaza/index.html:28-29` |
-| Accesibilidad visible | 6 | 6 | empate | baja | `docs/feedback.md:48` | `apps/plaza/menu-ajustes-ui.ts:105` |
+| Diseño visual y coherencia *(no cuenta en el total: misma capacidad que «Diseño visual y coherencia» (B1b-vivo), que es la que cuenta)* | 8 | 7 | oncyber | baja | `docs/brand/README.md:70-71` | `apps/plaza/index.html:28-29` |
+| Accesibilidad visible *(no cuenta en el total: misma capacidad que «Accesibilidad visible» (B1b-vivo), que es la que cuenta)* | 6 | 6 | empate | baja | `docs/feedback.md:48` | `apps/plaza/menu-ajustes-ui.ts:105` |
 | Idiomas | 7 | 5 | oncyber | alta | `frontend/locales/index.ts:1-15` | `packages/feature/src/idioma.ts:8-9` |
-| Descubrimiento de contenido | 8 | 4 | oncyber | media | — | `apps/plaza/mapa.ts:1-2` |
-| Rendimiento percibido en móvil | 5 | 7 | numinia | media | `docs/benchmarks/render-on-demand.md:3-5` | `apps/plaza/perfil-aparato.ts:1-3` |
-| VR desde la persona | 5 | 6 | numinia | baja | `frontend/components/_3DExhibit-v2/ui/ControlPanel/Modals/Extra.tsx:152-156` | `apps/plaza/boton-listo.ts:1` |
+| Descubrimiento de contenido *(no cuenta en el total: misma capacidad que «Descubrimiento de contenido» (B1b-vivo), que es la que cuenta)* | 8 | 4 | oncyber | baja | — | `apps/plaza/mapa.ts:1-2` |
+| Rendimiento percibido en móvil *(no cuenta en el total: misma capacidad que «Rendimiento percibido en móvil» (B1b-vivo), que es la que cuenta)* | 5 | 7 | numinia | media | `docs/benchmarks/render-on-demand.md:3-5` | `apps/plaza/perfil-aparato.ts:1-3` |
+| VR desde la persona *(no cuenta en el total: misma capacidad que «VR desde la persona» (B1b-vivo), que es la que cuenta)* | 5 | 6 | numinia | baja | `frontend/components/_3DExhibit-v2/ui/ControlPanel/Modals/Extra.tsx:152-156` | `apps/plaza/boton-listo.ts:1` |
 | Avisos y errores dentro de la interfaz | 7 | 7 | empate | media | `docs/feedback.md:6` | `apps/plaza/avisos.ts:1` |
-| Avatar: elegir y subir el propio | 7 | 7 | empate | baja | `frontend/locales/en/index.json:286` | `apps/plaza/avatar.ts:107` |
+| Avatar: elegir y subir el propio *(no cuenta en el total: misma capacidad que «Avatar: elegir y subir el propio» (B1b-vivo), que es la que cuenta)* | 7 | 7 | empate | baja | `frontend/locales/en/index.json:286` | `apps/plaza/avatar.ts:107` |
+
+## B1b-vivo — 20 capacidades · media Oncyber 6,0 · media nuestra 6,1 · mejor Oncyber 5 / nosotros 8 / empate 7
+
+| Capacidad | Oncyber | Nosotros | Mejor | Confianza | Primera evidencia Oncyber | Primera evidencia nuestra |
+|---|---|---|---|---|---|---|
+| Primera impresión y propuesta (¿se entiende en 10 s?) | 7 | 5 | oncyber | media | — | — |
+| Tiempo y peso hasta ver algo | 6 | 6 | empate | media | — | — |
+| Bienvenida y onboarding *(no cuenta en el total: misma capacidad que «Bienvenida y onboarding» (B1-ux), que es la que cuenta)* | 7 | 5 | oncyber | baja | `frontend/locales/en/index.json:321` | `apps/plaza/movil.ts:261-270` |
+| Controles PC | 7 | 8 | numinia | media | — | — |
+| Controles móvil | 6 | 7 | numinia | media | — | — |
+| Interfaz dentro del mundo | 7 | 7 | empate | media | — | — |
+| Encontrarse con gente | 7 | 8 | numinia | media | `frontend/features/lobby/LobbyChat.tsx:1240` | — |
+| Carga y error (404) | 8 | 5 | oncyber | media | `frontend/features/landing-carousel/NotFoundPage.tsx:13-14` | — |
+| Diseño visual y coherencia | 8 | 7 | oncyber | media | — | — |
+| Accesibilidad visible | 5 | 7 | numinia | media | — | — |
+| Idiomas *(no cuenta en el total: misma capacidad que «Idiomas» (B1-ux), que es la que cuenta)* | 6 | 6 | empate | media | `frontend/features/lobby/Lobby.tsx:1166` | — |
+| Descubrimiento de contenido *(no es 1:1: solo uno de los dos lo persigue)* | 7 | 3 | oncyber | baja | `frontend/features/content-host/NativeExperienceChrome.test.tsx:307-337` | — |
+| Rendimiento percibido en móvil | 5 | 7 | numinia | media | — | `packages/render/src/power.ts:86-88` |
+| VR desde la persona | 5 | 5 | empate | baja | `frontend/components/_3DExhibit-v2/ui/ControlPanel/Modals/Extra.tsx:152-154` | `apps/plaza/index.html:253` |
+| Avatar: elegir y subir el propio | 7 | 7 | empate | baja | — | — |
+| Pintado en reposo (llamadas de dibujo por segundo, quieto frente a andando) | 3 | 3 | empate | media | — | `packages/render/src/power.ts:86-88` |
+| Recorrido solo con teclado (Tab) | 3 | 5 | numinia | media | — | `apps/plaza/gente.ts:87` |
+| Tamaño de los botones táctiles | 5 | 7 | numinia | alta | — | — |
+| Entrada de una IA con navegador (bloqueo por User-Agent) *(no es 1:1: solo uno de los dos lo persigue)* | 3 | 7 | numinia | media | `frontend/middleware.ts:33-34` | — |
+| Crear un mundo (Studio de Oncyber frente a modo construir) | 7 | 7 | empate | baja | — | — |
 
 ## B2-ia — 19 capacidades · media Oncyber 5,0 · media nuestra 6,9 · mejor Oncyber 4 / nosotros 12 / empate 3
 
@@ -150,15 +175,15 @@ Escala 1–10 igual para los dos; «Mejor» es el que puntúa más (o empate); �
 | Skills y flujo para agentes que programan el repo | 5 | 7 | numinia | media | `.claude/skills/ralph/prd.json:2-3` | `AGENTS.md:133-149` |
 | CLI y acceso programático para quien edita un mundo | 6 | 8 | numinia | media | `scripts/world-cli.mjs:265` | `packages/cli/README.md:1-10` |
 | IA que ayuda a construir desde el editor (caja de texto o voz) | 4 | 6 | numinia | media | `frontend/pages/api/_v2/ai/getIntent.ts:142` | `packages/agent/src/mente.ts:1-12` |
-| IAs que viven en el mundo (cuerpo / verbos / topes) | 1 | 8 | numinia | media | `frontend/pages/api/_v2/ai/getScript.ts:4-12` | `packages/agent/README.md:3-16` |
-| Nota para IAs de cada mundo (qué construir / estilo / qué no tocar) | 2 | 8 | numinia | media | `frontend/components/seo/SpaceSummary.tsx:43-75` | `plantillas/taller/aventura/LEEME-IA.md:1-8` |
+| IAs que viven en el mundo (cuerpo / verbos / topes) *(no es 1:1: solo uno de los dos lo persigue)* | 1 | 8 | numinia | media | `frontend/pages/api/_v2/ai/getScript.ts:4-12` | `packages/agent/README.md:3-16` |
+| Nota para IAs de cada mundo (qué construir / estilo / qué no tocar) *(no es 1:1: solo uno de los dos lo persigue)* | 2 | 8 | numinia | media | `frontend/components/seo/SpaceSummary.tsx:43-75` | `plantillas/taller/aventura/LEEME-IA.md:1-8` |
 | Botón «copiar para IA» (de la persona a su agente) | 6 | 2 | oncyber | media | `frontend/features/docs/CopyPromptButton.tsx:14-22` | `packages/server/src/server.ts:409-414` |
-| Percepción en texto y verbos simples para un agente que juega | 1 | 8 | numinia | alta | `frontend/content/docs/multiplayer.md:30` | `packages/agent/src/mcp-mundo.ts:400-560` |
-| Texto no fiable fuera de las instrucciones y sin claves de administrador | 4 | 8 | numinia | media | `frontend/pages/api/_v2/ai/getIntent.ts:146` | `packages/agent/src/index.ts:161` |
-| Estado de la pantalla legible por máquinas (data-machine / data-state) | 7 | 5 | oncyber | media | `docs/state-machines.md:9-16` | `apps/plaza/main.ts:1050` |
+| Percepción en texto y verbos simples para un agente que juega *(no es 1:1: solo uno de los dos lo persigue)* | 1 | 8 | numinia | alta | `frontend/content/docs/multiplayer.md:30` | `packages/agent/src/mcp-mundo.ts:400-560` |
+| Texto no fiable fuera de las instrucciones y sin claves de administrador *(no es 1:1: solo uno de los dos lo persigue)* | 4 | 8 | numinia | media | `frontend/pages/api/_v2/ai/getIntent.ts:146` | `packages/agent/src/index.ts:161` |
+| Estado de la pantalla legible por máquinas (data-machine / data-state) *(no cuenta en el total: misma capacidad que «Máquinas de estado y señales legibles por pruebas y agentes» (B3-proceso), que es la que cuenta)* | 7 | 5 | oncyber | media | `docs/state-machines.md:9-16` | `apps/plaza/main.ts:1050` |
 | Navegación con teclado | 5 | 8 | numinia | media | `docs/KEYBOARD-NAVIGATION.md:3` | `docs/extender/teclas.md:3-5` |
 | Lectores de pantalla / ARIA / avisos (role=alert / regiones vivas) | 6 | 7 | empate | baja | `frontend/features/lobby/AvatarCarousel.tsx:657-658` | `apps/plaza/index.html:246` |
-| Camino accesible obligatorio por cada verbo (spoken / announce / card) | 3 | 8 | numinia | alta | — | `packages/feature/src/index.ts:7-9` |
+| Camino accesible obligatorio por cada verbo (spoken / announce / card) *(no es 1:1: solo uno de los dos lo persigue)* | 3 | 8 | numinia | alta | — | `packages/feature/src/index.ts:7-9` |
 | Traducciones de la interfaz y de los textos | 7 | 6 | oncyber | media | `frontend/locales/README.md:3` | `packages/feature/src/idioma.ts:1-6` |
 | Superficie HTTP del servidor para máquinas (estado / manifiesto / rutas) | n/a | 8 | numinia | media | `AGENTS.md:35` | `packages/server/src/server.ts:368-417` |
 | Formato de contenido del mundo que una máquina puede validar | 6 | 7 | empate | media | `frontend/utils/worldContent/componentSchemas.ts:32-107` | `docs/extender/puertas-botones-y-cosas-que-se-cogen.md:27-34` |
@@ -176,7 +201,7 @@ Escala 1–10 igual para los dos; «Mejor» es el que puntúa más (o empate); �
 | Bot de revisión de PR (CodeRabbit) | 6 | 2 | oncyber | media | `.coderabbit.yaml:5-11` | `CONTRIBUTING.md:47` |
 | Rigor de TypeScript | 4 | 7 | numinia | alta | `frontend/tsconfig.json:7-10` | `tsconfig.json:8` |
 | Trinquete de errores conocidos | 7 | 7 | empate | media | `frontend/scripts/type-ratchet.mjs:2-20` | `tools/tipos.ts:1-14` |
-| Tamaño y forma de los ficheros | 4 | 7 | numinia | alta | — | — |
+| Tamaño y forma de los ficheros | 4 | 6 | numinia | media | — | — |
 | Duplicación e higiene (TODO, trazas, escapes) | 4 | 7 | numinia | media | — | `AGENTS.md:61` |
 | Bancos de rendimiento y cómo se publican | 6 | 8 | numinia | media | `docs/lobby-world-v2.md:232-236` | `limits.json:5` |
 | Honestidad sobre lo que no se midió | 7 | 8 | numinia | media | `docs/lobby-world-v2.md:252-253` | `test/limits.test.ts:56` |
@@ -191,5 +216,5 @@ Escala 1–10 igual para los dos; «Mejor» es el que puntúa más (o empate); �
 | Triage de avisos y licencias de terceros | 7 | 7 | empate | media | `docs/dependency-triage.md:3,29-30` | `REUSE.toml:1-5` |
 | Seguridad en el proceso (CI de seguridad, secretos, avisos) | 7 | 8 | numinia | media | `.github/workflows/security-regression.yml:1,21-29,47` | `.github/workflows/secrets.yml:7-22` |
 | Versiones y publicación | 4 | 8 | numinia | alta | `package.json:3` | `docs/VERSIONES.md:3-23` |
-| Guía de marca e interfaz como contrato | 7 | 4 | oncyber | baja | `docs/brand/README.md:1,19,64,84` | `AGENTS.md:26-30` |
+| Guía de marca e interfaz como contrato | 7 | 5 | oncyber | baja | `docs/brand/README.md:1,19,64,84` | `AGENTS.md:26-30` |
 | Máquinas de estado y señales legibles por pruebas y agentes | 7 | 5 | oncyber | media | `docs/state-machines.md:9-16` | `AGENTS.md:69-75` |

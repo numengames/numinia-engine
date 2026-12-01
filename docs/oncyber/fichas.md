@@ -20,8 +20,9 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** Medio día a un día · **Riesgo:** Un umbral mal puesto corta a quien está en un wifi lento: primero medirlo con un cliente de prueba que no lee
   **Hecho cuando:** Test con un socket que no drena: la memoria del servidor queda acotada y se cierra con el motivo / el enjambre normal (tools/swarm.sh 1000 30) sigue con 0 caídas
 
-### K3 — Medir cuánto está quieta la plaza: cuadros dibujados y saltados en el informe de sesión
+### K3 — Medir cuánto está quieta la plaza (cuadros dibujados y saltados en el informe de sesión) y averiguar por qué un móvil quieto dibuja 30 cuadros/s y no 12
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
+**Qué:** Medido en vivo (B1b, móvil emulado 390×844, 10 s quieto): 60 rAF/s y 30 cuadros dibujados/s, cuando el diseño dice 12 en reposo (`packages/render/src/power.ts:87`). Deciden si se dibuja `apps/plaza/main.ts:927-930` (`active`, `shouldDraw`) y `busy()` en `packages/render/src/index.ts:1871`. Primero el informe de sesión cuenta cuadros dibujados y saltados; con eso, encontrar qué mantiene despierto el dibujo (sin comprobar: una animación continua del mundo de pruebas) y arreglarlo, o escribir por qué tiene que ser así. Hecho cuando, además: un móvil quieto 10 s en la plaza dibuja como mucho 12 cuadros/s, con un e2e que lo mide.
 - **A3-render-03** (A3-render). **Qué:** Medir cuánto está quieta nuestra plaza real (dibujados y saltados en el informe de sesión)
   **De Oncyber:** frontend/components/_3DExhibit-v2/three/utils/renderDemand.js:1-29 / docs/benchmarks/render-on-demand.md:129-132 (ellos admiten que no saben cuántas veces están quietas las salas reales)
   **Por qué es mejor:** Antes de copiar el render bajo demanda hay que saber cuánto ahorraría. Nosotros ya contamos dibujados y saltados (packages/render/src/power.ts:67,108-110,179) pero no los vi en el informe de sesión (apps/plaza/main.ts:855-858).
@@ -38,6 +39,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño M.
   **Aquí:** packages/server/src/llms-mundo.ts nuevo (capa server de tools/layers.json) que arma el texto desde las rutas y desde leeme-ia.ts / ruta nueva en packages/server/src/server.ts junto a :409-414 y añadida a la lista del 404 en :446 / prueba test/llms-mundo.test.ts al estilo de test/leeme-ia.test.ts / pieza reutilizable por cualquier mundo (R-1) y sin claves
   **Coste:** medio día · **Riesgo:** bajo: solo lista rutas ya públicas; no listar /metrics ni nada con datos de personas
   **Hecho cuando:** GET /llms.txt responde 200 text/plain de 4 KiB o menos y una prueba falla si la lista de rutas del 404 y la del índice difieren
+  **Verificación:** duplicada de A4-datos-06 (Misma idea que la adopción del lote A; hacerla una sola vez. No se descarta ninguna de las dos. Además /leeme-ia por mundo ya existe y /status ya dice leemeIA)
 - **A4-datos-06** (A4-datos). **Qué:** Ficha del mundo legible por IA servida por el propio mundo en una URL conocida (`/llms.txt`)
   **De Oncyber:** `docs/seo.md:35,36` (sitemap y `/llms.txt` para asistentes de IA) / `frontend/pages/api/docs/raw.ts` (documentos en bruto)
   **Por qué es mejor:** Hoy `llms.txt` es del repositorio (`llms.txt:7`) y la nota `aventura/LEEME-IA.md` solo la entrega el puente MCP (`docs/extender/leeme-ia.md`): un mundo en marcha no se presenta a una IA que no tenga el puente (búsqueda de `llms` en `packages/server/src` y `apps/plaza` sin resultados). Principio 1: nativo para IA.
@@ -81,6 +83,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
 
 ### K8 — Página de «no encontrado» para personas, con salida a la entrada y sin quitar el JSON de los agentes
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
+**Qué:** Una ruta que no existe responde 404 también a una persona: si pide `text/html`, una página corta con el nombre del mundo y un enlace a la entrada; un agente sigue recibiendo el JSON con la lista de puertas (`packages/server/src/server.ts:446`). Medido en vivo (B1b-02): el servidor del motor ya da 404, pero en JSON; el de desarrollo (vite) da 200 y carga el mundo. El aviso de «no llego al servidor» va en U1.
 - **B1-01** (B1-ux). **Qué:** Página de «no encontrado» para personas, con salida a la puerta de entrada, sin quitar el JSON que leen los agentes
   **De Oncyber:** `frontend/features/landing-carousel/NotFoundPage.tsx:5-19` (la 404 es la propia portada con título «Could not find “…” · oncyber» y `noindex`); `frontend/features/landing-carousel/galleryFlow.test.tsx:379-392` (prueba: «Jump In» desde la 404 abre el recibidor); `frontend/pages/_error.js:1-16`
   **Por qué es mejor:** Hoy una ruta mala devuelve solo `{"error":"no existe GET /no-existe-b1","hay":[…]}` en texto crudo, sin diseño y sin botón de vuelta (`packages/server/src/server.ts:446`; (captura del estudio). Es perfecto para un agente e ilegible para una persona
@@ -97,16 +100,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** Bajo: una frase por acción y una prueba · **Riesgo:** Tocar la tabla única de teclas (`docs/extender/teclas.md:7-13`): la prueba de teclas repetidas debe seguir verde
   **Hecho cuando:** Con el idioma en español, 0 palabras en inglés en el panel (captura) y la prueba de pares en verde
 
-### K10 — La tira «Suelta para subir…» no asoma por el borde mientras no se arrastra nada
-Estado en la cola: pendiente · desatendible: sí · tamaño S.
-- **B1-05** (B1-ux). **Qué:** La tira clara de «Suelta para subir…» que asoma unos 9 px por el borde inferior debe quedar fuera de pantalla mientras no se arrastra nada
-  **De Oncyber:** (reforzar en nosotros; defecto visto en las capturas de los dos tamaños; en Oncyber no comprobado)
-  **Por qué es mejor:** En PC y en móvil se ve una tira clara abajo a la izquierda (captura del estudio) y (captura del estudio); es el rótulo «Suelta para subir tu modelo, imagen, vídeo o sonido» (`apps/plaza/soltar.ts:102`), medido en y=835..870 con la pantalla de 844 de alto
-  **Aquí:** En `apps/plaza/soltar.ts` esconder la capa (`visibility:hidden`) hasta el evento `dragenter`; prueba de DOM: sin arrastrar nada, el rótulo no es visible
-  **Coste:** Muy bajo · **Riesgo:** Que al esconderlo deje de anunciarse a lectores de pantalla: comprobar que el aviso solo se lee al arrastrar
-  **Hecho cuando:** Capturas de 1440×900 y de 390×844 sin la tira; prueba de DOM en verde
-
-### K11 — Todo botón con nombre accesible (hoy 25 de 309 sin nombre)
+### K10 — Todo botón con nombre accesible (hoy 25 de 309 sin nombre)
 Estado en la cola: pendiente · desatendible: sí · tamaño M.
 - **B1-07** (B1-ux). **Qué:** Todo botón con nombre accesible: bajar de 25 sobre 309 botones sin nombre a 0 en el DOM del mundo cargado
   **De Oncyber:** (reforzar en nosotros) Oncyber cuenta 346 `aria-label` y 258 `role=` en su `frontend/` (grep bruto de esta sesión, sin pruebas de por medio; no comprobado en vivo)
@@ -115,7 +109,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño M.
   **Coste:** Bajo a medio, según cuántos sean del motor y cuántos de un mundo concreto · **Riesgo:** Que parte de los 25 los añada el mundo y no el motor: hay que separarlos antes de contar
   **Hecho cuando:** Botones sin nombre = 0 en la prueba; la lista de fallos impresa si no
 
-### K12 — Elegir el lado del joystick (zurdos) en Controles
+### K11 — Elegir el lado del joystick (zurdos) en Controles
 Estado en la cola: pendiente · desatendible: sí · tamaño M.
 **Qué:** Un ajuste en «Controles» para poner el joystick a la derecha y la acción grande a la izquierda (zurdos); se guarda como el resto de ajustes y no cambia nada para quien no lo toca.
 - **A3-render-08** (A3-render). **Qué:** Ajuste del lado del joystick (zurdos)
@@ -130,8 +124,9 @@ Estado en la cola: pendiente · desatendible: sí · tamaño M.
   **Aquí:** Ajuste `controles.ladoJoystick` en la sección «Controles» de `apps/plaza/menu-ajustes-ui.ts`, aplicado en `apps/plaza/movil.ts` (espejo de joystick, «Saltar», «···» y «Chat»); coherente con D-027 (móvil para jugar)
   **Coste:** Medio: hay que decidir qué pasa con «Saltar» y el minimapa al espejar · **Riesgo:** Que la mano tape el mundo: solo se sabe con un móvil real
   **Hecho cuando:** Con el ajuste en «derecha», a 390×844 ningún botón se solapa (captura) y una persona zurda anda y salta sin cambiar de agarre (prueba con aparato real)
+  **Verificación:** duplicada de A3-render-08 (Misma idea que la adopción del lote A; hacerla una sola vez. No se descarta ninguna de las dos. En Oncyber el ajuste existe)
 
-### K13 — Errores de la GPU a la vista (máximo 20 distintos)
+### K12 — Errores de la GPU a la vista (máximo 20 distintos)
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **A3-render-01** (A3-render). **Qué:** Escuchar los errores de la GPU y ponerlos a la vista (máximo 20 distintos)
   **De Oncyber:** frontend/components/_3DExhibit-v2/three/renderer.js:206-231 (uncapturederror; máximo 20; marca data-renderer) / docs/webgpu-port.md:31 (más de 8 buffers de vértices en un pipeline deja el cuadro entero negro)
@@ -140,7 +135,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** Medio día; sin dependencias nuevas. · **Riesgo:** Bajo: solo observa. Que el texto de los errores no salga del navegador sin filtrar.
   **Hecho cuando:** Prueba unitaria con un dispositivo falso que emite 25 errores distintos: se guardan 20 y el contador sigue subiendo. En el banco de Quest, un pipeline inválido forzado aparece en window.__numinia.
 
-### K14 — `/status` dice la versión del cable
+### K13 — `/status` dice la versión del cable
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **A1-08** (A1-arquitectura). **Qué:** Que `/status` diga la versión del cable para que un cliente o una IA vea la incompatibilidad antes de conectar
   **De Oncyber:** `multiplayer/src/world/server.ts:418` (`/lobby/health` devuelve `lobbyProtocol: 2`); `multiplayer/protocol/lobby-v2.js:4`
@@ -149,7 +144,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** 1 hora · **Riesgo:** Que algún cliente rechace un campo nuevo (es aditivo: `AGENTS.md`, sección Autonomy, permite campos nuevos)
   **Hecho cuando:** Test de `/status` que comprueba `cable === WIRE_FORMAT`; `npm run gates` verde
 
-### K15 — Un solo lector de cuerpos JSON para las rutas HTTP, con tope y un formato de error
+### K14 — Un solo lector de cuerpos JSON para las rutas HTTP, con tope y un formato de error
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **A1-03** (A1-arquitectura). **Qué:** Una sola puerta para cuerpos JSON de las rutas HTTP: un lector con tope, un formato de error
   **De Oncyber:** `frontend/utils/rpc/server.ts:46` (puerta única), `:57-58` (solo POST), `:104` (validación), `:108-112` / `:141-147` / `:166-170` (errores tipados)
@@ -158,7 +153,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** 0,5 día · **Riesgo:** Cambiar sin querer el mensaje de error que ya leen las IAs
   **Hecho cuando:** Los tests existentes (`test/agentes-http.test.ts`, `test/apps.test.ts`) siguen verdes sin cambios; test nuevo del lector (tope, JSON roto, cuerpo vacío); desaparecen 4 copias
 
-### K16 — Regla escrita de dónde sale cada mensaje, y error en línea con `role="alert"`
+### K15 — Regla escrita de dónde sale cada mensaje, y error en línea con `role="alert"`
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **B1-03** (B1-ux). **Qué:** Regla escrita de dónde sale cada mensaje (junto a lo que falló / diálogo solo si hay que decidir / aviso solo para lo hecho en segundo plano), con un error en línea con `role="alert"`
   **De Oncyber:** `docs/feedback.md:6-8` (la regla), `:24` (nunca `alert()`), `:48` (error en línea con `role="alert"`); ellos mismos admiten que la mayoría de pantallas aún no la cumple (`docs/feedback.md:103-104`)
@@ -167,7 +162,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** Muy bajo: un documento y una prueba · **Riesgo:** Que la regla quede en papel, como les ha pasado a ellos (`docs/feedback.md:103-104`)
   **Hecho cuando:** Prueba de `alert(` en verde, el `confirm(` de `apps/plaza/enlaces.ts:39` sustituido por un diálogo propio y, en las dos revisiones de PR siguientes, ningún aviso nuevo fuera de `avisos.ts`
 
-### K17 — Trabajo pesado troceado en tramos de unos 3 ms
+### K16 — Trabajo pesado troceado en tramos de unos 3 ms
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **A3-render-07** (A3-render). **Qué:** Trabajo troceado en tramos de unos 3 ms para cargas pesadas
   **De Oncyber:** frontend/features/lobby/slicedWork.ts:11,13 (SLICE_MS = 3; generadores con yield: la construcción de fondo se queda por debajo del presupuesto del cuadro) / frontend/components/_3DExhibit-v2/three/utils/lobbyWorldDeparture.ts:497-500,556-559 (finishInSlices)
@@ -176,7 +171,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** Un día. · **Riesgo:** Bajo.
   **Hecho cuando:** tools/medir-entrada.mjs: cuadros perdidos (más de 50 ms según docs/MEDIDAS.md:159-196) durante la carga, antes y después.
 
-### K18 — Medir y publicar cuánto texto recibe un agente al mirar, en el peor caso
+### K17 — Medir y publicar cuánto texto recibe un agente al mirar, en el peor caso
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **B2-ia-02** (B2-ia). **Qué:** Medir y publicar cuánto texto recibe un agente en una llamada a mirar en el peor caso (limits.json y docs/FICHA-TECNICA.md)
   **De Oncyber:** hueco propio visto al compararlo con frontend/features/docs/content.ts:118-186: su llms-full.txt es un texto cerrado de 16517 B medido con curl y cualquiera puede presupuestar su lectura
@@ -185,7 +180,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** medio día · **Riesgo:** bajo: si el número sale grande se abre una fila de recorte y no se cambia mirar sin decisión
   **Hecho cuando:** limits.json trae la clave con value y test y la prueba falla si mirar crece por encima del tope
 
-### K19 — Cada límite medido dice lo que no prueba y el intento que falló
+### K18 — Cada límite medido dice lo que no prueba y el intento que falló
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 **Qué:** Cada límite medido de `limits.json` y `docs/FICHA-TECNICA.md` lleva una frase de lo que esa medida no demuestra y, si lo hubo, el intento que no salió («se probó N y falló a M»); donde no hay corrida se escribe «no demostrado».
 - **A2-12** (A2-red). **Qué:** Campo «no prueba» en cada límite medido, con una frase de lo que esa medida no demuestra
@@ -201,7 +196,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** S · **Riesgo:** Ensuciar el esquema de `limits.json` y los lectores que lo leen (`docs/FICHA-TECNICA.md`)
   **Hecho cuando:** Todo límite `estimated` con un intento fallido conocido lo enlaza; `npm test` en verde
 
-### K20 — Declarar lo que NO viaja en el zip del mundo
+### K19 — Declarar lo que NO viaja en el zip del mundo
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **A4-datos-03** (A4-datos). **Qué:** Declarar en `mundo.json` y en la página de la copia lo que NO viaja en el zip (claves, sesiones, lo que se añada)
   **De Oncyber:** `docs/space-export.md:29-32,69` (lista honrada de lo excluido y de lo que puede romperse) / `frontend/features/studio/export/spaceExport.ts:11,26` (versión del export; rechaza las desconocidas)
@@ -210,7 +205,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** S: menos de un día · **Riesgo:** Bajo. Hay que cuidar que la lista no contenga el valor de ninguna clave, solo su nombre.
   **Hecho cuando:** Prueba que compara `excluye` con `PARTES` y confirma que `claves.env` figura y no viaja
 
-### K21 — Presupuesto de memoria de GPU por imagen y por mundo, medido al subir
+### K20 — Presupuesto de memoria de GPU por imagen y por mundo, medido al subir
 Estado en la cola: pendiente · desatendible: sí · tamaño M.
 - **A4-datos-04** (A4-datos). **Qué:** Presupuesto de memoria de GPU decodificada por imagen y por mundo, medido al subir y publicado
   **De Oncyber:** `docs/plans/template-compression.md:35,40` (tabla de memoria por tamaño de textura; 101 imágenes a 1024x1024 hasta unos 565 MB según el doc)
@@ -219,7 +214,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño M.
   **Coste:** M: 1 a 3 días con prueba y límites · **Riesgo:** La cifra es una estimación, no una medida: hay que marcarla `estimated`. Riesgo de rechazar imágenes legítimas si el tope se fija a ojo: empezar solo informando, sin rechazar.
   **Hecho cuando:** Prueba unitaria contra la fórmula; en aparato real, memoria de GPU de una escena con N imágenes frente a la estimación (no comprobado: sin aparato)
 
-### K22 — Proxy de red mala con semilla para el enjambre
+### K21 — Proxy de red mala con semilla para el enjambre
 Estado en la cola: pendiente · desatendible: sí · tamaño M.
 - **A2-06** (A2-red). **Qué:** Proxy de red mala con semilla (retardo / jitter / reordenado / paradas) para el enjambre
   **De Oncyber:** multiplayer/loadtest/quic-impairment.cjs:43-46 (50 ms / 20 ms de jitter / 2 % de pérdida / 10 % de reordenado / semilla 27 / solo loopback)
@@ -228,7 +223,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño M.
   **Coste:** 1 o 2 días · **Riesgo:** Parecerse poco a una red móvil real
   **Hecho cuando:** Contador de correcciones del cliente (packages/client/src/index.ts:304) y hueco de snapshots p99 bajo el proxy / misma semilla = mismo resultado
 
-### K23 — Que el README no pueda declarar otra versión que `package.json`
+### K22 — Que el README no pueda declarar otra versión que `package.json`
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **B2-ia-06** (B2-ia). **Qué:** Que el README no pueda mentir: una comprobación de que no declara una versión distinta de package.json
   **De Oncyber:** docs/seo.md:110-130 comprobación automática de lo que se publica
@@ -237,7 +232,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** 1 hora · **Riesgo:** ninguno
   **Hecho cuando:** la prueba falla si README y package.json discrepan
 
-### K24 — Trinquete de ficheros de más de 1000 líneas
+### K23 — Trinquete de ficheros grandes: más de 1000 líneas o de 60 kB
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **B3-proceso-06** (B3-proceso). **Qué:** Una puerta que cuente los ficheros de código con más de 1000 líneas y no deje crecer la lista ni entrar otro (trinquete)
   **De Oncyber:** `frontend/features/studio/EditWorldMenu/context/WorldEditContext.tsx:1` (4007 líneas) y otros 49 ficheros de más de 1000 líneas en su `src` (recuento propio): lo que pasa sin una puerta así
@@ -245,8 +240,9 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Aquí:** `tools/ficheros-grandes.mjs` nuevo (fuera de las capas) llamado desde `tools/gates.mjs` con el patrón `gate(...)` de `tools/gates.mjs:20-21` y lista inicial de los 4 (`packages/render/src/index.ts` 1929, `packages/feature/src/index.ts` 1297, `apps/plaza/constructor.ts` 1162, `apps/plaza/main.ts` 1089) + prueba en `test/`
   **Coste:** S · **Riesgo:** Partir ficheros por cumplir y no por claridad; el tope de 1000 es elección nuestra, no medida
   **Hecho cuando:** Nº de ficheros de más de 1000 líneas ≤ 4 dentro de 3 meses y ninguno nuevo
+  **Verificación:** otro: los 4 ficheros se confirman (render/index.ts 1930, feature/index.ts 1298, apps/plaza/constructor.ts 1163, apps/plaza/main.ts 1090), pero nuestras líneas son densas (74 bytes por línea frente a 31 en Oncyber) y 9 ficheros pasan de 60 kB: la puerta debería contar también bytes (La métrica de líneas favorece a un código de líneas largas)
 
-### K25 — Trinquete de tipos por fichero y código de error
+### K24 — Trinquete de tipos por fichero y código de error
 Estado en la cola: pendiente · desatendible: sí · tamaño S.
 - **B3-proceso-03** (B3-proceso). **Qué:** Que nuestro trinquete de tipos distinga el código de error (clave fichero + código TS) y solo pueda bajar por entrada, como el de ellos
   **De Oncyber:** `frontend/scripts/type-ratchet.mjs:2-20` (clave y regla) y `frontend/scripts/type-baseline.json:2` (404 errores en 225 ficheros, recuento propio)
@@ -255,16 +251,7 @@ Estado en la cola: pendiente · desatendible: sí · tamaño S.
   **Coste:** S · **Riesgo:** Cambiar el formato de `tools/tipos-permitidos.json` pisa ramas abiertas que lo editen; hacer la migración en un solo PR
   **Hecho cuando:** Prueba nueva en `test/tipos.test.ts` que falla al cambiar un error por otro de distinto código en un fichero ya permitido
 
-### K26 — Plantilla de PR con «Cómo probarlo»
-Estado en la cola: pendiente · desatendible: sí · tamaño S.
-- **B3-proceso-10** (B3-proceso). **Qué:** Añadir a la plantilla de PR una sección «Cómo probarlo» (comando o enlace) además de «How it was checked»
-  **De Oncyber:** `.github/pull_request_template.md:5` («Try it») y `.github/pull_request_template.md:12` («Validation»)
-  **Por qué es mejor:** Su plantilla separa cómo probarlo a mano de qué se validó; la nuestra solo pide lo segundo (`.github/PULL_REQUEST_TEMPLATE.md:9-25`). 27 de 69 PR suyos rellenan «Try it» y 65 «Validation» (recuento propio por API)
-  **Aquí:** `.github/PULL_REQUEST_TEMPLATE.md` (se sube con la puerta, D-103, junto con B3-proceso-04); no es un paquete
-  **Coste:** S · **Riesgo:** Sección que se rellena con «n/a» sin pensar
-  **Hecho cuando:** PR de personas con «Cómo probarlo» no vacío (objetivo propuesto: 80 %)
-
-### K27 — Bajar por trozos los errores de tipos conocidos
+### K25 — Bajar por trozos los errores de tipos conocidos
 Estado en la cola: pendiente · desatendible: sí · tamaño L.
 - **B3-proceso-11** (B3-proceso). **Qué:** Plan por trozos para bajar los errores de tipos conocidos (hoy 287 en 127 ficheros), empezando por `test/` (131) y luego `packages/render` (93)
   **De Oncyber:** `frontend/scripts/type-ratchet.mjs:2-20` (la misma disciplina: la base solo baja) y `frontend/scripts/type-baseline.json:2` (suya: 404, con `strict: false`, no comparable)
@@ -272,6 +259,24 @@ Estado en la cola: pendiente · desatendible: sí · tamaño L.
   **Aquí:** `tools/tipos-permitidos.json` y `tools/tipos.ts --fijar` tras cada trozo; `test/` no es capa; `packages/render` es la capa `render` de `tools/layers.json` (solo habla con `relieve`)
   **Coste:** L: 287 entradas, hechas por trozos de un turno · **Riesgo:** Arreglar tipos tocando `packages/render` puede cambiar comportamiento: pasar la huella y las pruebas de cada trozo
   **Hecho cuando:** Total de `tools/tipos-permitidos.json` menor cada semana; objetivo propuesto: `test/` a 0
+
+### K26 — Pista de cómo andar en la primera visita (teclas en PC, «Mueve el joystick» en móvil), que se va al primer paso
+Estado en la cola: pendiente · desatendible: sí · tamaño S.
+- **B1b-01** (B1b-vivo). **Qué:** Pista de movimiento en la primera visita: tarjeta de teclas en PC («Camina con W A S D», girar, saltar, correr, H para todas) y «Mueve el joystick para empezar» en móvil, que se retira al primer movimiento
+  **De Oncyber:** frontend/locales/en/index.json:321 (MOVE_JOYSTICK_TO_START) y :365 (SEE_ALL_CONTROLS); (captura del estudio); (captura del estudio)
+  **Por qué es mejor:** En mis capturas Oncyber explica cómo moverse en el primer segundo; en nuestro PC no hubo ninguna pista en 8 s y en móvil solo «Arrastra para mirar» durante 5 s (ya se había ido a los 8 s y es aria-hidden)
+  **Aquí:** apps/plaza (raíz de composición, tools/layers.json:2-3): ampliar la pista de una sola vez de apps/plaza/movil.ts:261-270 con «cómo andar» y añadir una tarjeta equivalente en PC; recordar «ya vista» en localStorage; texto por la capa de idioma que ya hay y anunciado en la zona viva
+  **Coste:** unas 3 horas · **Riesgo:** bajo: molestar a quien ya sabe; se retira al primer movimiento y no vuelve
+  **Hecho cuando:** Prueba con persona nueva: segundos hasta el primer movimiento; e2e: la tarjeta existe a los 3 s y desaparece al pulsar W
+
+### K27 — Contador «N aquí» en el botón Gente
+Estado en la cola: pendiente · desatendible: sí · tamaño S.
+- **B1b-03** (B1b-vivo). **Qué:** Contador «N aquí» visible junto al nombre del mundo o en el botón Gente
+  **De Oncyber:** frontend/features/lobby/Lobby.tsx:1190 (`${population} here`) y :1215; (captura del estudio)
+  **Por qué es mejor:** En Oncyber se ve de un vistazo que hay gente; en el nuestro la gente solo está dentro del panel Gente («Aquí ahora · 1 persona») y del minimapa
+  **Aquí:** apps/plaza/gente-puerta.ts (botón Gente; raíz de composición): insignia con el recuento que ya llega por el área de interés (la lista de gente que te llega); no pinta nada nuevo en el mundo; recuento también en el aria-label
+  **Coste:** unas 2 horas · **Riesgo:** bajo
+  **Hecho cuando:** e2e con dos pestañas: la insignia pasa de 0 a 1 en menos de 2 s y el aria-label cambia
 
 ### K28 — Reposo profundo en móvil (1–2 cuadros/s) con una lista explícita de lo que sigue moviéndose
 Estado en la cola: espera a K3 · desatendible: no · tamaño M.
@@ -282,7 +287,28 @@ Estado en la cola: espera a K3 · desatendible: no · tamaño M.
   **Coste:** Dos días: lo difícil es la lista de fuentes continuas, no el bucle. · **Riesgo:** Alto en percepción: una fuente olvidada deja el mundo congelado. Su regla «when in doubt, draw» (renderDemand.js:13) es la guía.
   **Hecho cuando:** Banco de la plaza quieta en móvil con CPU ×4 (como tools/medir-entrada.mjs): cuadros dibujados en 10 s de reposo; el contador de A3-render-03 en sesiones reales; cero quejas de mundo congelado.
 
-### K29 — `data-estado` en la raíz de cada máquina de estados de la página, y e2e que esperan al estado
+### K29 — Encontrar y quitar la tira clara de abajo a la izquierda del mundo en PC (no es la de «Suelta para subir…»)
+Estado en la cola: pendiente · desatendible: no · tamaño S.
+- **B1-05** (B1-ux). **Qué:** La tira clara de «Suelta para subir…» que asoma unos 9 px por el borde inferior debe quedar fuera de pantalla mientras no se arrastra nada
+  **De Oncyber:** (reforzar en nosotros; defecto visto en las capturas de los dos tamaños; en Oncyber no comprobado)
+  **Por qué es mejor:** En PC y en móvil se ve una tira clara abajo a la izquierda (captura del estudio) y (captura del estudio); es el rótulo «Suelta para subir tu modelo, imagen, vídeo o sonido» (`apps/plaza/soltar.ts:102`), medido en y=835..870 con la pantalla de 844 de alto
+  **Aquí:** En `apps/plaza/soltar.ts` esconder la capa (`visibility:hidden`) hasta el evento `dragenter`; prueba de DOM: sin arrastrar nada, el rótulo no es visible
+  **Coste:** Muy bajo · **Riesgo:** Que al esconderlo deje de anunciarse a lectores de pantalla: comprobar que el aviso solo se lee al arrastrar
+  **Hecho cuando:** Capturas de 1440×900 y de 390×844 sin la tira; prueba de DOM en verde
+  **Verificación:** desatendible: sí → no (La causa no está en soltar.ts: un turno que no ve la página no puede arreglarlo; primero hay que identificar el elemento en el DOM del mundo)
+  **Verificación:** otro: reformular como «identificar y ocultar la tira clara de abajo a la izquierda»; el defecto es real (se ve en la captura) (La premisa de la causa no se sostiene en el código)
+
+### K30 — Plantilla de PR con «Cómo probarlo» (va con la puerta de `.github/`, D-103)
+Estado en la cola: pendiente · desatendible: no · tamaño S.
+- **B3-proceso-10** (B3-proceso). **Qué:** Añadir a la plantilla de PR una sección «Cómo probarlo» (comando o enlace) además de «How it was checked»
+  **De Oncyber:** `.github/pull_request_template.md:5` («Try it») y `.github/pull_request_template.md:12` («Validation»)
+  **Por qué es mejor:** Su plantilla separa cómo probarlo a mano de qué se validó; la nuestra solo pide lo segundo (`.github/PULL_REQUEST_TEMPLATE.md:9-25`). 27 de 69 PR suyos rellenan «Try it» y 65 «Validation» (recuento propio por API)
+  **Aquí:** `.github/PULL_REQUEST_TEMPLATE.md` (se sube con la puerta, D-103, junto con B3-proceso-04); no es un paquete
+  **Coste:** S · **Riesgo:** Sección que se rellena con «n/a» sin pensar
+  **Hecho cuando:** PR de personas con «Cómo probarlo» no vacío (objetivo propuesto: 80 %)
+  **Verificación:** desatendible: sí → no (La plantilla vive en .github/ y solo se sube con la puerta de Pablo (D-103), junto con B3-proceso-04)
+
+### K31 — `data-estado` en la raíz de cada máquina de estados de la página, y e2e que esperan al estado
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 **Qué:** Escribir la convención que ya existe a medias (`data-estado` en castellano: `apps/plaza/movil.css:74-77`, `apps/plaza/documento.ts:59,94`), ponerla en la raíz de cada máquina de estados de la página (cada máquina: estado con nombre + función pura `transition(estado, evento)` + prueba en tabla) y que las piernas e2e esperen al estado y no al tiempo. Lo pidieron tres estudios por separado.
 - **A1-04** (A1-arquitectura). **Qué:** Estado de la interfaz visible en el DOM (`data-machine` / `data-state`) y un documento de máquinas de estado
@@ -298,14 +324,16 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Aquí:** docs/extender/estado-en-pantalla.md nuevo y una línea en el índice de docs/EXTENDER.md:96-136 / migrar los tres sitios (composición apps/plaza) / las piernas de tools/e2e-piernas pasan a esperar el estado
   **Coste:** 1 a 2 días · **Riesgo:** medio: cambiar nombres rompe e2e; hacerlo en dos pasos (añadir y luego quitar el viejo)
   **Hecho cuando:** baja el número de esperas por tiempo en tools/e2e-piernas (grep antes y después) y tools/auto.sh e2e sigue verde
+  **Verificación:** duplicada de A1-04 (Misma idea que la adopción del lote A; hacerla una sola vez. No se descarta ninguna de las dos. También es la misma idea que B3-proceso-01)
 - **B3-proceso-01** (B3-proceso). **Qué:** Poner el estado de cada pantalla o pieza del HUD en el DOM (`data-machine` y `data-state`) y escribir cada máquina como estado con nombre + función pura `transition(estado, evento)` + prueba en tabla; que las pruebas de navegador y los agentes esperen al estado y no al reloj
   **De Oncyber:** `docs/state-machines.md:9-16` (el patrón) y `docs/state-machines.md:27-32` (atributos y lista de cinco máquinas)
   **Por qué es mejor:** Una prueba que espera un estado no se rompe porque el aparato vaya lento, y un agente lee lo mismo que la prueba (principio 1 de nuestro `AGENTS.md`). Nosotros tenemos 793 esperas por tiempo frente a 537 por condición en `tools/e2e*.mjs` (recuento propio) y ningún `data-state` en `apps`, `packages`, `features` ni `tools` (búsqueda sin resultado)
   **Aquí:** Función pura en `packages/client/src` (capa `client` de `tools/layers.json`: core / schema / ecs / sim / net / feature); atributos en la raíz del HUD desde `apps/plaza/main.ts` (raíz de composición, `_composition` de `tools/layers.json`); migrar primero las esperas de `tools/e2e*.mjs`; pieza documentada en `docs/extender/estado-visible.md` con UNA línea en el índice de `docs/EXTENDER.md`
   **Coste:** M: tres máquinas de partida (conexión, panel abierto, entrada a un mundo) y adaptar las piernas e2e que más esperan por tiempo · **Riesgo:** Nombrar mal los estados y tener que renombrarlos; que alguien use la señal del DOM para decidir en la simulación (debe quedarse en el HUD: no tocar `sim` ni la huella fijada)
   **Hecho cuando:** Bajan las esperas por tiempo de `tools/e2e*.mjs` desde 793 y `tools/auto.sh e2e` pasa 5 veces seguidas sin reintentos (umbral propuesto, lo fija Pablo)
+  **Verificación:** duplicada de A1-04 (Misma idea que la adopción del lote A; hacerla una sola vez. No se descarta ninguna de las dos. También es la misma idea que B2-ia-05)
 
-### K30 — No reenviar a quien no se ha movido (latido cada 0,5 s, 2 s si está quieto del todo)
+### K32 — No reenviar a quien no se ha movido (latido cada 0,5 s, 2 s si está quieto del todo)
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A2-03** (A2-red). **Qué:** No mandar a quien no se ha movido desde lo último que ese visitante recibió; repetirlo como latido cada 0,5 s (2 s si está quieto del todo)
   **De Oncyber:** multiplayer/src/world/gateway.ts:763 (latidos de 500 ms o 2000 ms si la velocidad es menor de 0,02) y :765 (salta lo que no toca) / frontend/features/lobby/LobbyMotionStore.ts:395-398 (el cliente cuenta con los latidos)
@@ -314,7 +342,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Unos 2 días · **Riesgo:** El cliente cuenta stats.visible con los que trae cada snapshot (packages/client/src/index.ts:276) / quien entra en el rango debe mandarse de inmediato / en WebTransport futuro un latido perdido pesa más
   **Hecho cuando:** Test que compara las posiciones dibujadas con y sin omisión (diferencia ≤ 1/64 m) / bytes por snapshot en una plaza con el 80 % quieto bajan / la puerta de ancho de banda sigue en verde
 
-### K31 — Retraso de interpolación por avatar según su cadencia
+### K33 — Retraso de interpolación por avatar según su cadencia
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A2-04** (A2-red). **Qué:** Retraso de interpolación por avatar según su cadencia, con una extrapolación corta cuando hay velocidad
   **De Oncyber:** frontend/features/lobby/LobbyMotionStore.ts:382-402 (60 ms cerca / cadencia + 20 o + 50 ms con topes de 220 y 650 ms / extrapolación de 150 a 500 ms) / frontend/features/lobby/LobbyNetwork.test.ts:93,332,436
@@ -323,7 +351,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Unos 2 días · **Riesgo:** Cambia cómo se ve a todo el mundo: hay que mirarlo con ojos / más memoria si sube MAX_SAMPLES
   **Hecho cuando:** Test con muestras sintéticas a 10 / 5 / 2 Hz con jitter: error de posición dibujada ≤ 0,1 m y ningún salto / contador de avatares congelados
 
-### K32 — Bandas de cadencia por prioridad (cerca 10 Hz, medio 5 Hz, lejos 2 Hz) negociadas en el saludo
+### K34 — Bandas de cadencia por prioridad (cerca 10 Hz, medio 5 Hz, lejos 2 Hz) negociadas en el saludo
 Estado en la cola: para Opus · desatendible: no · tamaño L.
 - **A2-05** (A2-red). **Qué:** Bandas de cadencia por prioridad: cerca a 10 Hz / medio a 5 Hz / lejos a 2 Hz (reparto 1/8 / 1/4 / 5/8 como el suyo) con velocidad en el registro de las bandas lentas, negociada en el saludo
   **De Oncyber:** multiplayer/src/world/gateway.ts:272-273 y :765 / docs/lobby-world-v2.md:48-50 / multiplayer/protocol/lobby-v2.js:69-85 (velocidad en 1/256 m/s) / frontend/features/lobby/LobbyConnection.ts:804 (negociación velocity-v1)
@@ -332,7 +360,7 @@ Estado en la cola: para Opus · desatendible: no · tamaño L.
   **Coste:** De 3 a 5 días (con A2-01 / A2-03 / A2-04 hechos) · **Riesgo:** Dibujar 200 o más avatares es otro problema (render / principio 2) / más CPU de servidor por visitante (registros por segundo: no medido) / formato nuevo
   **Hecho cuando:** La puerta de 70 kbit/s en verde con K ≥ 128 / tick p99 a 1000 personas ≤ 25 ms con steal ≤ 2 % / test de cable con los bytes de cada banda
 
-### K33 — Presupuesto de tramas y de bytes por conexión, con cierre explicado
+### K35 — Presupuesto de tramas y de bytes por conexión, con cierre explicado
 Estado en la cola: pendiente · desatendible: no · tamaño S.
 - **A2-08** (A2-red). **Qué:** Presupuesto de tramas y de bytes por conexión, con cierre explicado
   **De Oncyber:** multiplayer/src/world/worker.ts:60-61 (más de 2048 tramas o 65536 B cierra con 4008 «Ingress budget») y :29 (5 s para autenticar)
@@ -341,7 +369,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño S.
   **Coste:** 1 día · **Riesgo:** Cortar a quien comparte pantalla si el tope se queda corto
   **Hecho cuando:** Un cliente que manda 10 veces lo normal se cierra en menos de 2 s con el motivo / 1000 honestos del enjambre sin cierres
 
-### K34 — Lista de orígenes permitidos en la subida a WebSocket
+### K36 — Lista de orígenes permitidos en la subida a WebSocket
 Estado en la cola: pendiente · desatendible: no · tamaño S.
 - **A2-09** (A2-red). **Qué:** Lista de orígenes permitidos en la subida a WebSocket
   **De Oncyber:** multiplayer/src/world/worker.ts:15-16 / multiplayer/src/world/ingress.ts:11
@@ -350,7 +378,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño S.
   **Coste:** Medio día · **Riesgo:** Romper páginas embebidas y numinia.com si la lista se queda corta
   **Hecho cuando:** Test de subida: origen no listado = 403 / listado = 101
 
-### K35 — Bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente
+### K37 — Bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A2-10** (A2-red). **Qué:** Fijar compañeros de grupo en el área de interés (hasta 8) y bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente
   **De Oncyber:** multiplayer/src/world/interest.ts (fijados con prioridad máxima) / multiplayer/src/world/gateway.ts:622-626 (128 baja a 64 por encima de 4096 / vuelve por debajo de 3072 / se avisa con lobby-config)
@@ -359,7 +387,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Unos 2 días (más F2) · **Riesgo:** Depende de que existan los grupos (F2)
   **Hecho cuando:** Con 8 fijados y la plaza llena siguen apareciendo los 8 / el tope baja y sube con histéresis en un test
 
-### K36 — Probar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo
+### K38 — Probar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A3-render-02** (A3-render). **Qué:** Comprobar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo
   **De Oncyber:** frontend/components/_3DExhibit-v2/three/utils/glslUniformBufferNames.js:1-22 y frontend/components/_3DExhibit-v2/three/renderer.js:208-216 (se llama antes de compilar)
@@ -368,7 +396,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Un día con visor; el parche, medio día. · **Riesgo:** Medio-alto: toca campos internos de three y puede romperse en cada subida de versión.
   **Hecho cuando:** En Quest 3 y Pico 4, la plaza dibuja los mismos objetos en estéreo con WebGL2 que en el emulador; un test que falle si three cambia los nombres internos.
 
-### K37 — Afinar texturas tras la primera imagen si sobra ritmo (solo nivel A)
+### K39 — Afinar texturas tras la primera imagen si sobra ritmo (solo nivel A)
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A3-render-06** (A3-render). **Qué:** Afinar texturas tras la primera imagen con puerta de ritmo (solo nivel A)
   **De Oncyber:** frontend/components/_3DExhibit-v2/three/utils/frameBudget.js:24-62 (puerta: espera 3000 ms y juzga 4000 ms; bien si la media ≤ 20 ms y ≤ 5 % de cuadros > 50 ms) / frontend/components/_3DExhibit-v2/three/utils/roomTextureUpgradeController.js:35-43,95-100 / frontend/components/_3DExhibit-v2/three/api.js:785-849
@@ -377,7 +405,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Dos días. · **Riesgo:** Medio: memoria de GPU; en su código el vigilante de cuadros solo corre en desarrollo (roomTextureUpgradeController.js:113-114): copiar la puerta, no ese hueco.
   **Hecho cuando:** Memoria de texturas y p99 de cuadro en una plaza de PC antes y después (packages/render/src/medidor-vivo.ts); sin saltos de más de 50 ms durante la mejora.
 
-### K38 — Segunda señal en el gobernador: intervalo entre cuadros dibujados
+### K40 — Segunda señal en el gobernador: intervalo entre cuadros dibujados
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A3-render-10** (A3-render). **Qué:** Segunda señal en el gobernador: intervalo entre cuadros dibujados
   **De Oncyber:** frontend/components/_3DExhibit-v2/three/utils/frameBudget.js:96-158 (observe(frameMs): media del intervalo entre cuadros en ventanas de 2 s; ignora huecos de más de 250 ms) / frontend/features/lobby/frameTimings.ts (CPU de submisión e intervalos de rAF)
@@ -386,7 +414,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** Dos días. · **Riesgo:** Medio: dos señales pueden oscilar; el gobernador actual ya tiene histéresis (al menos 5 s entre cambios, power.ts:46-55).
   **Hecho cuando:** Banco con límite de GPU simulado: el gobernador baja la resolución en menos ventanas y no oscila (cambios por minuto).
 
-### K39 — Meter `apps/` en el zip del mundo
+### K41 — Meter `apps/` en el zip del mundo
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A4-datos-02** (A4-datos). **Qué:** Meter `apps/` en el zip del mundo (cerrar la promesa un mundo = una carpeta)
   **De Oncyber:** Hueco nuestro que sale al comparar. Ellos admiten por escrito lo que su export deja fuera (`docs/space-export.md:29-32,69`). Nuestro zip: `packages/server/src/mundo-zip.ts:50` (`PARTES` = datos, aventura, entorno) frente a `packages/server/src/main.ts:8,82` (las apps viven en `<mundo>/apps`)
@@ -395,7 +423,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** M: 1 a 3 días · **Riesgo:** El zip llevaría `main.ts` que corre en la caja SES (`apps-ejecutar.ts:1`): importar un mundo pasaría a ejecutar código que viene en el zip. Hace falta que Pablo decida si eso se permite solo con el código de administración. Cambio de formato aditivo (se anota en el diario).
   **Hecho cuando:** Exportar, importar y volver a exportar un mundo con 3 apps da el mismo manifiesto de sha256; las apps arrancan; un zip con una app sin licencia admitida la deja fuera con el motivo (`apps.ts:17-18`)
 
-### K40 — Pieza opcional «cerrojo del mundo»: clave, ventana de fechas y aforo
+### K42 — Pieza opcional «cerrojo del mundo»: clave, ventana de fechas y aforo
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A4-datos-05** (A4-datos). **Qué:** Pieza opcional cerrojo del mundo: clave del mundo, ventana de fechas y aforo, como datos del mundo
   **De Oncyber:** `frontend/@types/experience.d.ts:241-256` (`date`, `roomCapacity`, `password`) / `frontend/utils/worldPassword/server.ts:6-8,14,47` (scrypt; hash en colección aparte) / `frontend/utils/worldPassword/proof.ts:97` (tiempo constante) / `attempts.ts:7,53` (límite de intentos) / `multiplayer/src/identity/worldAccess.ts:9-13` (prueba firmada; sin clave falla cerrado)
@@ -404,7 +432,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** M: 1 a 3 días, más una decisión de producto · **Riesgo:** Guardar secretos. Choca con que el motor no sabe qué es Numinia: Pablo debe decidir si el cerrojo vive en el motor o solo en numinia.com. No comprobé a fondo si ya existe algo equivalente.
   **Hecho cuando:** Pruebas: 429 tras N intentos; comparación en tiempo constante; el hash no sale en el zip ni en ningún log
 
-### K41 — Foto automática antes de una ráfaga de cambios de una IA o un script
+### K43 — Foto automática antes de una ráfaga de cambios de una IA o un script
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **A4-datos-08** (A4-datos). **Qué:** Foto automática antes de una ráfaga de cambios hecha por un agente de IA o un script
   **De Oncyber:** `frontend/pages/api/_v2/exhibit/snapshot.ts:8,13` (foto previa a una escritura masiva) / `scripts/world-cli.mjs:22-23` (push de un fichero entero)
@@ -413,7 +441,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** M: 1 a 3 días · **Riesgo:** Espacio en disco (hay una reserva de 256 MB en `mundo-zip.ts:45`) y qué cuenta como ráfaga: es una decisión de diseño.
   **Hecho cuando:** Prueba: 200 cambios de un agente dejan una foto previa y se puede volver a ella; la foto no entra en el zip
 
-### K42 — Instalar dependencias sin scripts de terceros y triaje escrito de avisos de seguridad
+### K44 — Instalar dependencias sin scripts de terceros y triaje escrito de avisos de seguridad
 Estado en la cola: pendiente · desatendible: no · tamaño S.
 - **A1-07** (A1-arquitectura). **Qué:** Instalar dependencias sin ejecutar scripts de terceros y llevar un triaje escrito de avisos de seguridad
   **De Oncyber:** `.github/workflows/security-regression.yml:28` (`--frozen-lockfile --ignore-scripts`), `docs/dependency-triage.md:29` (0 críticos, 1 alto) y `:33-37` (tabla de lo que sigue abierto)
@@ -422,7 +450,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño S.
   **Coste:** 0,5 día · **Riesgo:** Que `vite 8` (`package.json:68`) o `playwright-core` necesiten sus scripts; `npm audit` pide red
   **Hecho cuando:** `npm ci --ignore-scripts && npm run gates` verde; documento con cada aviso abierto y su motivo
 
-### K43 — CI: cancelar ejecuciones viejas de la misma rama, tiempo máximo y filtro por rutas
+### K45 — CI: cancelar ejecuciones viejas de la misma rama y filtro por rutas (el tiempo máximo ya está; va con la puerta de `.github/`, D-103)
 Estado en la cola: pendiente · desatendible: no · tamaño S.
 - **B3-proceso-04** (B3-proceso). **Qué:** En `gates.yml`: cancelar las ejecuciones viejas de la misma rama (`concurrency`), poner `timeout-minutes` y filtrar por rutas lo que no haga falta, sin quitar nada de lo que protege `main`
   **De Oncyber:** `.github/workflows/frontend.yml:6-24` (filtros de ruta) y `.github/workflows/frontend.yml:33-35` (`concurrency` con cancelación) y `.github/workflows/frontend.yml:77` (`timeout-minutes: 30`)
@@ -430,8 +458,10 @@ Estado en la cola: pendiente · desatendible: no · tamaño S.
   **Aquí:** `docs/ci/gates.yml` (la copia que el turno puede preparar) y, subido con la puerta, `.github/workflows/gates.yml` (D-103: un solo lote que Pablo abre y cierra); no es un paquete
   **Coste:** S; hay que subirlo con la puerta (D-103) · **Riesgo:** Un filtro de rutas mal puesto deja un PR sin la puerta que exige `main` (un trabajo omitido puede bloquear la fusión); `cancel-in-progress` en `merge_group` puede cancelar la prueba de la cola: probar en una rama antes. Antes de nada, mirar por qué fallaron 24 de 61
   **Hecho cuando:** Minutos de Actions por semana (API) y ninguna fusión sin `gates` verde en 30 días
+  **Verificación:** otro: El timeout ya existe (timeout-minutes: 15 en gates.yml:32); falta solo concurrency (gates.yml solo tiene los disparadores pull_request y merge_group). Los 24 rojos son sobre todo un incidente del 12-nov (19) y 5 fallos de tipos: concurrency no los habría evitado (Parte de lo propuesto ya está hecho y la premisa de los rojos no sostiene la urgencia; el tamaño S sigue valiendo para concurrency y los filtros de ruta)
+  **Verificación:** desatendible: sí → no (Lo que toca .github/ solo se sube con la puerta (D-103): Pablo la abre, Ursa sube todo en un lote y Pablo la cierra. El turno solo puede dejar la copia en docs/ci/)
 
-### K44 — e2e (chromium y firefox) en un trabajo aparte del CI cuando el PR toca la página
+### K46 — e2e (chromium y firefox) en un trabajo aparte del CI cuando el PR toca la página
 Estado en la cola: pendiente · desatendible: no · tamaño M.
 - **B3-proceso-05** (B3-proceso). **Qué:** Correr `tools/auto.sh e2e` (chromium y firefox, ~20 s según `AGENTS.md:89`) en un trabajo aparte del CI, solo cuando el PR toca `apps/` o `packages/client` o `packages/render`, y subir lo medido como artefacto
   **De Oncyber:** `.github/workflows/lobby-world.yml:4-6` (flujo aparte con filtro de rutas) y `.github/workflows/lobby-world.yml:27-35` (regresión + artefacto de medidas)
@@ -440,7 +470,7 @@ Estado en la cola: pendiente · desatendible: no · tamaño M.
   **Coste:** M: minutos de runner y bajar los navegadores · **Riesgo:** Falsos rojos por las esperas por tiempo (793, recuento propio): por eso va detrás de B3-proceso-01 y empieza como no bloqueante
   **Hecho cuando:** Tasa de rojos falsos en 20 ejecuciones (objetivo propuesto: 0) y duración del trabajo
 
-### K45 — Botón «Copiar para mi IA» en los ajustes
+### K47 — Botón «Copiar para mi IA» en los ajustes
 Estado en la cola: pendiente · desatendible: no · tamaño S.
 - **B2-ia-04** (B2-ia). **Qué:** Botón «Copiar para mi IA» en los ajustes de la plaza: copia un texto fijo con la dirección del mundo / /llms.txt y los pasos para conectar un agente / con la confirmación en una región aria-live
   **De Oncyber:** frontend/features/docs/CopyPromptButton.tsx:14-22 texto para agente / :28-42 texto para contribuir / :62 copia el origen de la web / :78 iconos ocultos a lectores / :90 etiqueta con aria-live
@@ -449,7 +479,16 @@ Estado en la cola: pendiente · desatendible: no · tamaño S.
   **Coste:** medio día a un día · **Riesgo:** bajo: el texto es público y no lleva claves; no copiar la parte de contribuir que apunta a su repo
   **Hecho cuando:** una prueba comprueba que el texto copiado trae la URL del mundo y ninguna clave y que el aviso sale en el área de avisos
 
-### K46 — Multitud animada por instancias con atlas de huesos y presupuesto por nivel
+### K48 — Enlace a un punto del mundo (`?coords=`) para decir «ven aquí»; el servidor valida el punto
+Estado en la cola: pendiente · desatendible: no · tamaño M.
+- **B1b-04** (B1b-vivo). **Qué:** Enlace a un punto del mundo (?coords=x×y×z) para compartir «ven a este sitio»
+  **De Oncyber:** frontend/features/lobby/useLobbyJourney.test.tsx:1035-1039 y frontend/features/landing-carousel/notFound.test.ts:9 (formato ?coords=1x2x3x0.5, solo vi pruebas); en vivo la URL de /welcome pasó de coords=0x2.72x38.43x-3.14 a 0x2.72x-6.83x0 al andar
+  **Por qué es mejor:** Se puede mandar un punto exacto; no comprobé si nuestro motor ya tiene algo así (mirar antes de empezar)
+  **Aquí:** packages/client (capa client de tools/layers.json) y apps/plaza/main.ts (composición): leer ?coords al entrar y ofrecer «Copiar enlace a este punto» en el Menú; NO reescribir la URL en cada paso; el cliente solo propone un punto de aparición y el servidor lo valida
+  **Coste:** unas 6 horas · **Riesgo:** medio: nunca fiarse de la posición que manda un cliente (AGENTS.md, regla 4); campo opcional al final del mensaje de entrada (cambio aditivo de formato)
+  **Hecho cuando:** prueba: entrar con coords fuera del suelo permitido y que el servidor lo corrija; con un punto válido aparecer a menos de 1 m
+
+### K49 — Multitud animada por instancias con atlas de huesos y presupuesto por nivel
 Estado en la cola: para Opus · desatendible: no · tamaño L.
 - **A3-render-05** (A3-render). **Qué:** Multitud animada por instancias con atlas de huesos y presupuesto por nivel
   **De Oncyber:** frontend/features/lobby/webgpu/avatarCrowd.ts:35-45,415-416,444-450,485-507,585-590 / frontend/features/lobby/crowdAdmission.ts:8-30 / docs/lobby-scale.md:19-28,160-177
@@ -458,7 +497,16 @@ Estado en la cola: para Opus · desatendible: no · tamaño L.
   **Coste:** Una semana larga; medir primero en nivel C y D. · **Riesgo:** Alto: su lobby WebGPU está solo en dev (docs/webgpu-port.md:9-13); ni ellos ni nosotros medimos en móvil; límite de 8 buffers de vértices por pipeline (docs/webgpu-port.md:31); no copiar frustumCulled = false sin culling propio (avatarCrowd.ts:585-590).
   **Hecho cuando:** tools/medir-gente.mjs con CPU ×4 en perfil de nivel D: llamadas de dibujo y ms de CPU con 100 figuras frente al camino actual; después X1 en Quest y en móvil real; pasar baked_avatars de limits.json a «medido».
 
-### K47 — Alojar experiencias de terceros con puente aislado
+### K50 — Estados del mundo al construir (borrador, privado, publicado) y «Probar como visitante» antes de publicar
+Estado en la cola: necesita aprobación (Pablo: toca lo que puede hacer cada rol, STD-052) · desatendible: no · tamaño L.
+- **B1b-06** (B1b-vivo). **Qué:** Estados del mundo en el editor (Borrador, Privado, Publicado, Compartido) y botón Preview para probar como visitante
+  **De Oncyber:** (captura del estudio) («Borrador», «Publicado», «Compartidos»); (captura del estudio) («Privado», «Preview»); frontend/pages/studio/index.tsx (existe; no leí sus líneas)
+  **Por qué es mejor:** Oncyber deja probar lo hecho como visitante antes de publicar; nosotros construimos sobre el mundo vivo y no vi vista previa ni estados
+  **Aquí:** apps/plaza (barra de construir; composición) y packages/server (mundo-zip.ts, PARTES; capa server): «Probar como visitante» sin guardar; el estado vive dentro de la carpeta del mundo (mundo.json), nunca fuera
+  **Coste:** unos 4 días · **Riesgo:** medio: toca lo que cada rol puede hacer (STD-052): preguntar a Pablo antes
+  **Hecho cuando:** un creador prueba y vuelve sin perder cambios; prueba de ida y vuelta del zip
+
+### K51 — Alojar experiencias de terceros con puente aislado
 Estado en la cola: necesita aprobación (Pablo: ¿alojamos experiencias de terceros?) · desatendible: no · tamaño L.
 - **A1-05** (A1-arquitectura). **Qué:** Alojar experiencias de terceros con puente aislado: `sandbox` mínimo, permisos negados, canal con puerto y confianza por identidad de ventana (no por origen)
   **De Oncyber:** `frontend/features/content-host/security.ts:7` (sandbox), `:10-26` (permisos negados), `:33-56` (ventana de confianza), `EmbeddedExperience.tsx:257` (puerto), `:342` (nunca `postMessage("*")`), `:468-469`
@@ -467,7 +515,7 @@ Estado en la cola: necesita aprobación (Pablo: ¿alojamos experiencias de terce
   **Coste:** 1–2 semanas · **Riesgo:** Superficie de ataque nueva (código ajeno), licencia del contenido, coste de revisión
   **Hecho cuando:** Página hostil de prueba que intenta `top.location`, `postMessage` con `*`, cámara y micrófono: ninguna funciona; ficha de seguridad escrita; un test por permiso negado
 
-### K48 — Probar un revisor automático de PR como segunda lectura
+### K52 — Probar un revisor automático de PR como segunda lectura
 Estado en la cola: necesita aprobación (Pablo: servicio externo) · desatendible: no · tamaño S.
 - **B3-proceso-02** (B3-proceso). **Qué:** Probar un revisor automático de PR (CodeRabbit u otro) con instrucciones por ruta que traduzcan nuestras reglas (capas, bloque `<material>`, licencias, ruta accesible) como segunda lectura antes de Pablo
   **De Oncyber:** `.coderabbit.yaml:5-11` (perfil, revisión automática, sin borradores) y `.coderabbit.yaml:13-23` (instrucciones por ruta)
@@ -484,8 +532,11 @@ Estado en la cola: necesita aprobación (Pablo: servicio externo) · desatendibl
 - **A3-render-09** — Método de transición entre mundos para cuando se haga F2 (presupuesto de triángulos, reutilizar teselas, medir «Atrás») → se suma a la fila **F2**.
 - **A3-render-11** — Medir en móviles reales (X1 también para móvil): la laguna que tienen los dos → se suma a la fila **X5**.
 - **A4-datos-01** — Escalón de texturas comprimidas en la GPU (KTX2) generado al subir un modelo y elegido por capacidad del aparato → se suma a la fila **M21**.
-- **B1-02** — SIN DECIDIR: Primer minuto guiado en la primera visita: consejos con imagen durante la carga y una línea de gestos que no se oculte en móvil
-- **B1-08** — SIN DECIDIR: Puerta de entrada mínima para quien llega sin saber adónde ir: nombre del mundo, una frase, «Entrar» y el avatar, antes del primer dibujo (no copiar su recibidor de 3.533 líneas)
+- **B1-02** — Primer minuto guiado en la primera visita: consejos con imagen durante la carga y una línea de gestos que no se oculte en móvil → aparcada: la revisión vio que Oncyber no lo hace: su componente de consejos que rotan no lo monta nadie, solo una ventana de ayuda. La idea del primer minuto guiado es nuestra; si se quiere, va en U1 (pantalla de carga).
+- **B1-08** — Puerta de entrada mínima para quien llega sin saber adónde ir: nombre del mundo, una frase, «Entrar» y el avatar, antes del primer dibujo (no copiar su recibidor de 3.533 líneas) → aparcada: una puerta con «Entrar» antes del mundo añade un clic a todo el que llega. Lo que pide ya lo cubren U1 (la pantalla de carga dice qué carga), la pista de cómo andar (B1b-01) y W1 (la plaza de entrada); solo si Pablo la pide.
+- **B1b-02** — Página de «no encontrado» y estado de «no llego al servidor» con motivo y botón Reintentar → se suma a la fila **U1**.
+- **B1b-05** — Buscador de mundos dentro del mundo y selección del equipo en la página de error → aparcada: el buscador necesita un directorio de mundos, y eso es de la plataforma (numinia.com), no del motor: el motor no sabe qué mundos hay. Además, la revisión marcó el descubrimiento como comparación no 1:1.
+- **B1b-07** — Galería de plantillas con vista previa antes de crear un mundo (298 en local, «Usar plantilla», gratis) → aparcada: crear un mundo desde una plantilla pasa en la plataforma (numinia.com), no en el motor. Si la plataforma hace la galería, el motor le puede dar una captura por plantilla.
 - **B2-ia-07** — Un skill de repo mínimo para agentes externos: .claude/skills/extender/SKILL.md de 40 líneas o menos que solo apunta a la receta de docs/EXTENDER.md:7-26 y a AGENTS.md → aparcada: un skill dentro del repositorio para agentes de fuera: lo que se enseña a las IAs se decide en la Suma, no aquí.
-- **B3-proceso-07** — Que cada fila nueva del backlog lleve una línea `Hecho cuando:` con el comando o la prueba que lo demuestra, y que el diario cierre la fila contra esa línea → aparcada: «Hecho cuando» obligatorio en cada fila nueva: cambia el procedimiento de `AGENTS.md`, que es copia de la Suma; va como propuesta a la Suma.
-- **B3-proceso-09** — Un gancho local `pre-push` que corra las puertas rápidas y avise (con salida de emergencia documentada), puesto por `tools/auto.sh start` → aparcada: gancho `pre-push`: el turno no empuja nunca, así que solo cambiaría cómo empuja Pablo; mejor que lo decida él.
+- **B3-proceso-07** — Que cada fila nueva del backlog lleve una línea `Hecho cuando:` con el comando o la prueba que lo demuestra, y que el diario cierre la fila contra esa línea → aparcada: «Hecho cuando» obligatorio en cada fila nueva: ya es costumbre (61 «Hecho cuando» en el backlog); lo nuevo sería solo un aviso en `tools/auto.sh start`, y eso cambia el procedimiento de `AGENTS.md`, que es copia de la Suma: va como propuesta a la Suma.
+- **B3-proceso-09** — Un gancho local `pre-push` que corra las puertas rápidas y avise (con salida de emergencia documentada), puesto por `tools/auto.sh start` → aparcada: gancho `pre-push` con `tsc`: de los 24 rojos recientes de `gates` habría parado 5 (fallos de tipos en ramas de PR; los otros 19 son un mismo incidente del 12-11). El turno no empuja nunca, así que solo cambiaría cómo empuja Pablo; mejor que lo decida él.
