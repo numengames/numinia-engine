@@ -236,6 +236,7 @@ La comparación completa, capacidad por capacidad, y lo que falta para igualarlo
 | Agente en Hyperfy (`../procyon-hyp/`) y STD-050 | P4, P5 |
 | `../movimientos/` | J1, W2 dentro de J1 |
 | `docs/HYPERFY2-PARIDAD.md` (el fork de Hyperfy2 leído en su código, 15-10) | H1–H13; amplía J2, J3, J4, N1, N2, M6, M16–M20, M22 y F1 |
+| `docs/oncyber/README.md` (Oncyber leído en su código, ejecutado en local y puntuado nota a nota, 01-12) | K1–K48; amplía F2, M10, M21, U1 y X5 |
 
 ## 9. Qué documento manda cuando dos se contradicen
 

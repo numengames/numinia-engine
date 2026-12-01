@@ -20,6 +20,7 @@ Para quien llega nuevo (persona o IA). La versión de una página para máquinas
 | añadir un paquete | primero `tools/layers.json`, luego carpeta con `README.md`, y una línea en `llms.txt` |
 | qué toca hacer | `docs/BACKLOG.md`; lo ya hecho en `docs/RUNLOG.md` |
 | saber qué nos falta para estar, como mínimo, al nivel de Hyperfy2 | `docs/HYPERFY2-PARIDAD.md` |
+| saber en qué nos gana Oncyber, en qué le ganamos y qué le copiamos | `docs/oncyber/README.md` |
 | poner cosas en el mundo (modelos, constructor) | `features/objetos/` (servidor decide, `biblioteca.json` = lo que se puede colocar); el panel, `apps/plaza/constructor.ts`; los ficheros, `activos/` (CC0) servidos en `/a/<sha256>.glb` |
 | cambiar la cámara (ratón, rueda, dedos, mando) | `packages/render/src/camara.ts` (entrada) y `camara-orbita.ts` (cuentas); teclas en `docs/JUGADOR.md` |
 | cambiar el gizmo y las manos del constructor | `packages/render/src/gizmo.ts`; el panel y las teclas, `apps/plaza/constructor.ts`; la selección, `features/objetos/client.ts` |

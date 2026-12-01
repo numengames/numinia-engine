@@ -229,6 +229,54 @@ reordena. Estados: `pendiente` · `en curso` · `hecho` · `bloqueada` (con moti
 | Y48b | Sucesos: «Sucesos» switch in Entorno (`features/interruptor.ts`, like `dados`/`baculo`: intent `encender`, event `permiso`, entry in `piezas`) and a template world with an example `sucesos.json`; an event card/sign in the plaza (`apps/plaza/`) showing progress and who helps | pendiente | sí |
 | Y48c | Sucesos: make `inventario` and `bienes` hear `otorga` and hand out the reward for real (`cosa`, `cuanto`); let the cable (`disparadores`) launch an event by name | espera a Y48b | sí |
 | Y48d | Sucesos: persist phase and progress across restarts (`state.persist` + RNG in `store`), periodic repetition declared in the file (`cadaSegundos`), and the cap of simultaneous active events in `limits.json` / the spec sheet | espera a Y48b | sí |
+| K1 | Una fase por conexión para los snapshots, para aplanar el p99 del tick (de Oncyber; A2-01; tamaño S) | pendiente | sí |
+| K2 | Contrapresión en el servidor: no mandar a un socket atascado y cerrar con motivo al que no drena (de Oncyber; A2-02; tamaño S) | pendiente | sí |
+| K3 | Medir cuánto está quieta la plaza: cuadros dibujados y saltados en el informe de sesión (de Oncyber; A3-render-03; tamaño S) | pendiente | sí |
+| K4 | `/llms.txt` en cada mundo con sus puertas para máquinas, y un test de contrato que las recorre (de Oncyber; B2-ia-01, A4-datos-06, B2-ia-03; tamaño M) | pendiente | sí |
+| K5 | Guardia anti-SSRF para las salidas de red del servidor (IP prohibidas en cada salto, topes de tamaño y tiempo) (de Oncyber; A1-01; tamaño S) | pendiente | sí |
+| K6 | Cabeceras de seguridad por defecto en Caddy y en los estáticos (HSTS, nosniff, Referrer-Policy) (de Oncyber; A1-02; tamaño S) | pendiente | sí |
+| K7 | Rechazar al subir un GLB con Draco, con un mensaje que diga qué hacer (de Oncyber; A4-datos-07; tamaño S) | pendiente | sí |
+| K8 | Página de «no encontrado» para personas, con salida a la entrada y sin quitar el JSON de los agentes (de Oncyber; B1-01; tamaño S) | pendiente | sí |
+| K9 | Panel F1 «Teclas y ayuda» en el idioma de la persona (de Oncyber; B1-04; tamaño S) | pendiente | sí |
+| K10 | La tira «Suelta para subir…» no asoma por el borde mientras no se arrastra nada (de Oncyber; B1-05; tamaño S) | pendiente | sí |
+| K11 | Todo botón con nombre accesible (hoy 25 de 309 sin nombre) (de Oncyber; B1-07; tamaño M) | pendiente | sí |
+| K12 | Elegir el lado del joystick (zurdos) en Controles (de Oncyber; A3-render-08, B1-06; tamaño M) | pendiente | sí |
+| K13 | Errores de la GPU a la vista (máximo 20 distintos) (de Oncyber; A3-render-01; tamaño S) | pendiente | sí |
+| K14 | `/status` dice la versión del cable (de Oncyber; A1-08; tamaño S) | pendiente | sí |
+| K15 | Un solo lector de cuerpos JSON para las rutas HTTP, con tope y un formato de error (de Oncyber; A1-03; tamaño S) | pendiente | sí |
+| K16 | Regla escrita de dónde sale cada mensaje, y error en línea con `role="alert"` (de Oncyber; B1-03; tamaño S) | pendiente | sí |
+| K17 | Trabajo pesado troceado en tramos de unos 3 ms (de Oncyber; A3-render-07; tamaño S) | pendiente | sí |
+| K18 | Medir y publicar cuánto texto recibe un agente al mirar, en el peor caso (de Oncyber; B2-ia-02; tamaño S) | pendiente | sí |
+| K19 | Cada límite medido dice lo que no prueba y el intento que falló (de Oncyber; A2-12, B3-proceso-08; tamaño S) | pendiente | sí |
+| K20 | Declarar lo que NO viaja en el zip del mundo (de Oncyber; A4-datos-03; tamaño S) | pendiente | sí |
+| K21 | Presupuesto de memoria de GPU por imagen y por mundo, medido al subir (de Oncyber; A4-datos-04; tamaño M) | pendiente | sí |
+| K22 | Proxy de red mala con semilla para el enjambre (de Oncyber; A2-06; tamaño M) | pendiente | sí |
+| K23 | Que el README no pueda declarar otra versión que `package.json` (de Oncyber; B2-ia-06; tamaño S) | pendiente | sí |
+| K24 | Trinquete de ficheros de más de 1000 líneas (de Oncyber; B3-proceso-06; tamaño S) | pendiente | sí |
+| K25 | Trinquete de tipos por fichero y código de error (de Oncyber; B3-proceso-03; tamaño S) | pendiente | sí |
+| K26 | Plantilla de PR con «Cómo probarlo» (de Oncyber; B3-proceso-10; tamaño S) | pendiente | sí |
+| K27 | Bajar por trozos los errores de tipos conocidos (de Oncyber; B3-proceso-11; tamaño L) | pendiente | sí |
+| K28 | Reposo profundo en móvil (1–2 cuadros/s) con una lista explícita de lo que sigue moviéndose (de Oncyber; A3-render-04; tamaño M) | espera a K3 | no |
+| K29 | `data-estado` en la raíz de cada máquina de estados de la página, y e2e que esperan al estado (de Oncyber; A1-04, B2-ia-05, B3-proceso-01; tamaño M) | pendiente | no |
+| K30 | No reenviar a quien no se ha movido (latido cada 0,5 s, 2 s si está quieto del todo) (de Oncyber; A2-03; tamaño M) | pendiente | no |
+| K31 | Retraso de interpolación por avatar según su cadencia (de Oncyber; A2-04; tamaño M) | pendiente | no |
+| K32 | Bandas de cadencia por prioridad (cerca 10 Hz, medio 5 Hz, lejos 2 Hz) negociadas en el saludo (de Oncyber; A2-05; tamaño L) | para Opus | no |
+| K33 | Presupuesto de tramas y de bytes por conexión, con cierre explicado (de Oncyber; A2-08; tamaño S) | pendiente | no |
+| K34 | Lista de orígenes permitidos en la subida a WebSocket (de Oncyber; A2-09; tamaño S) | pendiente | no |
+| K35 | Bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente (de Oncyber; A2-10; tamaño M) | pendiente | no |
+| K36 | Probar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo (de Oncyber; A3-render-02; tamaño M) | pendiente | no |
+| K37 | Afinar texturas tras la primera imagen si sobra ritmo (solo nivel A) (de Oncyber; A3-render-06; tamaño M) | pendiente | no |
+| K38 | Segunda señal en el gobernador: intervalo entre cuadros dibujados (de Oncyber; A3-render-10; tamaño M) | pendiente | no |
+| K39 | Meter `apps/` en el zip del mundo (de Oncyber; A4-datos-02; tamaño M) | pendiente | no |
+| K40 | Pieza opcional «cerrojo del mundo»: clave, ventana de fechas y aforo (de Oncyber; A4-datos-05; tamaño M) | pendiente | no |
+| K41 | Foto automática antes de una ráfaga de cambios de una IA o un script (de Oncyber; A4-datos-08; tamaño M) | pendiente | no |
+| K42 | Instalar dependencias sin scripts de terceros y triaje escrito de avisos de seguridad (de Oncyber; A1-07; tamaño S) | pendiente | no |
+| K43 | CI: cancelar ejecuciones viejas de la misma rama, tiempo máximo y filtro por rutas (de Oncyber; B3-proceso-04; tamaño S) | pendiente | no |
+| K44 | e2e (chromium y firefox) en un trabajo aparte del CI cuando el PR toca la página (de Oncyber; B3-proceso-05; tamaño M) | pendiente | no |
+| K45 | Botón «Copiar para mi IA» en los ajustes (de Oncyber; B2-ia-04; tamaño S) | pendiente | no |
+| K46 | Multitud animada por instancias con atlas de huesos y presupuesto por nivel (de Oncyber; A3-render-05; tamaño L) | para Opus | no |
+| K47 | Alojar experiencias de terceros con puente aislado (de Oncyber; A1-05; tamaño L) | necesita aprobación (Pablo: ¿alojamos experiencias de terceros?) | no |
+| K48 | Probar un revisor automático de PR como segunda lectura (de Oncyber; B3-proceso-02; tamaño S) | necesita aprobación (Pablo: servicio externo) | no |
 
 **Punto de parada «accesible» (como los PP de `CONSTRUIR.md`):** con V1, V3, V4, V5, V6 y V7 hechas, una
 persona ciega entra en la plaza desde el ordenador con su lector de pantalla, pregunta qué hay cerca, sigue
@@ -523,6 +571,8 @@ Pablo conectará en algún momento un móvil viejo por USB en modo depuración: 
 batería, `docs/MOVIL-FRIO.md`) y la depuración remota de Chrome (`adb forward` + CDP) para medir de verdad.
 Hasta entonces se aprende de las sesiones reales (T1).
 
+**De Oncyber (01-12, A3-render-11):** Medir en móviles reales (X1 también para móvil): la laguna que tienen los dos. En Oncyber: docs/lobby-scale.md:193-194 (móviles reales pendientes en Oncyber) / docs/BACKLOG.md:64,198 (P2 sin medir en móvil real; X1 pendiente) / docs/MEDIDAS.md:159-196 (sesiones reales). Hecho cuando, además: Cada límite de nivel C y D de limits.json con su prueba y su fecha; la sesión real (T1) trae p50 y p99 de móviles.. Ficha: `docs/oncyber/fichas.md` («Las que no abren fila»).
+
 ### A2, A3, A4, B3, D2, D3, D4
 Ver su línea en la cola. B2: el emulador IWER (Meta, MIT) se inyecta en Playwright para simular una
 Quest 3; comprobar licencia y versión antes de instalar.
@@ -804,6 +854,8 @@ La pieza ahora, la pantalla después: un grupo es un id compartido que el servid
 los ves siempre aunque la plaza esté llena (prioridad en el área de interés), cruzan un portal juntos
 (reserva de plaza conjunta) y tienen su canal de chat y voz.
 
+**De Oncyber (01-12, A3-render-09):** Método de transición entre mundos para cuando se haga F2 (presupuesto de triángulos, reutilizar teselas, medir «Atrás»). En Oncyber: docs/lobby-transition-density.md:44-74 (reutilizar teselas de llegada para la salida) / frontend/components/_3DExhibit-v2/three/utils/lobbyWorldDeparture.ts:497-500,556-559,634 (salida troceada; presupuesto de triángulos) / docs/travel-animations.md:16-17,52-61. Hecho cuando, además: Tiempo de «Atrás» y de «Ir» por sala en el banco con CPU ×4; ningún cuadro de más de 50 ms.. Ficha: `docs/oncyber/fichas.md` («Las que no abren fila»).
+
 ## Lo que faltaba de `CONSTRUIR.md` (piezas M, O, W, 15-10)
 
 Mismos números que en `../mmo-browser-study/CONSTRUIR.md` para poder seguirlos. Las piezas de la ciudad
@@ -829,6 +881,8 @@ aceptar los sufijos de colisión de Hyperfy y convertirlos en datos de física, 
 cuantizar**, comprimir (gltfpack/meshopt, KTX2), escribir el manifiesto de M16. Rechaza lo que se pasa, con
 un error que dice cuánto sobra. **Hecho cuando:** tests con tres ficheros de prueba (uno bueno, uno que se
 pasa, uno sin licencia).
+
+**De Oncyber (01-12, A4-datos-01):** Escalón de texturas comprimidas en la GPU (KTX2) generado al subir un modelo y elegido por capacidad del aparato. En Oncyber: `cloud-functions/functions/src/https/optimize_v2_ipfs/optimizeGLTF.ts:132-134` (baja a 1024 y pasa por `toktx`) / `toktx.ts:33-34` (ETC1S y UASTC) / `optimize3DAsset.ts:42` (`_low_compressed.glb`) / `frontend/components/_3DExhibit-v2/three/factory/artwork/meshes/model/selectModelVariant.js:13` (la prefiere si hay soporte) / `docs/plans/template-compression.md:35,40` (por qué: memoria de la GPU). Hecho cuando, además: Memoria de GPU y temperatura de un mundo con 100 imágenes antes y después, en un móvil real (no comprobado: no tengo aparato); p99 de fotograma; bytes por escalón en `informe.jsonl`. Ficha: `docs/oncyber/fichas.md` («Las que no abren fila»).
 
 ### M23 — CLI completa
 `check` (valida esquemas, manifiestos y licencias de una carpeta), `shot` (captura sin pantalla desde una
@@ -915,6 +969,8 @@ primero: pisar el escenario base, un objeto de H1.
 Regiones en `worker_threads` (una sola hebra se rompe entre 3.000 y 4.000), traspaso entre regiones sin
 saltos, y copias de la instancia cuando se llena (con grupos que entran juntos, F2). Junto con S3
 (dilatación).
+
+**De Oncyber (01-12, A1-06):** Spike: repartir una sala en varios hilos con memoria compartida y un solo escritor por actor. En Oncyber: `multiplayer/src/world/server.ts:161` (`new Worker`), `shared.ts:1,14-16,35` (`SharedArrayBuffer`, marcas par/impar), `docs/lobby-world-v2.md:26` (un escritor por actor), `:240-243` y `:249-250` (2.000 aguantan; 5.000 pasan de 50 ms; 10.000 fallan; medido por ellos con clientes en la misma máquina). Hecho cuando, además: `tools/swarm.sh 2000 30` con p99 ≤ 25 ms y `steal` < 2 % (`AGENTS.md`, regla 5); huella de determinismo sin cambios. Ficha: `docs/oncyber/fichas.md` («Las que no abren fila»).
 
 ### M19 — Formato de app (para Opus)
 La unidad de contenido decidida en `EVALUACION-MOTORES-2026.md` §3.4: carpeta `app.json` (con `schema` y
@@ -1492,6 +1548,8 @@ foco al mundo al terminar. Reconexión con espera creciente cuando el socket se 
 sin cursor que parpadea). **Hecho cuando:** e2e con red lenta simulada ve las fases en orden y el estado en
 `__numinia.carga`; con caché caliente no aparece; cortar el servidor → «Reintentar» → vuelve.
 
+**De Oncyber (01-12, A2-07):** Reconexión automática con espera creciente, que reutiliza la identidad de invitado y no insiste si el servidor dice «no reconectes». En Oncyber: frontend/features/lobby/LobbyConnection.ts:48-66 y :297 y :855-861. Hecho cuando, además: e2e (tools/auto.sh e2e): cortar el socket en el navegador y seguir jugando en menos de 10 s sin recargar. Ficha: `docs/oncyber/fichas.md` («Las que no abren fila»).
+
 ### U2 — Teclas y menú del juego
 Un enrutador con capas (cambiar tecla › escribir › paneles › modo › menú › jugar): Esc, «atrás», B y el gesto de
 volver cierran la de arriba; sin capas abren el menú. Las 13 escuchas de teclado y los 4 dueños de Esc de hoy pasan
@@ -1542,3 +1600,255 @@ parar algo para dar capacidad a otra cosa, se para esto).
   pasos (S6f-6) y para el agarre del coche (`../motor-vr/INVESTIGACION-vehiculos.md` §5).
 - **FM5:** no desatendible: necesita a Pablo con el Quest 3S por USB.
 - **FM6:** nunca en alchemiststower sin permiso de Pablo.
+
+## Lo aprendido de Oncyber (K) — de `docs/oncyber/README.md` (01-12)
+
+Pablo (01-12): «lo que hay que valorar es del 1 al 10 las distintas cosas que se están haciendo en uno y en otro motor y
+adoptar lo que esté funcionando mejor de ellos, lo metemos en el backlog y lo vamos implementando». Oncyber (MIT) se leyó
+en su código, se ejecutó en local junto al nuestro y se puntuó capacidad a capacidad; las notas están en
+`docs/oncyber/notas.md` y cada fila tiene su ficha en `docs/oncyber/fichas.md` (de dónde sale en Oncyber, dónde va aquí,
+coste y riesgo). Las rutas de Oncyber son de <https://github.com/oncyberio/oncyber/tree/29e21ede0702b7bfc5f9c661fbe38ad371cc27f4>. Lo de su
+carpeta `multiplayer/` (su `package.json` dice `UNLICENSED`) se toma como idea y se escribe de cero: nunca se copia código
+de ahí. Si se copia algo del resto (MIT), se conserva su aviso «Copyright (c) 2021-2026 Oncyber» en el fichero que lo
+lleve. Orden: K1–K27 los puede hacer un turno; del K28 al K48, Pablo, Opus, un visor o una decisión. Van al final de
+la cola: si alguna debe pasar delante, la sube Pablo.
+
+### K1 — Una fase por conexión para los snapshots, para aplanar el p99 del tick
+**Qué:** Repartir el envío de snapshots entre ticks: cada persona recibe el suyo con una fase distinta (entidad + tick) en vez de todas en el mismo tick par. Misma frecuencia (10 Hz) para cada persona y mismo cable
+**Hecho cuando:** Banco bench@2 a 1000 con steal ≤ 2 %: el p99 de todas las rondas baja y el p50 sube / bytes por cliente iguales dentro de ±1 % / ninguna corrección nueva en los tests de predicción
+**Ficha:** `docs/oncyber/fichas.md` §K1 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K2 — Contrapresión en el servidor: no mandar a un socket atascado y cerrar con motivo al que no drena
+**Qué:** Contrapresión en el servidor: no mandar un snapshot a quien tiene el socket atascado y cerrar con código y motivo al que no drena
+**Hecho cuando:** Test con un socket que no drena: la memoria del servidor queda acotada y se cierra con el motivo / el enjambre normal (tools/swarm.sh 1000 30) sigue con 0 caídas
+**Ficha:** `docs/oncyber/fichas.md` §K2 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K3 — Medir cuánto está quieta la plaza: cuadros dibujados y saltados en el informe de sesión
+**Qué:** Medir cuánto está quieta nuestra plaza real (dibujados y saltados en el informe de sesión)
+**Hecho cuando:** Tras 14 días de sesiones reales (docs/MEDIDAS.md:159-196), un número por tipo de aparato: proporción de cuadros saltados. Decide si merece A3-render-04.
+**Ficha:** `docs/oncyber/fichas.md` §K3 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K4 — `/llms.txt` en cada mundo con sus puertas para máquinas, y un test de contrato que las recorre
+**Qué:** Cada mundo sirve `/llms.txt`: un índice corto en texto con sus puertas para máquinas (`/leeme-ia`, `/status`, `/manifiesto.json`, `/funciones`, `/agentes`) y cómo conectar el puente, sacado de la misma lista que hoy solo enseña el 404; un único test recorre esa lista y comprueba estado y tipo de contenido de cada puerta.
+**Hecho cuando:** GET /llms.txt responde 200 text/plain de 4 KiB o menos y una prueba falla si la lista de rutas del 404 y la del índice difieren · Prueba: la respuesta contiene la ficha y ningún nombre de persona; tipo de contenido `text/plain` · el test falla si se añade o quita una ruta sin tocar la tabla
+**Ficha:** `docs/oncyber/fichas.md` §K4 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K5 — Guardia anti-SSRF para las salidas de red del servidor (IP prohibidas en cada salto, topes de tamaño y tiempo)
+**Qué:** Guardia de salida de red (anti-SSRF): lista de rangos IP prohibidos, comprobación en cada salto y tope de tamaño, tiempo y redirecciones para todo `fetch` del servidor
+**Hecho cuando:** Test unitario con 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1 y fc00::/7 más un nombre que resuelve a IP privada: todos rechazados; `npm run gates` verde
+**Ficha:** `docs/oncyber/fichas.md` §K5 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K6 — Cabeceras de seguridad por defecto en Caddy y en los estáticos (HSTS, nosniff, Referrer-Policy)
+**Qué:** Cabeceras de seguridad por defecto (HSTS, nosniff, Referrer-Policy, Permissions-Policy) en la plantilla de Caddy y en las páginas estáticas del servidor
+**Hecho cuando:** Test que lee la plantilla y `pagina.ts` y comprueba las cabeceras / `deploy-check` verde / el test de embebido sigue verde
+**Ficha:** `docs/oncyber/fichas.md` §K6 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K7 — Rechazar al subir un GLB con Draco, con un mensaje que diga qué hacer
+**Qué:** Rechazar al subir un GLB con Draco, con un mensaje que diga qué hacer
+**Hecho cuando:** Prueba con un GLB mínimo que declare `KHR_draco_mesh_compression`: 422 con el texto; un GLB sin Draco sigue entrando
+**Ficha:** `docs/oncyber/fichas.md` §K7 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K8 — Página de «no encontrado» para personas, con salida a la entrada y sin quitar el JSON de los agentes
+**Qué:** Página de «no encontrado» para personas, con salida a la puerta de entrada, sin quitar el JSON que leen los agentes
+**Hecho cuando:** GET con `Accept: text/html` a una ruta inexistente → 404 con `<title>` y un enlace a `/`; GET sin `Accept` → el mismo JSON de hoy; `/health`, `/status` y `/ws` sin cambios
+**Ficha:** `docs/oncyber/fichas.md` §K8 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K9 — Panel F1 «Teclas y ayuda» en el idioma de la persona
+**Qué:** Panel F1 «Teclas y ayuda» en el idioma de la persona (hoy mezcla español e inglés)
+**Hecho cuando:** Con el idioma en español, 0 palabras en inglés en el panel (captura) y la prueba de pares en verde
+**Ficha:** `docs/oncyber/fichas.md` §K9 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K10 — La tira «Suelta para subir…» no asoma por el borde mientras no se arrastra nada
+**Qué:** La tira clara de «Suelta para subir…» que asoma unos 9 px por el borde inferior debe quedar fuera de pantalla mientras no se arrastra nada
+**Hecho cuando:** Capturas de 1440×900 y de 390×844 sin la tira; prueba de DOM en verde
+**Ficha:** `docs/oncyber/fichas.md` §K10 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K11 — Todo botón con nombre accesible (hoy 25 de 309 sin nombre)
+**Qué:** Todo botón con nombre accesible: bajar de 25 sobre 309 botones sin nombre a 0 en el DOM del mundo cargado
+**Hecho cuando:** Botones sin nombre = 0 en la prueba; la lista de fallos impresa si no
+**Ficha:** `docs/oncyber/fichas.md` §K11 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K12 — Elegir el lado del joystick (zurdos) en Controles
+**Qué:** Un ajuste en «Controles» para poner el joystick a la derecha y la acción grande a la izquierda (zurdos); se guarda como el resto de ajustes y no cambia nada para quien no lo toca.
+**Hecho cuando:** Prueba en test/movil.test.ts: con el ajuste a la derecha, el joystick flota bajo el primer toque de la mitad derecha y la cámara gira con la izquierda; revisión con tools/auditoria-movil.mjs. · Con el ajuste en «derecha», a 390×844 ningún botón se solapa (captura) y una persona zurda anda y salta sin cambiar de agarre (prueba con aparato real)
+**Ficha:** `docs/oncyber/fichas.md` §K12 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K13 — Errores de la GPU a la vista (máximo 20 distintos)
+**Qué:** Escuchar los errores de la GPU y ponerlos a la vista (máximo 20 distintos)
+**Hecho cuando:** Prueba unitaria con un dispositivo falso que emite 25 errores distintos: se guardan 20 y el contador sigue subiendo. En el banco de Quest, un pipeline inválido forzado aparece en window.__numinia.
+**Ficha:** `docs/oncyber/fichas.md` §K13 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K14 — `/status` dice la versión del cable
+**Qué:** Que `/status` diga la versión del cable para que un cliente o una IA vea la incompatibilidad antes de conectar
+**Hecho cuando:** Test de `/status` que comprueba `cable === WIRE_FORMAT`; `npm run gates` verde
+**Ficha:** `docs/oncyber/fichas.md` §K14 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K15 — Un solo lector de cuerpos JSON para las rutas HTTP, con tope y un formato de error
+**Qué:** Una sola puerta para cuerpos JSON de las rutas HTTP: un lector con tope, un formato de error
+**Hecho cuando:** Los tests existentes (`test/agentes-http.test.ts`, `test/apps.test.ts`) siguen verdes sin cambios; test nuevo del lector (tope, JSON roto, cuerpo vacío); desaparecen 4 copias
+**Ficha:** `docs/oncyber/fichas.md` §K15 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K16 — Regla escrita de dónde sale cada mensaje, y error en línea con `role="alert"`
+**Qué:** Regla escrita de dónde sale cada mensaje (junto a lo que falló / diálogo solo si hay que decidir / aviso solo para lo hecho en segundo plano), con un error en línea con `role="alert"`
+**Hecho cuando:** Prueba de `alert(` en verde, el `confirm(` de `apps/plaza/enlaces.ts:39` sustituido por un diálogo propio y, en las dos revisiones de PR siguientes, ningún aviso nuevo fuera de `avisos.ts`
+**Ficha:** `docs/oncyber/fichas.md` §K16 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K17 — Trabajo pesado troceado en tramos de unos 3 ms
+**Qué:** Trabajo troceado en tramos de unos 3 ms para cargas pesadas
+**Hecho cuando:** tools/medir-entrada.mjs: cuadros perdidos (más de 50 ms según docs/MEDIDAS.md:159-196) durante la carga, antes y después.
+**Ficha:** `docs/oncyber/fichas.md` §K17 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K18 — Medir y publicar cuánto texto recibe un agente al mirar, en el peor caso
+**Qué:** Medir y publicar cuánto texto recibe un agente en una llamada a mirar en el peor caso (limits.json y docs/FICHA-TECNICA.md)
+**Hecho cuando:** limits.json trae la clave con value y test y la prueba falla si mirar crece por encima del tope
+**Ficha:** `docs/oncyber/fichas.md` §K18 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K19 — Cada límite medido dice lo que no prueba y el intento que falló
+**Qué:** Cada límite medido de `limits.json` y `docs/FICHA-TECNICA.md` lleva una frase de lo que esa medida no demuestra y, si lo hubo, el intento que no salió («se probó N y falló a M»); donde no hay corrida se escribe «no demostrado».
+**Hecho cuando:** Un test que falla si una fila measured no trae no_prueba · Todo límite `estimated` con un intento fallido conocido lo enlaza; `npm test` en verde
+**Ficha:** `docs/oncyber/fichas.md` §K19 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K20 — Declarar lo que NO viaja en el zip del mundo
+**Qué:** Declarar en `mundo.json` y en la página de la copia lo que NO viaja en el zip (claves, sesiones, lo que se añada)
+**Hecho cuando:** Prueba que compara `excluye` con `PARTES` y confirma que `claves.env` figura y no viaja
+**Ficha:** `docs/oncyber/fichas.md` §K20 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K21 — Presupuesto de memoria de GPU por imagen y por mundo, medido al subir
+**Qué:** Presupuesto de memoria de GPU decodificada por imagen y por mundo, medido al subir y publicado
+**Hecho cuando:** Prueba unitaria contra la fórmula; en aparato real, memoria de GPU de una escena con N imágenes frente a la estimación (no comprobado: sin aparato)
+**Ficha:** `docs/oncyber/fichas.md` §K21 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K22 — Proxy de red mala con semilla para el enjambre
+**Qué:** Proxy de red mala con semilla (retardo / jitter / reordenado / paradas) para el enjambre
+**Hecho cuando:** Contador de correcciones del cliente (packages/client/src/index.ts:304) y hueco de snapshots p99 bajo el proxy / misma semilla = mismo resultado
+**Ficha:** `docs/oncyber/fichas.md` §K22 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K23 — Que el README no pueda declarar otra versión que `package.json`
+**Qué:** Que el README no pueda mentir: una comprobación de que no declara una versión distinta de package.json
+**Hecho cuando:** la prueba falla si README y package.json discrepan
+**Ficha:** `docs/oncyber/fichas.md` §K23 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K24 — Trinquete de ficheros de más de 1000 líneas
+**Qué:** Una puerta que cuente los ficheros de código con más de 1000 líneas y no deje crecer la lista ni entrar otro (trinquete)
+**Hecho cuando:** Nº de ficheros de más de 1000 líneas ≤ 4 dentro de 3 meses y ninguno nuevo
+**Ficha:** `docs/oncyber/fichas.md` §K24 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K25 — Trinquete de tipos por fichero y código de error
+**Qué:** Que nuestro trinquete de tipos distinga el código de error (clave fichero + código TS) y solo pueda bajar por entrada, como el de ellos
+**Hecho cuando:** Prueba nueva en `test/tipos.test.ts` que falla al cambiar un error por otro de distinto código en un fichero ya permitido
+**Ficha:** `docs/oncyber/fichas.md` §K25 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K26 — Plantilla de PR con «Cómo probarlo»
+**Qué:** Añadir a la plantilla de PR una sección «Cómo probarlo» (comando o enlace) además de «How it was checked»
+**Hecho cuando:** PR de personas con «Cómo probarlo» no vacío (objetivo propuesto: 80 %)
+**Ficha:** `docs/oncyber/fichas.md` §K26 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K27 — Bajar por trozos los errores de tipos conocidos
+**Qué:** Plan por trozos para bajar los errores de tipos conocidos (hoy 287 en 127 ficheros), empezando por `test/` (131) y luego `packages/render` (93)
+**Hecho cuando:** Total de `tools/tipos-permitidos.json` menor cada semana; objetivo propuesto: `test/` a 0
+**Ficha:** `docs/oncyber/fichas.md` §K27 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K28 — Reposo profundo en móvil (1–2 cuadros/s) con una lista explícita de lo que sigue moviéndose
+**Qué:** Reposo profundo de 1-2 cuadros por segundo en móvil, con lista explícita de fuentes continuas
+**Hecho cuando:** Banco de la plaza quieta en móvil con CPU ×4 (como tools/medir-entrada.mjs): cuadros dibujados en 10 s de reposo; el contador de A3-render-03 en sesiones reales; cero quejas de mundo congelado.
+**Ficha:** `docs/oncyber/fichas.md` §K28 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K29 — `data-estado` en la raíz de cada máquina de estados de la página, y e2e que esperan al estado
+**Qué:** Escribir la convención que ya existe a medias (`data-estado` en castellano: `apps/plaza/movil.css:74-77`, `apps/plaza/documento.ts:59,94`), ponerla en la raíz de cada máquina de estados de la página (cada máquina: estado con nombre + función pura `transition(estado, evento)` + prueba en tabla) y que las piernas e2e esperen al estado y no al tiempo. Lo pidieron tres estudios por separado.
+**Hecho cuando:** `tools/auto.sh e2e` lee `data-state` de tres paneles en chromium y firefox; la ficha `state.card` y el DOM dicen lo mismo · baja el número de esperas por tiempo en tools/e2e-piernas (grep antes y después) y tools/auto.sh e2e sigue verde · Bajan las esperas por tiempo de `tools/e2e*.mjs` desde 793 y `tools/auto.sh e2e` pasa 5 veces seguidas sin reintentos (umbral propuesto, lo fija Pablo)
+**Ficha:** `docs/oncyber/fichas.md` §K29 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K30 — No reenviar a quien no se ha movido (latido cada 0,5 s, 2 s si está quieto del todo)
+**Qué:** No mandar a quien no se ha movido desde lo último que ese visitante recibió; repetirlo como latido cada 0,5 s (2 s si está quieto del todo)
+**Hecho cuando:** Test que compara las posiciones dibujadas con y sin omisión (diferencia ≤ 1/64 m) / bytes por snapshot en una plaza con el 80 % quieto bajan / la puerta de ancho de banda sigue en verde
+**Ficha:** `docs/oncyber/fichas.md` §K30 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K31 — Retraso de interpolación por avatar según su cadencia
+**Qué:** Retraso de interpolación por avatar según su cadencia, con una extrapolación corta cuando hay velocidad
+**Hecho cuando:** Test con muestras sintéticas a 10 / 5 / 2 Hz con jitter: error de posición dibujada ≤ 0,1 m y ningún salto / contador de avatares congelados
+**Ficha:** `docs/oncyber/fichas.md` §K31 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K32 — Bandas de cadencia por prioridad (cerca 10 Hz, medio 5 Hz, lejos 2 Hz) negociadas en el saludo
+**Qué:** Bandas de cadencia por prioridad: cerca a 10 Hz / medio a 5 Hz / lejos a 2 Hz (reparto 1/8 / 1/4 / 5/8 como el suyo) con velocidad en el registro de las bandas lentas, negociada en el saludo
+**Hecho cuando:** La puerta de 70 kbit/s en verde con K ≥ 128 / tick p99 a 1000 personas ≤ 25 ms con steal ≤ 2 % / test de cable con los bytes de cada banda
+**Ficha:** `docs/oncyber/fichas.md` §K32 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K33 — Presupuesto de tramas y de bytes por conexión, con cierre explicado
+**Qué:** Presupuesto de tramas y de bytes por conexión, con cierre explicado
+**Hecho cuando:** Un cliente que manda 10 veces lo normal se cierra en menos de 2 s con el motivo / 1000 honestos del enjambre sin cierres
+**Ficha:** `docs/oncyber/fichas.md` §K33 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K34 — Lista de orígenes permitidos en la subida a WebSocket
+**Qué:** Lista de orígenes permitidos en la subida a WebSocket
+**Hecho cuando:** Test de subida: origen no listado = 403 / listado = 101
+**Ficha:** `docs/oncyber/fichas.md` §K34 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K35 — Bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente
+**Qué:** Fijar compañeros de grupo en el área de interés (hasta 8) y bajar el tope de visibles cuando crece la población o el servidor sufre, avisando al cliente
+**Hecho cuando:** Con 8 fijados y la plaza llena siguen apareciendo los 8 / el tope baja y sube con histéresis en un test
+**Ficha:** `docs/oncyber/fichas.md` §K35 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K36 — Probar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo
+**Qué:** Comprobar en visor el fallo de bloques de uniformes en WebGL2 estéreo y, si sale, adoptar su arreglo
+**Hecho cuando:** En Quest 3 y Pico 4, la plaza dibuja los mismos objetos en estéreo con WebGL2 que en el emulador; un test que falle si three cambia los nombres internos.
+**Ficha:** `docs/oncyber/fichas.md` §K36 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K37 — Afinar texturas tras la primera imagen si sobra ritmo (solo nivel A)
+**Qué:** Afinar texturas tras la primera imagen con puerta de ritmo (solo nivel A)
+**Hecho cuando:** Memoria de texturas y p99 de cuadro en una plaza de PC antes y después (packages/render/src/medidor-vivo.ts); sin saltos de más de 50 ms durante la mejora.
+**Ficha:** `docs/oncyber/fichas.md` §K37 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K38 — Segunda señal en el gobernador: intervalo entre cuadros dibujados
+**Qué:** Segunda señal en el gobernador: intervalo entre cuadros dibujados
+**Hecho cuando:** Banco con límite de GPU simulado: el gobernador baja la resolución en menos ventanas y no oscila (cambios por minuto).
+**Ficha:** `docs/oncyber/fichas.md` §K38 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K39 — Meter `apps/` en el zip del mundo
+**Qué:** Meter `apps/` en el zip del mundo (cerrar la promesa un mundo = una carpeta)
+**Hecho cuando:** Exportar, importar y volver a exportar un mundo con 3 apps da el mismo manifiesto de sha256; las apps arrancan; un zip con una app sin licencia admitida la deja fuera con el motivo (`apps.ts:17-18`)
+**Ficha:** `docs/oncyber/fichas.md` §K39 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K40 — Pieza opcional «cerrojo del mundo»: clave, ventana de fechas y aforo
+**Qué:** Pieza opcional cerrojo del mundo: clave del mundo, ventana de fechas y aforo, como datos del mundo
+**Hecho cuando:** Pruebas: 429 tras N intentos; comparación en tiempo constante; el hash no sale en el zip ni en ningún log
+**Ficha:** `docs/oncyber/fichas.md` §K40 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K41 — Foto automática antes de una ráfaga de cambios de una IA o un script
+**Qué:** Foto automática antes de una ráfaga de cambios hecha por un agente de IA o un script
+**Hecho cuando:** Prueba: 200 cambios de un agente dejan una foto previa y se puede volver a ella; la foto no entra en el zip
+**Ficha:** `docs/oncyber/fichas.md` §K41 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K42 — Instalar dependencias sin scripts de terceros y triaje escrito de avisos de seguridad
+**Qué:** Instalar dependencias sin ejecutar scripts de terceros y llevar un triaje escrito de avisos de seguridad
+**Hecho cuando:** `npm ci --ignore-scripts && npm run gates` verde; documento con cada aviso abierto y su motivo
+**Ficha:** `docs/oncyber/fichas.md` §K42 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K43 — CI: cancelar ejecuciones viejas de la misma rama, tiempo máximo y filtro por rutas
+**Qué:** En `gates.yml`: cancelar las ejecuciones viejas de la misma rama (`concurrency`), poner `timeout-minutes` y filtrar por rutas lo que no haga falta, sin quitar nada de lo que protege `main`
+**Hecho cuando:** Minutos de Actions por semana (API) y ninguna fusión sin `gates` verde en 30 días
+**Ficha:** `docs/oncyber/fichas.md` §K43 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K44 — e2e (chromium y firefox) en un trabajo aparte del CI cuando el PR toca la página
+**Qué:** Correr `tools/auto.sh e2e` (chromium y firefox, ~20 s según `AGENTS.md:89`) en un trabajo aparte del CI, solo cuando el PR toca `apps/` o `packages/client` o `packages/render`, y subir lo medido como artefacto
+**Hecho cuando:** Tasa de rojos falsos en 20 ejecuciones (objetivo propuesto: 0) y duración del trabajo
+**Ficha:** `docs/oncyber/fichas.md` §K44 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K45 — Botón «Copiar para mi IA» en los ajustes
+**Qué:** Botón «Copiar para mi IA» en los ajustes de la plaza: copia un texto fijo con la dirección del mundo / /llms.txt y los pasos para conectar un agente / con la confirmación en una región aria-live
+**Hecho cuando:** una prueba comprueba que el texto copiado trae la URL del mundo y ninguna clave y que el aviso sale en el área de avisos
+**Ficha:** `docs/oncyber/fichas.md` §K45 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K46 — Multitud animada por instancias con atlas de huesos y presupuesto por nivel
+**Qué:** Multitud animada por instancias con atlas de huesos y presupuesto por nivel
+**Hecho cuando:** tools/medir-gente.mjs con CPU ×4 en perfil de nivel D: llamadas de dibujo y ms de CPU con 100 figuras frente al camino actual; después X1 en Quest y en móvil real; pasar baked_avatars de limits.json a «medido».
+**Ficha:** `docs/oncyber/fichas.md` §K46 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K47 — Alojar experiencias de terceros con puente aislado
+**Qué:** Alojar experiencias de terceros con puente aislado: `sandbox` mínimo, permisos negados, canal con puerto y confianza por identidad de ventana (no por origen)
+**Hecho cuando:** Página hostil de prueba que intenta `top.location`, `postMessage` con `*`, cámara y micrófono: ninguna funciona; ficha de seguridad escrita; un test por permiso negado
+**Ficha:** `docs/oncyber/fichas.md` §K47 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
+
+### K48 — Probar un revisor automático de PR como segunda lectura
+**Qué:** Probar un revisor automático de PR (CodeRabbit u otro) con instrucciones por ruta que traduzcan nuestras reglas (capas, bloque `<material>`, licencias, ruta accesible) como segunda lectura antes de Pablo
+**Hecho cuando:** En 20 PR: parte de los comentarios del bot que acaban en un cambio y defectos que halló y Pablo no había visto (umbral propuesto: al menos 1 de cada 5 útil; si no, se quita)
+**Ficha:** `docs/oncyber/fichas.md` §K48 (de dónde sale en Oncyber, dónde va aquí, coste y riesgo).
