@@ -307,7 +307,7 @@ function completar(p: Progreso, m: Mision): void {
 /** Apply what the player did: completes at most one step per active quest — the first of its current block's pending
  * steps (in file order) that this matches and that no longer waits (U14 (5): `espera`, against `x.ahora`); the quest
  * moves past the block when all of it is done, and the next block starts counting then (`desde`). Changes `p`. */
-export function registrar(p: Progreso, a: Aventura, x: Suceso): Hecho[] {
+export function registrar(p: Progreso, a: Aventura, x: Suceso, alResponder?: AlResponder): Hecho[] {
   const out: Hecho[] = [];
   for (const [id, act] of Object.entries(p.activas)) {
     const m = a.misiones.get(id);
@@ -322,7 +322,10 @@ export function registrar(p: Progreso, a: Aventura, x: Suceso): Hecho[] {
     if ((s.tipo === "coge" || s.tipo === "recibe") && !act.tiene.includes(s.cosa)) act.tiene.push(s.cosa);
     if (s.tipo === "entrega") { const dadas = cosasDe(s); act.tiene = act.tiene.filter((c) => !dadas.includes(c)); }
     act.hechos.push(s.id);
-    if ((x.tipo === "avanzar" || x.tipo === "usa") && x.pregunta && x.mision === id) contarAcierto(p, id, act, s.id); // P17: before the card is worked out (the last question counts in it)
+    if ((x.tipo === "avanzar" || x.tipo === "usa") && x.pregunta && x.mision === id) { // P17: before the card is worked out (the last question counts in it)
+      const primera = contarAcierto(p, id, act, s.id);
+      alResponder?.({ mision: id, paso: s.id, primera }); // H2: and the class totals hear it (which quest, which step, first try or not; no player in it)
+    }
     if (m.pasos.slice(act.paso, fin).every((q) => act.hechos.includes(q.id))) { // the whole block: on to the next, which starts counting now
       if (act.t0 !== undefined && x.ahora !== undefined) (act.tb ??= []).push(x.ahora); // P13: the moment this block was done (not the end of its pause)
       if (x.ahora !== undefined && fin < m.pasos.length && fin - act.paso > 1 && m.pasos[act.paso].grupo) { // a grupo with something after it: its counter stays complete for a moment first
@@ -555,16 +558,21 @@ export function juzgar(p: Progreso, a: Aventura, quien: Habla, vistas: readonly 
   return out;
 }
 /** A right answer: the step completed (called by `registrar` when the event says it answered a question). First try = no wrong answer to this step before. */
-function contarAcierto(p: Progreso, id: string, act: Activa, paso: string): void {
-  sumar(p, id, Object.hasOwn(act.fallos ?? {}, paso) ? { preguntas: 1 } : { preguntas: 1, aciertos_primera: 1 });
+function contarAcierto(p: Progreso, id: string, act: Activa, paso: string): boolean {
+  const primera = !Object.hasOwn(act.fallos ?? {}, paso);
+  sumar(p, id, primera ? { preguntas: 1, aciertos_primera: 1 } : { preguntas: 1 });
+  return primera;
 }
+/** H2: what `registrar` says about a right answer to a question: which quest, which step (its id) and whether it was the first try. Never who. */
+export type AlResponder = (r: { mision: string; paso: string; primera: boolean }) => void;
 /** Count the wrong answers of `juicios` (the `fallo` ones) in the quest's counters and in the attempt's list of missed steps. Changes `p`; the caller saves. True when something was counted. */
-export function contarFallos(p: Progreso, juicios: readonly Juicio[]): boolean {
+export function contarFallos(p: Progreso, juicios: readonly Juicio[], alFallar?: (r: { mision: string; paso: string }) => void): boolean {
   let hubo = false;
   for (const j of juicios) {
     const act = j.veredicto === "fallo" ? p.activas[j.mision] : undefined;
     if (!act) continue;
     sumar(p, j.mision, { respuestas_erroneas: 1 });
+    alFallar?.({ mision: j.mision, paso: j.paso }); // H2: the class totals hear it too (no player in it)
     const f = act.fallos ?? {};
     if (Object.hasOwn(f, j.paso) || (Object.keys(f).length < LIM.pasos && fallosEnTotal(p) < FALLOS_MAX)) { f[j.paso] = Math.min(FALLO_TOPE, (f[j.paso] ?? 0) + 1); act.fallos = f; } // a new step is listed only while there is room
     hubo = true;

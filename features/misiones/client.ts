@@ -75,6 +75,8 @@ export type PoseDeFoto = { x: number; y: number; z: number; fx: number; fy: numb
 export type FilaEvaluacion = { tipo: "tiempo" | "fase" | "contador" | "repaso"; clave: string; etiqueta: string; texto: string; valor: number; resta: number };
 /** P13: the end card of a completed quest that has `evaluacion`: `puntos` out of `base` (never below `minimo`), the rows in the author's order and the same in one line. */
 export type EvaluacionVista = { titulo: string; puntos: number; base: number; minimo: number; resumen: string; filas: FilaEvaluacion[] };
+/** H2: one question of the class totals (no names, ever). `pocos`: too few right answers (fewer than `minimo`), so the three numbers are 0 and the page says «pocos datos». */
+export type FilaClase = { mision: string; titulo: string; paso: string; tema: string; pocos: boolean; respondidas: number; primera: number; fallos: number };
 export type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
 export type Dialogo = { pnj: string; nombre: string; oficio: string; texto: string; opciones: string[] };
 type Res = { ok: true } | { ok: false; why: string };
@@ -117,6 +119,10 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   const avisar = (que: "libro" | "dialogo" | "nota") => { for (const f of oyentes) { try { f(que); } catch { /* a panel's problem is its own */ } } };
   const nota = (t: string) => { estado.nota = t; avisar("nota"); };
   const sin = (why: string): Res => ({ ok: false, why });
+  // H2: the class totals, as the server sent them to whoever may direct (nobody else gets them). `listo` = an answer came (even an empty one).
+  const clase = { filas: [] as FilaClase[], minimo: 3, listo: false }, esperaClase = { n: 0 };
+  const oyentesClase = new Set<() => void>();
+  const avisarClase = () => { for (const f of oyentesClase) { try { f(); } catch { /* a panel's problem is its own */ } } };
 
   // ---- U14 (5): a sequence only this player sees (secuencia.ts): the people it moves are drawn on this page alone and
   // stand again where the server says when it ends; its extra models; its lines go to the note and, with its sounds, to
@@ -333,6 +339,14 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
       const pose = rep?.poseDe(pnj) ?? null;
       return pose ? { x: pose.x, y: pose.y, z: pose.z, escala: v.escala } : { x: v.x, y: v.y, z: v.z, escala: v.escala };
     },
+    /** H2: the class totals per question, with no names (only for whoever may direct the world: anyone else is refused with the house message). `pedir` asks
+     * for them (an answer comes as `estado`), `reiniciar` starts from zero (a new class). Both are also what an agent calls. */
+    clase: {
+      estado: clase,
+      pedir: (): Res => M?.send("resultadosClase", {}) ?? sin(NO_ARRANCADA()),
+      reiniciar: (): Res => M?.send("reiniciarClase", {}) ?? sin(NO_ARRANCADA()),
+      alCambiar: (fn: () => void) => { oyentesClase.add(fn); return () => oyentesClase.delete(fn); },
+    },
     /** Call `fn` when the book, the conversation or the on-screen note changes; returns how to stop. */
     alCambiar: (fn: (que: "libro" | "dialogo" | "nota") => void) => { oyentes.add(fn); return () => oyentes.delete(fn); },
   };
@@ -418,6 +432,12 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
       ev.filas[Number(m.n)] = { tipo: m.tipo as FilaEvaluacion["tipo"], clave: String(m.clave), etiqueta: String(m.etiqueta), texto: String(m.texto), valor: Number(m.valor), resta: Number(m.resta) };
       avisar("libro");
     });
+    a.on("clase", (m) => { clase.filas = []; clase.minimo = Number(m.minimo) || 3; esperaClase.n = Number(m.preguntas) || 0; clase.listo = esperaClase.n === 0; if (clase.listo) avisarClase(); }); // H2: the header; its rows follow
+    a.on("claseFila", (m) => {
+      clase.filas[Number(m.n)] = { mision: String(m.mision), titulo: String(m.titulo), paso: String(m.paso), tema: String(m.tema), pocos: m.pocos === true, respondidas: Number(m.respondidas) || 0, primera: Number(m.primera) || 0, fallos: Number(m.fallos) || 0 };
+      if (clase.filas.filter(Boolean).length >= esperaClase.n) { clase.listo = true; avisarClase(); }
+    });
+    a.on("claseCero", () => { clase.filas = []; esperaClase.n = 0; clase.listo = true; avisarClase(); });
     a.on("aceptada", (m) => nota(tx(`New quest: ${String(m.titulo)}`, `Misión nueva: ${String(m.titulo)}`)));
     a.on("avance", (m) => nota(`✓ ${String(m.texto)}`));
     a.on("completada", (m) => nota(tx(`Quest complete! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`, `¡Misión completada! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`)));

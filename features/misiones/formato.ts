@@ -956,6 +956,7 @@ export const TEXTOS_MISIONES: Readonly<Record<string, Readonly<Record<string, st
     foto_espera: "Wait a moment before taking another photo.", foto_lejos: "The camera is too far from you for that photo.",
     nada_asi: "There is nothing like that here.", acercate_mas: "Go closer to {nombre}.", nada_inspeccionar: "There is nothing to inspect on {nombre} right now.",
     no_hace_falta: "You do not need {nombre} right now.",
+    no_puedes_dirigir: "Directing needs the «Manage rituals» permission of the organisation (Moderation and Administration have it).", // H2: the same words as the director's refusal
   },
   es: {
     titulo_evaluacion: "Evaluación", etiqueta_tiempo: "Tiempo de la misión",
@@ -971,6 +972,7 @@ export const TEXTOS_MISIONES: Readonly<Record<string, Readonly<Record<string, st
     foto_espera: "Espere un momento antes de hacer otra foto.", foto_lejos: "La cámara queda demasiado lejos de usted para esa foto.",
     nada_asi: "No hay nada así por aquí.", acercate_mas: "Acércate más a {nombre}.", nada_inspeccionar: "Ahora no hay nada que inspeccionar en {nombre}.",
     no_hace_falta: "Ahora no te hace falta {nombre}.",
+    no_puedes_dirigir: "Para dirigir hace falta el permiso «Gestionar rituales» de la organización (lo tienen Moderación y Administración).",
   },
 };
 /** The text for `clave` in `idioma` (fallback: English), with `{x}` filled from `vars`. Pure; never throws, never empty for a known key. */

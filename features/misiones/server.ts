@@ -22,6 +22,7 @@ import type { Suceso } from "./maquina.ts";
 import { alSuelo, eventosDe } from "./secuencia.ts"; // U14 (5): a moment only its player sees
 import { sueloDe } from "../objetos/server.ts"; // the ground people and things stand on (the espacio base, the nature, or flat)
 import { claveConcesion, concesion } from "./concesion.ts"; // U14 (6): the reward granted, recorded once
+import { CLASE_MIN, CLASE_PREFIJO, claveClase, filas as filasClase, leerTotales, sumarAcierto, sumarFallo } from "./clase.ts"; // H2: the class totals per question, no names
 
 /** Ticks between two «has it arrived?» checks of one player (4 = 0.2 s). Only players on a llega_a step are checked. */
 export const LLEGADA_CADA = 4;
@@ -354,6 +355,14 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     P?.emit("dialogo", { pnj: n.id, nombre: n.nombre, texto: decir(e, n, nodo), o1: vistas[0]?.texto ?? "", o2: vistas[1]?.texto ?? "", o3: vistas[2]?.texto ?? "", o4: vistas[3]?.texto ?? "" }, { to: e });
   };
   const cerrar = (e: number, n: Hablante) => { abiertos.delete(e); soltarRonda(e, n.id); P?.emit("fin", { pnj: n.id, nombre: n.nombre }, { to: e }); };
+  // H2: the class totals. Only counts, per quest and question step, in ONE store key per quest (`r:<quest>`): who answered, when and in which session are
+  // never passed in here, so they cannot be kept. A world without questions never calls it, so nothing new is written.
+  const apuntarClase = (mision: string, cambia: (t: ReturnType<typeof leerTotales>) => void) => {
+    if (!M) return;
+    const k = claveClase(mision), t = leerTotales(M.store.get(k));
+    cambia(t);
+    if (!M.store.set(k, t)) M.log(`no pude guardar los totales de la clase de «${mision}»`);
+  };
   const hacer = (e: number, n: Hablante, ac: Exclude<Accion, { tipo: "despedir" }>, pregunta = false): { ok: true } | { ok: false; motivo: string } => {
     const m = A.misiones.get(ac.mision);
     if (!m) return { ok: false, motivo: tx("mision_no_existe") };
@@ -363,7 +372,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     const x: Suceso = !esPersona(n) ? { tipo: "usa", cosa: n.id, mision: m.id, ahora: ahora(), ...pr } // P3: a thing's option counts the `usa` step that names it
       : ac.tipo === "avanzar_paso" ? { tipo: "avanzar", pnj: n.id, mision: m.id, ahora: ahora(), ...pr } : { tipo: "entregar", pnj: n.id, mision: m.id, ahora: ahora() };
     asentarYa(e, p, true);
-    const h = registrar(p, A, x);
+    const h = registrar(p, A, x, (r) => apuntarClase(r.mision, (t) => sumarAcierto(t, r.paso, r.primera))); // H2: a right answer reaches the class totals only when the step really completes
     if (!h.length) {
       const w = esperando(p, A, x), antes = bloqueados(p, A, x)[0];
       return { ok: false, motivo: w ? todaviaNo(w) : antes ? antes.antes : ac.tipo === "avanzar_paso" ? tx("eso_no_toca") : tx("no_llevas", { nombre: n.nombre }) }; // P3: a locked step says its `antes`
@@ -424,7 +433,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
         const p = prog(e);
         asentarYa(e, p, true); // a finished grupo moves on first: the question is read against the step pending now
         const juicios = juzgar(p, A, esPersona(n) ? { pnj: n.id } : { cosa: n.id }, d.vistas, op);
-        if (contarFallos(p, juicios)) { guardar(e, p); enviarLibro(e); }
+        if (contarFallos(p, juicios, (r) => apuntarClase(r.mision, (t) => sumarFallo(t, r.paso)))) { guardar(e, p); enviarLibro(e); }
         pregunta = juicios.some((j) => j.veredicto === "acierto");
       }
       if (op.accion && op.accion.tipo !== "despedir") {
@@ -576,6 +585,20 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
       });
       if (r.hechos.length) tras(e, p, r.hechos);
       else if (r.erroneas.length) { guardar(e, p); enviarLibro(e); } // the counter changed: the page's libro()[i].cuenta follows (it says nothing else)
+    });
+    // H2: the class totals per question, for whoever may direct the world (the same permission as features/director: `api.puede(e, "dirigir")`). Anonymous:
+    // the stored totals have no person in them, and the rule «pocos datos» (clase.ts CLASE_MIN) keeps a class of one or two from showing anyone.
+    api.on("resultadosClase", (e) => {
+      if (!api.puede(e, "dirigir")) return rechazarM(e, tx("no_puedes_dirigir"));
+      const fs = filasClase(A.misiones.values(), (id) => api.store.get(claveClase(id)));
+      api.emit("clase", { preguntas: fs.length, minimo: CLASE_MIN }, { to: e });
+      fs.forEach((f, n) => api.emit("claseFila", { mision: f.mision, n, titulo: corta(f.titulo, LIM.titulo), paso: f.paso, tema: f.tema, pocos: f.pocos, respondidas: f.respondidas, primera: f.a_la_primera, fallos: f.fallos }, { to: e }));
+    });
+    api.on("reiniciarClase", (e) => {
+      if (!api.puede(e, "dirigir")) return rechazarM(e, tx("no_puedes_dirigir"));
+      for (const k of api.store.keys()) if (k.startsWith(CLASE_PREFIJO)) api.store.delete(k); // every quest's totals, also those of a quest the world no longer has
+      api.log("[misiones] los totales de la clase vuelven a cero"); // no name: who did it is not kept either
+      api.emit("claseCero", {}, { to: e });
     });
     api.on("usar", (e, msg) => {
       const c = A.cosas.get(String(msg.cosa));
