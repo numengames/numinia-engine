@@ -721,6 +721,37 @@ y, en el `dialogo` del profesor, el nodo de la primera pregunta (el de las otras
 Errores del formato: un `tema` que no es un texto de 1 a 40 bytes (`pasos[0].tema`) y una `neutra` que no es `true` o `false`
 (`dialogo.nodos.rios.opciones[3].neutra`) se rechazan diciendo cómo arreglarlos.
 
+**Resultados de la clase, sin nombres (H2).** Quien puede dirigir el mundo (`api.puede(e, "dirigir")`, el mismo permiso que el
+director: «Gestionar rituales» de STD-052) ve, por cada pregunta de las misiones, cuántas veces la clase la acertó, cuántas
+de ellas a la primera y cuántas respuestas erróneas hubo en total: así sabe qué preguntas fallan más y qué repasar con todos.
+Se abre desde el panel «Dirigir» → «Resultados de la clase» (un trozo de la página que se baja solo al pulsarlo: un mundo que
+nadie dirige no lo descarga). No hace falta tocar nada en los ficheros del mundo: cuenta las mismas preguntas que P17.
+- **Lo que se guarda.** Una clave del almacén por misión, `r:<id de la misión>`, con `{ "<paso>": { "respondidas": n,
+  "a_la_primera": n, "fallos": n } }` y nada más: **ningún identificador de jugador, ninguna hora, ninguna sesión.** Quien lea
+  el almacén o una copia no puede saber quién respondió qué, solo cuántas veces. Un acierto se cuenta cuando el paso se completa
+  (como `preguntas` de P17); «a la primera» exige que ese alumno no hubiera fallado antes ese paso en ese intento; un fallo se
+  cuenta al momento. Cada número llega como mucho a 999 999. Un mundo sin preguntas no escribe nada nuevo (la huella de la
+  simulación no cambia). Peor caso: 16 pasos con ids de 32 bytes y todos los números al tope = 1 537 bytes (medido), muy por debajo de los
+  4 KB de un valor del almacén (`STORE_VALUE_MAX`).
+- **Grupo pequeño.** Una pregunta con menos de **3 aciertos** (`CLASE_MIN` en `features/misiones/clase.ts`, el único sitio)
+  sale como «pocos datos» y **sin ningún número en el cable** (ni siquiera los fallos): con una clase de uno o dos no se
+  puede señalar a nadie. Lo decide el servidor al enviar; el almacén sí guarda los números reales (son solo cuentas).
+- **Pedirlo.** Intención `resultadosClase` (`spoken`: «ver los resultados de la clase»). El servidor responde **solo a quien lo
+  pidió y puede dirigir**: un evento `clase` (`preguntas`, `minimo`) y un `claseFila` por pregunta (`mision`, `n`, `titulo`,
+  `paso`, `tema`, `pocos`, `respondidas`, `primera`, `fallos`; `tema` es el `tema` del paso o su texto cortado a 40 bytes).
+  Orden: misiones en el orden de los ficheros; dentro de cada una, primero las preguntas con datos suficientes, la de menor
+  acierto a la primera arriba (empate: más fallos primero), y al final las de «pocos datos». Un paso que la misión ya no tiene
+  no sale. Quien no puede dirigir recibe `rechazado` con el mismo texto que el director y nada de los totales. Como mucho 255 filas.
+- **Empezar de cero.** Intención `reiniciarClase` (`spoken`: «poner la clase a cero»), mismo permiso: borra los totales de
+  **todas** las misiones (también las de una misión que el mundo ya no tiene) y dice `claseCero` (con `announce`). No toca el
+  progreso de ningún alumno ni sus tarjetas. En el registro del servidor queda solo que se puso a cero, no quién.
+- **La página** (`apps/plaza/resultados-clase.ts`): una región con nombre, una tabla de verdad (`caption`, `th scope="col"` y
+  una cabecera de fila por pregunta), una línea `role="status"` que dice lo que pasó, «Cerrar»/Escape devuelve el foco, y
+  «Empezar de cero» pide pulsar dos veces. Todo el texto entra con `textContent`. Para agentes: `window.__numinia.misiones.clase`
+  (`pedir()`, `reiniciar()`, `estado` → `{ filas, minimo, listo }`, `alCambiar(fn)`).
+- **Lo que NO hay (a propósito).** Ningún informe por alumno ni lista de quién acertó o falló: queda fuera hasta que lo revise la
+  parte legal (datos de menores). Tampoco hay histórico por clase: «empezar de cero» no guarda lo anterior.
+
 **Una cosa que se ve usada para ti (`apariencia.usada`, U14 (6)).** `"apariencia": { "modelo": "<sha256 del cofre
 cerrado>", "escala": 1, "usada": { "modelo": "<sha256 del cofre abierto>", "escala": 1 } }`: cómo se ve la cosa para **quien
 ya hizo el paso que la usa** (`usa` o `coge`) en una misión que lleva o que terminó. Los demás la siguen viendo como antes,
