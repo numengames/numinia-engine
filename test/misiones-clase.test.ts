@@ -18,6 +18,7 @@ import { misiones as misionesDecl } from "../features/misiones/feature.ts";
 import { crearMisiones } from "../features/misiones/server.ts";
 import { crearCliente } from "../features/misiones/client.ts";
 import { textoDirector } from "../features/director/textos.ts";
+import { readFileSync } from "node:fs";
 
 type Doc = { id: string; [campo: string]: unknown };
 const ficheros = (dir: string, xs: Doc[]): Fichero[] => xs.map((x) => ({ fichero: `${dir}/${x.id}.json`, texto: JSON.stringify(x) }));
@@ -278,4 +279,30 @@ test("over the plug: a world with no questions writes nothing new and sends the 
   profesora.m.clase.pedir(); W.pump(3);
   assert.equal(profesora.m.clase.estado.listo, true);
   assert.deepEqual(filasDe(profesora), []);
+});
+
+// ---------- the page: only the director's button opens it, the panel is a lazy chunk, and what it reads is accessible ----------
+test("page: the panel is reached only from the director's panel, loaded with import() (never in the start bundle), in its own box, with its look as a lazy chunk", async () => {
+  const dir = readFileSync("apps/plaza/director.ts", "utf8"), main = readFileSync("apps/plaza/main.ts", "utf8"), html = readFileSync("apps/plaza/index.html", "utf8");
+  assert.ok(!/^import [^t].* from "\.\/resultados-clase\.ts"/m.test(dir), "director.ts imports the panel only as a type");
+  assert.ok(dir.includes('import("./resultados-clase.ts")'), "and loads it with import() when the button is used");
+  assert.ok(!/from "\.\/resultados-clase\.ts"/.test(main), "main.ts never imports it");
+  assert.ok(main.includes("clase: misiones.clase"), "the director gets the class controller of the quests' client");
+  assert.match(html, /<section id="resultados-clase" hidden><\/section>/);
+  assert.ok(readFileSync("apps/plaza/resultados-clase.ts", "utf8").includes('await import("./resultados-clase-estilo.ts")'), "its look is a side chunk");
+  assert.ok(/id: "dj-clase"/.test(dir) && dir.includes("ligar(el(\"button\", { type: \"button\", id: \"dj-clase\" })"), "a plain button (reachable without a gesture), bilingual");
+});
+
+test("page: the panel's words and rules — accessible table, no HTML from the wire, no person anywhere in it", async () => {
+  const src = readFileSync("apps/plaza/resultados-clase.ts", "utf8");
+  assert.ok(!/innerHTML|insertAdjacentHTML/.test(src), "a world's words never go in as HTML");
+  for (const k of ["caption", 'scope', '"role", "status"', 'aria-live', '"role", "region"', 'Escape', "focus("]) assert.ok(src.includes(k), `the panel has ${k}`);
+  assert.ok(!/(quien|jugador|player|alumno|student)\.(id|nombre|name)|\.who\b/i.test(src), "no player field is read");
+  const m = await import("../apps/plaza/resultados-clase.ts");
+  assert.equal(m.porcentaje({ respondidas: 10, primera: 7 }), 70);
+  assert.equal(m.porcentaje({ respondidas: 3, primera: 1 }), 33);
+  assert.equal(m.porcentaje({ respondidas: 0, primera: 0 }), 0);
+  assert.equal(m.fallaMucho({ pocos: false, respondidas: 10, primera: 4, fallos: 9 }), true, "fewer than half at the first try: missed a lot");
+  assert.equal(m.fallaMucho({ pocos: false, respondidas: 10, primera: 5, fallos: 2 }), false);
+  assert.equal(m.fallaMucho({ pocos: true, respondidas: 0, primera: 0, fallos: 0 }), false, "«pocos datos» is never called anything");
 });

@@ -1,0 +1,24 @@
+/* H2: the look of the class results panel (resultados-clase.ts): a lazy chunk, fetched the first time whoever may direct opens it. */
+#resultados-clase { position: fixed; left: 50%; top: max(104px, 14%); z-index: 9; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100% - 24px)); max-height: calc(100% - max(104px, 14%) - 120px); overflow: auto; padding: 12px 16px 14px; background: linear-gradient(var(--n-sup), var(--n-sup)), var(--n-fondo); color: var(--n-texto); border: 1px solid var(--n-linea); border-top: 3px solid var(--n-ambar); border-radius: 8px; }
+#resultados-clase[hidden] { display: none; }
+#resultados-clase .cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+#resultados-clase h2 { margin: 0; font-family: var(--n-titulos); font-weight: var(--n-titulos-peso); letter-spacing: var(--n-titulos-espacio); text-transform: var(--n-titulos-mayus); text-shadow: var(--n-titulos-sombra); font-size: calc(17px * var(--n-titulos-escala)); line-height: 1.15; }
+#resultados-clase p { margin: 4px 0; font-size: 13px; }
+#resultados-clase .anonimo { color: var(--n-texto2); }
+#resultados-clase button { background: var(--n-elev); color: var(--n-texto); border: 1px solid var(--n-linea); border-radius: var(--n-r-control); font-family: inherit; padding: 3px 10px; font-size: 12px; cursor: pointer; min-height: 32px; }
+#resultados-clase button:hover { border-color: var(--n-texto2); }
+#resultados-clase button:focus-visible, #resultados-clase h2:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+#resultados-clase .botones { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+#resultados-clase button.peligro { border-color: var(--n-grana); }
+#resultados-clase table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#resultados-clase caption { text-align: left; color: var(--n-texto2); font-size: 12px; padding-bottom: 4px; }
+#resultados-clase th, #resultados-clase td { padding: 4px 6px; text-align: right; vertical-align: top; }
+#resultados-clase th:first-child, #resultados-clase td:first-child { text-align: left; }
+#resultados-clase thead th { font-weight: 600; border-bottom: 1px solid var(--n-linea); }
+#resultados-clase tbody tr:nth-child(odd) { background: color-mix(in srgb, var(--n-elev) 55%, transparent); }
+#resultados-clase tbody th { font-weight: 400; }
+#resultados-clase .mision { display: block; color: var(--n-texto2); font-size: 11px; }
+#resultados-clase .fallos-altos { color: var(--n-grana); font-weight: 600; }
+#resultados-clase .pocos td.pocos { text-align: right; color: var(--n-texto2); font-style: italic; }
+html[data-aparato^="movil"] #resultados-clase { top: calc(var(--st) + 56px); width: calc(100% - var(--sl) - var(--sr) - 16px); max-height: calc(100% - var(--st) - var(--sb) - 72px); }
+html[data-aparato^="movil"] #resultados-clase button { min-height: 44px; min-width: 44px; padding: 0 12px; }

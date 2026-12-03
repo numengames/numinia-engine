@@ -386,7 +386,7 @@ alPrimerCuadro(() => import("./ficha-mundo.ts").then((m) => m.montarFichaMundo({
 alPrimerCuadro(() => import("./burbuja.ts").then((m) => m.montarBurbuja({ burbujas, cartel: document.getElementById("burbuja-cartel")! }))); // burbujas v1: the small label while you are inside a bubble
 alPrimerCuadro(() => import("./dados.ts").then((m) => m.montarDados({ dados, yo: () => (session.entity >= 0 ? session.selfPosition(1) : null), vista: view.dados }))); // dados v1: the dice card everyone near sees, the dice buttons beside a tower
 const contadoresPagina = montarContadores({ contadores, yo: () => (session.entity >= 0 ? session.selfPosition(1) : null) }); // D-044: the counters' panel (the sign in the world is the feature's own label)
-alPrimerCuadro(() => import("./director.ts").then((m) => m.montarDirector({ dj: dirigir, ambiente, view }))); // N6: the Game Director (who may direct: STD-052 manage-rituals): scenes, narrator, summons
+alPrimerCuadro(() => import("./director.ts").then((m) => m.montarDirector({ dj: dirigir, ambiente, view, clase: misiones.clase }))); // N6: the Game Director (who may direct: STD-052 manage-rituals): scenes, narrator, summons
 // ---- N16: «Gente» (L): go next to someone connected now; the light of every trip near you (none on tier D) ----
 // ux2-gente: friends kept in this browser, the sheet of whoever you pick, and the small card when you click someone in the
 // world (gente-tarjeta.ts). Silenciar = voz.ts drops their voice here; Bloquear = /bloquear; Denunciar = /denunciar.

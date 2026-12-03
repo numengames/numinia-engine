@@ -8,6 +8,7 @@ import { anunciar, escribiendo } from "./paneles.ts";
 import { icono } from "./iconos.ts";
 import { tx, ligar, alCambiarIdioma } from "../../packages/feature/src/idioma.ts";
 import { pintarCerrar } from "./cerrar.ts";
+import type { ControlClase } from "./resultados-clase.ts"; // H2: the type only; the panel itself is a lazy chunk fetched by its button
 
 type Director = {
   estado: { puede: boolean; escenas: { id: string; nombre: string; casa: boolean }[]; ultimoRechazo: string; narraciones: { texto: string; quien: string }[]; convocatorias: Convocatoria[]; respuestas: Map<number, { vienen: number; no: number }> };
@@ -30,7 +31,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e;
 };
 
-export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vista }): { abrir(): void; cerrar(): void } {
+export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vista; clase?: ControlClase }): { abrir(): void; cerrar(): void } {
   const { dj, ambiente, view } = o;
 
   // ---- the narrator's line (everyone): a live region at the top centre, like «Misión completada» ----
@@ -85,6 +86,8 @@ export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vist
   ligar(texto, "placeholder", "One line for everyone, or the summons text", "Una línea para todos, o el texto de la convocatoria");
   const narrarB = ligar(el("button", { type: "button" }), "textContent", "Narrate", "Narrar");
   const convocarB = ligar(el("button", { type: "button" }), "textContent", "Summon here", "Convocar aquí");
+  const claseB = ligar(el("button", { type: "button", id: "dj-clase" }), "textContent", "Class results", "Resultados de la clase"); // H2: opens the class totals (lazy); the server answers only whoever may direct
+  claseB.setAttribute("aria-haspopup", "dialog");
   const respuestasP = el("p", { className: "respuestas" });
   respuestasP.setAttribute("aria-live", "polite");
   const etiqueta = (para: string, en: string, es: string): HTMLLabelElement => { const l = document.createElement("label"); ligar(l, "textContent", en, es); l.htmlFor = para; return l; };
@@ -99,6 +102,7 @@ export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vist
     el("div", { className: "dial" }, etiqueta("dj-niebla", "Fog (far, m)", "Niebla (lejos, m)"), niebla),
     ligar(h3(), "textContent", "Voice of the world", "Voz del mundo"), etiqueta("dj-texto", "Text", "Texto"), texto,
     el("div", { className: "botones" }, narrarB, convocarB), respuestasP,
+    ...(o.clase ? [ligar(h3(), "textContent", "Class", "Clase"), el("div", { className: "botones" }, claseB)] : []),
   ];
   panel.append(...partes);
   document.body.appendChild(panel);
@@ -120,6 +124,13 @@ export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vist
   panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } });
   addEventListener("keydown", (e) => { if (teclas.es(e, "director") && !escribiendo(e) && dj.estado.puede) { e.preventDefault(); if (panel.hidden) abrir(); else cerrar(); } });
 
+  let resultados: Promise<{ abrir(): void; cerrar(): void }> | undefined;
+  claseB.addEventListener("click", () => {
+    const caja = document.getElementById("resultados-clase"), clase = o.clase;
+    if (!caja || !clase) return;
+    resultados ??= import("./resultados-clase.ts").then((m) => m.crearResultadosClase(caja, { clase, escribiendo, anunciar }));
+    void resultados.then((r) => r.abrir(), () => { resultados = undefined; anunciar(tx("Could not open the class results.", "No se pudieron abrir los resultados de la clase.")); });
+  });
   const decirFallo = (r: { ok: boolean; why?: string }) => { if (!r.ok) anunciar(r.why ?? tx("Could not.", "No se pudo.")); };
   const pintarEscenas = () => {
     const actual = dj.actual()?.id;
@@ -150,7 +161,7 @@ export function montarDirector(o: { dj: Director; ambiente: Ambiente; view: Vist
 
   let ultimaNarracion = dj.estado.narraciones.length;
   dj.alCambiar((q) => {
-    if (q === "permiso") { boton.hidden = !dj.estado.puede; if (!dj.estado.puede) cerrar(); }
+    if (q === "permiso") { boton.hidden = !dj.estado.puede; if (!dj.estado.puede) { cerrar(); void resultados?.then((r) => r.cerrar()); } }
     if (q === "escenas" || q === "actual" || q === "permiso") pintarEscenas();
     if (q === "actual") pintarDiales();
     if (q === "narracion" && dj.estado.narraciones.length !== ultimaNarracion) { ultimaNarracion = dj.estado.narraciones.length; const n = dj.estado.narraciones.at(-1); if (n) narrar(n); }
