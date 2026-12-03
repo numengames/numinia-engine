@@ -38,6 +38,7 @@ export function crearTarjeta(tarjeta: HTMLElement, o: { tactil: boolean; libro()
     for (const f of ev.filas) {
       if (!f) continue;
       const fila = el("div", "", `fila ${f.tipo}`), dd = el("dd", f.texto);
+      if (f.tipo === "repaso") { fila.append(el("dt", f.etiqueta)); if (f.texto) fila.append(dd); dl.append(fila); continue; } // P17: what to review (or «all right first time»): a line of its own, no points
       if (f.resta > 0) dd.append(el("span", tx(` · costs ${f.resta} ${f.resta === 1 ? "point" : "points"}`, ` · quita ${f.resta} ${f.resta === 1 ? "punto" : "puntos"}`), "resta"));
       fila.append(el("dt", f.etiqueta), dd);
       dl.append(fila);
