@@ -37,7 +37,7 @@ test("cable-huecos: the example sentence has its slots in reading order and the 
 
 test("cable-huecos: every kind x every action x es/en gives named, labelled slots of the right control; texts come from the language file", () => {
   const esperados: Record<string, string[]> = {
-    muestra: ["accion", "objeto"], oculta: ["accion", "objeto"], mueve: ["accion", "objeto"], teletransporta: ["accion", "x", "y", "z", "aqui"],
+    muestra: ["accion", "objeto"], oculta: ["accion", "objeto"], mueve: ["accion", "objeto", "lado"], teletransporta: ["accion", "x", "y", "z", "aqui"],
     da_paso: ["accion", "paso", "mision"], abre_enlace: ["accion", "enlace"], suena: ["accion", "sonido"], vuelve_a_seguro: ["accion"],
   };
   for (const tipo of TIPOS) for (const accion of ACCIONES) for (const idioma of IDIOMAS) {

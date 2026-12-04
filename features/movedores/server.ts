@@ -10,7 +10,7 @@ import type { Msg, ServerApi } from "../../packages/feature/src/index.ts";
 import { lerpPose, movedores, poseDe, PUBLICA_CADA_TICKS, TICK_HZ } from "./feature.ts";
 import type { Lado, MovedorFichero } from "./feature.ts";
 
-type Vivo = { f: MovedorFichero; lado: Lado; marcha: boolean; haciaB: boolean; t: number; esperaRestante: number; ticksDesdePublicado: number };
+type Vivo = { f: MovedorFichero; lado: Lado; marcha: boolean; haciaB: boolean; /** a side ordered while it was riding the other way: it goes there on arrival */ pendiente: Lado | null; t: number; esperaRestante: number; ticksDesdePublicado: number };
 
 const cortar = (t: string, max: number): string => {
   const s = String(t ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
@@ -36,7 +36,7 @@ export const crearMovedores = (opts: { movedores?: MovedorFichero[] } = {}) => s
   };
 
   for (const f of opts.movedores ?? []) {
-    const v: Vivo = { f, lado: f.empiezaEn, marcha: false, haciaB: f.empiezaEn === "a", t: 0, esperaRestante: f.espera, ticksDesdePublicado: 0 };
+    const v: Vivo = { f, lado: f.empiezaEn, marcha: false, haciaB: f.empiezaEn === "a", pendiente: null, t: 0, esperaRestante: f.espera, ticksDesdePublicado: 0 };
     vivos.set(f.id, v);
     publicar(v, poseDe(f, v.lado), v.lado);
   }
@@ -54,6 +54,9 @@ export const crearMovedores = (opts: { movedores?: MovedorFichero[] } = {}) => s
     v.marcha = false; v.lado = ladoFinal; v.t = 0; v.esperaRestante = v.f.espera; v.ticksDesdePublicado = 0;
     publicar(v, poseDe(v.f, ladoFinal), ladoFinal);
     api.emit("llegada", { id: v.f.id, nombre: v.f.nombre, lado: ladoFinal, evento: v.f.evento }, { near: { x: poseDe(v.f, ladoFinal).x, z: poseDe(v.f, ladoFinal).z }, radius: Number(movedores.state?.radius ?? 64) });
+    // an explicit side asked for mid-ride (the cable's `lado`) is honoured now that it has stopped; if it already is there, nothing
+    const quiere = v.pendiente; v.pendiente = null;
+    if (quiere && quiere !== ladoFinal) empezar(v, ladoFinal === "a");
   };
 
   api.on("activa", (e, m) => {
@@ -75,6 +78,20 @@ export const crearMovedores = (opts: { movedores?: MovedorFichero[] } = {}) => s
     const v = vivos.get(String(m.objeto));
     if (!v) return false;
     if (v.f.tipo !== "interruptor") { api.log(`[movedores] mueve «${v.f.id}»: es vaiven, se mueve solo`); return true; }
+    // optional `lado` ("a" | "b"): go to THAT side and do nothing if it is already there (idempotent); absent: alternate as always
+    const lado = m.lado === "a" || m.lado === "b" ? (m.lado as Lado) : null;
+    if (lado) {
+      if (v.marcha) {
+        // riding: if it is already heading there, nothing to do; otherwise remember the last order and go on arrival
+        const destino: Lado = v.haciaB ? "b" : "a";
+        v.pendiente = lado === destino ? null : lado;
+        api.log(`[movedores] mueve «${v.f.id}» al lado ${lado}: ${v.pendiente ? "se está moviendo; irá al llegar" : "ya va hacia allí"}`);
+        return true;
+      }
+      if (v.lado === lado) { api.log(`[movedores] mueve «${v.f.id}» al lado ${lado}: ya está allí`); return true; }
+      empezar(v, lado === "b");
+      return true;
+    }
     if (v.marcha) { api.log(`[movedores] mueve «${v.f.id}»: ya se está moviendo`); return true; }
     empezar(v, v.lado === "a");
     return true;
