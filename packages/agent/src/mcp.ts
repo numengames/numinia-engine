@@ -2,7 +2,7 @@
 // 2.0 over newline-delimited JSON (stdin → requests, stdout → answers; logs only to stderr). Methods: resources/list + resources/read
 // (only when the server was given resources), initialize (echoes
 // a protocol version we speak, capabilities {tools: {}}, serverInfo, instructions), notifications/initialized, ping,
-// tools/list, tools/call. A tool that fails answers a result with isError: true and a short text — it never crashes
+// tools/list (a tool with data also lists its `outputSchema`), tools/call (that tool answers `structuredContent` next to the text). A tool that fails answers a result with isError: true and a short text — it never crashes
 // the server; an unknown tool or bad arguments are JSON-RPC errors (-32602), an unknown method -32601.
 import type { Readable, Writable } from "node:stream";
 
@@ -12,9 +12,13 @@ export const LINEA_MAX = 1 << 20; // bytes of one request line
 type Esquema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties?: boolean };
 /** A readable thing the server offers besides tools (MCP `resources`): a text with a stable uri. */
 export type RecursoMcp = { uri: string; name: string; description: string; mimeType: string; leer: () => Promise<string> | string };
+/** What a tool with data answers: the text, and from the same instant the same facts as fields (MCP `structuredContent`). */
+export type ResultadoMcp = { texto: string; datos: Record<string, unknown> };
 export type HerramientaMcp = {
   name: string; description: string; inputSchema: Esquema;
   ejecutar: (args: Record<string, unknown>) => Promise<string> | string; // throw = an isError result with the message
+  /** Only a tool that returns data: its JSON Schema (`outputSchema` in tools/list) and the call that answers text + data (`ejecutar` is its text alone). */
+  outputSchema?: Record<string, unknown>; conDatos?: (args: Record<string, unknown>) => Promise<ResultadoMcp> | ResultadoMcp;
 };
 
 /** Arguments against a tool's schema (the subset we write: number/integer/string/boolean, enum, minimum/maximum,
@@ -68,7 +72,7 @@ export class ServidorMcp {
         return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
       }
       case "ping": return ok({});
-      case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema, outputSchema }) => ({ name, description, inputSchema, ...(outputSchema ? { outputSchema } : {}) })) });
       case "resources/list": return this.recursos ? ok({ resources: this.recursos().map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType })) }) : error(p.id, -32601, "este servidor no ofrece recursos");
       case "resources/read": {
         const r = this.recursos?.().find((x) => x.uri === params.uri);
@@ -82,7 +86,9 @@ export class ServidorMcp {
         const mal = comprobar(h.inputSchema, args);
         if (mal) return ok({ content: [{ type: "text", text: `No lo hago: ${mal}.` }], isError: true });
         try {
-          return ok({ content: [{ type: "text", text: await h.ejecutar(args) }] });
+          if (!h.conDatos) return ok({ content: [{ type: "text", text: await h.ejecutar(args) }] });
+          const r = await h.conDatos(args);
+          return ok({ content: [{ type: "text", text: r.texto }], structuredContent: r.datos });
         } catch (e) {
           const texto = String((e as Error)?.message ?? e).slice(0, 500);
           if (!(e instanceof ErrorHerramienta)) this.log(`[mcp] ${h.name}: fallo inesperado: ${texto}`);

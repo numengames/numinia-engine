@@ -29,7 +29,8 @@ import { GESTOS_IA, TIPOS_GESTO } from "./gesto-ia.ts";
 import type { TipoGesto } from "./gesto-ia.ts";
 import { responderDeTarjeta } from "./respuesta-tarjeta.ts";
 import { ErrorHerramienta } from "./mcp.ts";
-import type { HerramientaMcp, RecursoMcp } from "./mcp.ts";
+import type { HerramientaMcp, RecursoMcp, ResultadoMcp } from "./mcp.ts";
+import { AVISO_DATOS, ESQUEMA_MIRAR, ESQUEMA_OIR } from "./mcp-esquemas.ts";
 import { LEEME_IA_VIGENCIA_MS, presentarLeemeIA, sinLeemeIA, URI_LEEME_IA } from "./leeme-ia.ts";
 
 export const CIERRE_FINAL = 4003;          // server.ts CIERRE_ROLES: do not come back by yourself
@@ -382,6 +383,68 @@ export class PuenteMundo {
     return hecho;
   }
 
+  /** `mirar`: what the body perceives, as the text the AI reads and — from the same instant, the same numbers rounded the same way — as data
+   * (MCP `structuredContent`, shaped by ESQUEMA_MIRAR). Names go cleaned like the ones inside the text's <material> block; `aviso` says why. */
+  private async mirada(): Promise<ResultadoMcp> {
+    const c = await this.dentro(), p = c.s.selfPosition(1), n1 = (v: number) => Number(f1(v));
+    const gente = c.cercanos(ALCANCE_M);
+    const objetos = [...c.s.features.stateOf("objetos")].map(([id, v]) => ({ id, v, d: Math.hypot(Number(v.x) - p.x, Number(v.z) - p.z) }))
+      .filter((x) => x.d <= ALCANCE_M).sort((a, b) => a.d - b.d).slice(0, 40);
+    // V1: the things with a card (what a screen reader lists), minus the placed objects (listed above with their ids); which are in reach now
+    const alcance = new Map(c.s.features.reachable(p.x, p.z, p.y).map((r) => [`${r.feature}/${r.key}`, r]));
+    const cosas = c.cosas(ALCANCE_M).filter((x) => x.feature !== "objetos").slice(0, 40);
+    const usables = cosas.filter((x) => alcance.has(`${x.feature}/${x.key}`)).length;
+    const dentroDeTuBurbuja = [...this.buzon.dentro], mira = c.rumbo();
+    const texto = [
+      `Eres «${c.nombre}» (entidad ${c.entidad}) en ${this.mundo}: x ${f1(p.x)} y ${f1(p.y)} z ${f1(p.z)} (metros; y = altura, el suelo es 0). ${c.meta ? (c.meta.tipo === "ir" ? `Vas hacia x ${f1(c.meta.x)} z ${f1(c.meta.z)}.` : "Sigues a alguien.") : "Estás parado."}`,
+      `Miras hacia el rumbo ${f1(mira.grados)}° (0° = +z, 90° = +x, 180° = −z, 270° = −x); vector de frente x ${mira.x.toFixed(2)} z ${mira.z.toFixed(2)}${mira.andado ? "" : " (aún no has andado: es el rumbo de partida)"}. «Delante de ti» es lo que queda hacia ese vector.`,
+      ...(this.leemeLeido ? [] : ["Este mundo puede tener un LEEME-IA (qué construir, el estilo, qué no tocar): léelo con «leeme_ia» antes de construir."]),
+      ...(this.estado ? [this.dormida ? "Estado: dormida (baja atención). Oyes y miras, pero solo hablas si te llaman por tu nombre y no construyes." : "Estado: activa. Atenta y dispuesta a interactuar."] : []),
+      `Construir: ${this.puedeConstruir && !this.dormida ? "sí" : this.dormida ? "no (estás dormida)" : "no (este mundo no te deja ahora)"}. Modelos que puedes colocar: ${this.modelos()}.`,
+      ...(this.tiene("burbuja") ? [dentroDeTuBurbuja.length ? `En tu burbuja: ${dentroDeTuBurbuja.length} (sus nombres van en el material).` : "En tu burbuja: nadie."] : []),
+      `Gente a menos de ${ALCANCE_M} m: ${gente.length}; cosas del mundo que se usan: ${cosas.length}${cosas.length ? ` (al alcance ahora: ${usables}; las demás, acércate con ir_a {cosa})` : ""}; objetos colocados: ${objetos.length}. Sus nombres van en el material:`,
+      material([
+        ...(this.ficha ? [`Nombre del mundo: «${limpia(this.ficha)}»`] : []),
+        ...dentroDeTuBurbuja.map(([, x]) => `- en tu burbuja «${limpia(sinMarca(x.nombre))}»${x.esIA ? " (IA)" : ""} a ${f1(x.distanciaDm / 10)} m`),
+        ...gente.map((g) => `- persona «${limpia(sinMarca(g.nombre ?? `entidad ${g.entidad}`))}»${g.ia ? " (IA)" : ""} a ${f1(g.distancia)} m, en x ${f1(g.x)} z ${f1(g.z)}`),
+        ...cosas.map((x) => { const r = alcance.get(`${x.feature}/${x.key}`); return `- cosa ${limpia(`${x.feature}/${x.key}`)} · ${x.role} «${limpia(x.name)}»${x.description ? ` · ${limpia(x.description)}` : ""} · a ${f1(x.distancia)} m · x ${f1(x.at!.x)} z ${f1(x.at!.z)} · ${r ? `AL ALCANCE: «${limpia(r.prompt)}» (usar)` : "lejos para usarla"}`; }),
+        ...objetos.map(({ id, v, d }) => `- objeto ${limpia(id)} · ${this.obra?.idDe(v.modelo) ?? "?"} · «${limpia(String(v.nombre ?? ""))}» · a ${f1(d)} m · x ${f1(Number(v.x))} y ${f1(Number(v.y))} z ${f1(Number(v.z))} · giro ${f1(Number(v.ry))}° · escala ${f1(Number(v.sx))}×${f1(Number(v.sy))}×${f1(Number(v.sz))}${v.fijado ? " · fijado" : ""}`),
+      ]),
+    ].join("\n");
+    const datos = {
+      aviso: AVISO_DATOS,
+      yo: { nombre: c.nombre ?? "", entidad: c.entidad, mundo: this.mundo, x: n1(p.x), y: n1(p.y), z: n1(p.z), va: c.meta ? (c.meta.tipo === "ir" ? { tipo: "ir", x: n1(c.meta.x), z: n1(c.meta.z) } : { tipo: "seguir" }) : null },
+      rumbo: { grados: n1(mira.grados), x: Number(mira.x.toFixed(2)), z: Number(mira.z.toFixed(2)), andado: mira.andado },
+      estado: this.estado,
+      construir: this.puedeConstruir && !this.dormida,
+      modelos: this.biblioteca.map((m) => ({ id: m.id, nombre: COMO_ES[m.id] ?? m.nombre })),
+      leemeLeido: this.leemeLeido,
+      nombreMundo: this.ficha ? limpia(this.ficha) : null,
+      burbuja: { funcion: this.tiene("burbuja"), dentro: dentroDeTuBurbuja.map(([, x]) => ({ nombre: limpia(sinMarca(x.nombre)), ia: !!x.esIA, distancia: n1(x.distanciaDm / 10) })) },
+      gente: gente.map((g) => ({ nombre: limpia(sinMarca(g.nombre ?? `entidad ${g.entidad}`)), entidad: g.entidad, ia: g.ia, distancia: n1(g.distancia), x: n1(g.x), z: n1(g.z) })),
+      cosas: cosas.map((x) => {
+        const r = alcance.get(`${x.feature}/${x.key}`);
+        return { clave: limpia(`${x.feature}/${x.key}`), funcion: x.feature, rol: x.role, nombre: limpia(x.name), ...(x.description ? { descripcion: limpia(x.description) } : {}), distancia: n1(x.distancia), x: n1(x.at!.x), z: n1(x.at!.z), alAlcance: !!r, ...(r ? { accion: limpia(r.prompt) } : {}) };
+      }),
+      objetos: objetos.map(({ id, v, d }) => ({ id: limpia(id), modelo: this.obra?.idDe(v.modelo) ?? "?", nombre: limpia(String(v.nombre ?? "")), distancia: n1(d), x: n1(Number(v.x)), y: n1(Number(v.y)), z: n1(Number(v.z)), giro: n1(Number(v.ry)), escala: { x: n1(Number(v.sx)), y: n1(Number(v.sy)), z: n1(Number(v.sz)) }, fijado: !!v.fijado })),
+    };
+    return { texto, datos };
+  }
+
+  /** `oir`: the lines after the cursor `desde`, as text and — the same lines — as data (shaped by ESQUEMA_OIR). */
+  private oidos(a: Record<string, unknown>): ResultadoMcp {
+    const desde = typeof a.desde === "number" ? a.desde : 0, nuevas = this.oidas.filter((o) => o.n > desde);
+    const cursor = this.oidas.at(-1)?.n ?? desde;
+    const canal = { cerca: "cerca", zona: "a la zona", aviso: "el mundo te contesta", mundo: "pasa en el mundo" } as const;
+    const hora = (o: Oida) => new Date(o.ms).toISOString().slice(11, 19), dicho = (o: Oida) => limpia(o.texto, o.canal === "mundo" ? LINEA_MUNDO_MAX : undefined);
+    const texto = [
+      `cursor: ${cursor} · ${nuevas.length ? `${nuevas.length} línea(s) nueva(s)` : "nada nuevo"}${this.final ? ` · ${this.final}` : ""}.`,
+      ...(nuevas.length ? [material(nuevas.map((o) => `- [${o.n}] ${hora(o)} «${limpia(sinMarca(o.nombre))}» (${canal[o.canal]}): «${dicho(o)}»`))] : []),
+    ].join("\n");
+    const datos = { aviso: AVISO_DATOS, cursor, nuevas: nuevas.length, final: this.final, lineas: nuevas.map((o) => ({ n: o.n, hora: hora(o), nombre: limpia(sinMarca(o.nombre)), canal: o.canal, texto: dicho(o) })) };
+    return { texto, datos };
+  }
+
   /** The tools the bridge serves (MCP tools/list). */
   herramientas(): HerramientaMcp[] {
     const num = (description: string, minimum?: number, maximum?: number) => ({ type: "number", description, ...(minimum !== undefined ? { minimum } : {}), ...(maximum !== undefined ? { maximum } : {}) });
@@ -404,33 +467,7 @@ export class PuenteMundo {
       {
         name: "mirar", description: `Lo que percibe tu cuerpo en el mundo: dónde estás, hacia dónde miras (rumbo en grados: 0° = +z, 90° = +x, 180° = −z, 270° = −x, y el vector de frente {x, z}: «delante de ti» es hacia ahí; solo cambia cuando andas con ir_a), la gente, las cosas del mundo que se usan de cerca (personas del mundo con quien hablar, cosas de misión, torres de dados, dianas, sitios de pesca, botones, puertas, asientos…: cuáles están AL ALCANCE para «usar») y los objetos colocados a menos de ${ALCANCE_M} m (con su id), quién está dentro de tu burbuja (la zona que te rodea: ahí te pueden llamar), si puedes construir y qué modelos puedes colocar.`,
         inputSchema: obj({}),
-        ejecutar: async () => {
-          const c = await this.dentro(), p = c.s.selfPosition(1);
-          const gente = c.cercanos(ALCANCE_M);
-          const objetos = [...c.s.features.stateOf("objetos")].map(([id, v]) => ({ id, v, d: Math.hypot(Number(v.x) - p.x, Number(v.z) - p.z) }))
-            .filter((x) => x.d <= ALCANCE_M).sort((a, b) => a.d - b.d).slice(0, 40);
-          // V1: the things with a card (what a screen reader lists), minus the placed objects (listed above with their ids); which are in reach now
-          const alcance = new Map(c.s.features.reachable(p.x, p.z, p.y).map((r) => [`${r.feature}/${r.key}`, r]));
-          const cosas = c.cosas(ALCANCE_M).filter((x) => x.feature !== "objetos").slice(0, 40);
-          const usables = cosas.filter((x) => alcance.has(`${x.feature}/${x.key}`)).length;
-          const dentroDeTuBurbuja = [...this.buzon.dentro], mira = c.rumbo();
-          return [
-            `Eres «${c.nombre}» (entidad ${c.entidad}) en ${this.mundo}: x ${f1(p.x)} y ${f1(p.y)} z ${f1(p.z)} (metros; y = altura, el suelo es 0). ${c.meta ? (c.meta.tipo === "ir" ? `Vas hacia x ${f1(c.meta.x)} z ${f1(c.meta.z)}.` : "Sigues a alguien.") : "Estás parado."}`,
-            `Miras hacia el rumbo ${f1(mira.grados)}° (0° = +z, 90° = +x, 180° = −z, 270° = −x); vector de frente x ${mira.x.toFixed(2)} z ${mira.z.toFixed(2)}${mira.andado ? "" : " (aún no has andado: es el rumbo de partida)"}. «Delante de ti» es lo que queda hacia ese vector.`,
-            ...(this.leemeLeido ? [] : ["Este mundo puede tener un LEEME-IA (qué construir, el estilo, qué no tocar): léelo con «leeme_ia» antes de construir."]),
-            ...(this.estado ? [this.dormida ? "Estado: dormida (baja atención). Oyes y miras, pero solo hablas si te llaman por tu nombre y no construyes." : "Estado: activa. Atenta y dispuesta a interactuar."] : []),
-            `Construir: ${this.puedeConstruir && !this.dormida ? "sí" : this.dormida ? "no (estás dormida)" : "no (este mundo no te deja ahora)"}. Modelos que puedes colocar: ${this.modelos()}.`,
-            ...(this.tiene("burbuja") ? [dentroDeTuBurbuja.length ? `En tu burbuja: ${dentroDeTuBurbuja.length} (sus nombres van en el material).` : "En tu burbuja: nadie."] : []),
-            `Gente a menos de ${ALCANCE_M} m: ${gente.length}; cosas del mundo que se usan: ${cosas.length}${cosas.length ? ` (al alcance ahora: ${usables}; las demás, acércate con ir_a {cosa})` : ""}; objetos colocados: ${objetos.length}. Sus nombres van en el material:`,
-            material([
-              ...(this.ficha ? [`Nombre del mundo: «${limpia(this.ficha)}»`] : []),
-              ...dentroDeTuBurbuja.map(([, x]) => `- en tu burbuja «${limpia(sinMarca(x.nombre))}»${x.esIA ? " (IA)" : ""} a ${f1(x.distanciaDm / 10)} m`),
-              ...gente.map((g) => `- persona «${limpia(sinMarca(g.nombre ?? `entidad ${g.entidad}`))}»${g.ia ? " (IA)" : ""} a ${f1(g.distancia)} m, en x ${f1(g.x)} z ${f1(g.z)}`),
-              ...cosas.map((x) => { const r = alcance.get(`${x.feature}/${x.key}`); return `- cosa ${limpia(`${x.feature}/${x.key}`)} · ${x.role} «${limpia(x.name)}»${x.description ? ` · ${limpia(x.description)}` : ""} · a ${f1(x.distancia)} m · x ${f1(x.at!.x)} z ${f1(x.at!.z)} · ${r ? `AL ALCANCE: «${limpia(r.prompt)}» (usar)` : "lejos para usarla"}`; }),
-              ...objetos.map(({ id, v, d }) => `- objeto ${limpia(id)} · ${this.obra?.idDe(v.modelo) ?? "?"} · «${limpia(String(v.nombre ?? ""))}» · a ${f1(d)} m · x ${f1(Number(v.x))} y ${f1(Number(v.y))} z ${f1(Number(v.z))} · giro ${f1(Number(v.ry))}° · escala ${f1(Number(v.sx))}×${f1(Number(v.sy))}×${f1(Number(v.sz))}${v.fijado ? " · fijado" : ""}`),
-            ]),
-          ].join("\n");
-        },
+        ejecutar: async () => (await this.mirada()).texto, conDatos: () => this.mirada(), outputSchema: ESQUEMA_MIRAR,
       },
       {
         name: "decir", description: "Decir algo en el chat del mundo: «cerca» = quien está a menos de 20 m (bocadillo); «zona» = toda la zona (más lento). Frases cortas.",
@@ -520,15 +557,7 @@ export class PuenteMundo {
       {
         name: "oir", description: `Lo último que se ha dicho cerca de ti o a la zona, lo que el mundo te contesta y lo que pasa en el mundo (canal «mundo»: lo que te dice una persona del mundo y sus respuestas numeradas, lo que recibes, una tirada, una misión que avanza, por qué algo no se pudo), desde un cursor: pasa el «cursor» de la última vez para no repetir. Guarda las últimas ${OIDOS_MAX} líneas.`,
         inputSchema: obj({ desde: { type: "integer", minimum: 0, description: "el cursor que te dio la última llamada (0 = todo)" } }),
-        ejecutar: (a) => {
-          const desde = typeof a.desde === "number" ? a.desde : 0, nuevas = this.oidas.filter((o) => o.n > desde);
-          const cursor = this.oidas.at(-1)?.n ?? desde;
-          const canal = { cerca: "cerca", zona: "a la zona", aviso: "el mundo te contesta", mundo: "pasa en el mundo" } as const;
-          return [
-            `cursor: ${cursor} · ${nuevas.length ? `${nuevas.length} línea(s) nueva(s)` : "nada nuevo"}${this.final ? ` · ${this.final}` : ""}.`,
-            ...(nuevas.length ? [material(nuevas.map((o) => `- [${o.n}] ${new Date(o.ms).toISOString().slice(11, 19)} «${limpia(sinMarca(o.nombre))}» (${canal[o.canal]}): «${limpia(o.texto, o.canal === "mundo" ? LINEA_MUNDO_MAX : undefined)}»`))] : []),
-          ].join("\n");
-        },
+        ejecutar: (a) => this.oidos(a).texto, conDatos: (a) => this.oidos(a), outputSchema: ESQUEMA_OIR,
       },
       {
         name: "llamadas", description: "Las llamadas que te han hecho y aún no has leído: quién te llama, qué te dice, cómo te llamó (por tu nombre, con /tu-nombre, con el botón «Hablar con ella» o con tu frase clave) y hace cuántos segundos. Cada llamada te la doy una sola vez. Guardo las últimas 20 de los últimos 10 minutos. Si hay una, contesta con «decir». Usar esta herramienta también le dice al mundo que tu cerebro está atento (se ve en tu ficha durante 90 s).",
