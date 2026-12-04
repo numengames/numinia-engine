@@ -20,7 +20,9 @@ export type Receptor =
   | { accion: "suena"; sonido: string }
   | { accion: "vuelve_a_seguro" }
   | { accion: "mueve"; objeto: string; /** optional: take the mover to this side (and do nothing if it is there); absent = alternate as before */ lado?: "a" | "b" };
-export type Disparador = { id: string; nombre: string; tipo: Tipo; x: number; y: number; z: number; radio: number; alcance: number; frase: string; senal: string; cooldown: number; unSoloUso: boolean; receptores: Receptor[] };
+export type Disparador = { id: string; nombre: string; tipo: Tipo; x: number; y: number; z: number; radio: number; alcance: number; frase: string; senal: string; cooldown: number; unSoloUso: boolean; receptores: Receptor[]; /** only a zone: what runs when the LAST person walks out (`al_salir` in the file); [] = nothing */ alSalir: Receptor[] };
+/** What needs a real person to act on: when a zone empties because someone disconnected there is nobody to teleport or to ask. */
+const DE_PERSONA: readonly string[] = ["teletransporta", "vuelve_a_seguro", "abre_enlace", "da_paso"];
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,15}$/;
 const MISION_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const SENAL_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
@@ -97,6 +99,18 @@ export function leerDisparador(d: unknown, idioma: string = IDIOMA_DISPARADORES)
     if (typeof leido === "string") return tx("receptor_n", { id: String(o.id), n: i + 1, motivo: leido });
     receptores.push(leido);
   }
+  // `al_salir` (zona only): the receivers that run when the zone's last person leaves; same lines as `receptores`
+  let alSalir: Receptor[] = [];
+  if (o.al_salir !== undefined && o.al_salir !== null) {
+    if (tipo !== "zona") return tx("salir_solo_zona", { id: String(o.id) });
+    if (!Array.isArray(o.al_salir)) return tx("salir_lista", { id: String(o.id) });
+    if (o.al_salir.length > RECEPTORES_MAX) return tx("mas_receptores", { id: String(o.id), max: RECEPTORES_MAX });
+    for (const [i, r] of o.al_salir.entries()) {
+      const leido = leerReceptor(r, idioma);
+      if (typeof leido === "string") return tx("receptor_salir_n", { id: String(o.id), n: i + 1, motivo: leido });
+      alSalir.push(leido);
+    }
+  }
   const nombre = cortar(String(o.nombre || tx(tipo === "zona" ? "nombre_zona" : tipo === "boton" ? "nombre_boton" : "nombre_senal")), 60) || tx("nombre_defecto");
   return {
     id: String(o.id), nombre, tipo: tipo as Tipo, x: entre(o.x, -2000, 2000, 0), z: entre(o.z, -2000, 2000, 0), y: entre(o.y, -100, 500, 0),
@@ -107,6 +121,7 @@ export function leerDisparador(d: unknown, idioma: string = IDIOMA_DISPARADORES)
     cooldown: Math.round(entre(o.cooldown, 0, COOLDOWN_MAX_S, 0)),
     unSoloUso: o.un_solo_uso === true,
     receptores,
+    alSalir,
   };
 }
 
@@ -137,6 +152,7 @@ export function serializarDisparador(d: Disparador): Record<string, unknown> {
     ...(d.tipo === "boton" ? { frase: d.frase } : {}),
     cooldown: d.cooldown, un_solo_uso: d.unSoloUso,
     receptores: d.receptores,
+    ...(d.alSalir.length ? { al_salir: d.alSalir } : {}),
   };
 }
 export const serializarDisparadores = (ds: Disparador[]) => ({ disparadores: ds.map(serializarDisparador) });
@@ -157,7 +173,7 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
   const porSenal = new Map<string, Disparador[]>(); // D-041 h5: senal name → the «senal» triggers that listen for it
   /** Put one (already validated) trigger in the world: its state, its zone set, its senal index. False = the schema refused it. */
   const montar = (d: Disparador): boolean => {
-    const v: Msg = { nombre: d.nombre, tipo: d.tipo, x: d.x, y: d.y, z: d.z, radio: d.radio, alcance: d.alcance, frase: d.frase, senal: d.senal, cooldown: d.cooldown, unSoloUso: d.unSoloUso, usos: 0, enEspera: false, agotado: false, receptores: JSON.stringify(d.receptores) };
+    const v: Msg = { nombre: d.nombre, tipo: d.tipo, x: d.x, y: d.y, z: d.z, radio: d.radio, alcance: d.alcance, frase: d.frase, senal: d.senal, cooldown: d.cooldown, unSoloUso: d.unSoloUso, usos: 0, enEspera: false, agotado: false, receptores: JSON.stringify(d.receptores), alSalir: JSON.stringify(d.alSalir) };
     if (!api.state.set(d.id, v, { at: { x: d.x, z: d.z } })) return false;
     lista.set(d.id, d);
     if (d.tipo === "zona") dentro.set(d.id, new Set());
@@ -186,13 +202,33 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
     const q = quien ?? 0;
     api.emit("disparado", { quien: q, disparador: d.id, nombre: d.nombre, n, texto }, { near: { x: d.x, z: d.z }, radius: CERCA_M });
     api.emit("senal", { quien: q, disparador: d.id, nombre: d.nombre, tipo: d.tipo, persona: quien !== null }, "server");
-    for (const r of d.receptores) {
+    emitirReceptores(d, d.receptores, q);
+    api.log(`${texto} (${n})`);
+    return true;
+  };
+
+  /** One server-only `accion` per receiver; the feature that owns each action answers it. */
+  const emitirReceptores = (d: Disparador, receptores: Receptor[], q: number) => {
+    for (const r of receptores) {
       const base: Msg = { quien: q, disparador: d.id, accion: r.accion, objeto: "", x: 0, y: 0, z: 0, mision: "", paso: 0, enlace: "", sonido: "", lado: "" };
       const oidos = api.emit("accion", { ...base, ...r }, "server");
       if (!oidos) api.log(`«${d.id}»: nadie hace «${r.accion}» en este servidor`);
     }
-    api.log(`${texto} (${n})`);
-    return true;
+  };
+
+  /** A zone with `al_salir` just lost its LAST person (`quien`; null = they disconnected, nobody walked out). It does not
+   * spend a use, wait for a cooldown or care whether the zone is spent: the way out is the other half of the way in. */
+  const salir = (d: Disparador, quien: number | null) => {
+    if (!d.alSalir.length) return;
+    const q = quien ?? 0;
+    const texto = cortar(quien !== null ? tx("sale_de", { quien: nombreDe(quien), nombre: d.nombre }) : tx("se_vacia", { nombre: d.nombre }), 120);
+    const n = Math.max(1, Number(api.state.get(d.id)?.usos ?? 0));
+    api.emit("disparado", { quien: q, disparador: d.id, nombre: d.nombre, n, texto }, { near: { x: d.x, z: d.z }, radius: CERCA_M });
+    // nobody is there to be teleported or asked: what acts on a person is left out when the zone emptied by a disconnect
+    const receptores = quien === null ? d.alSalir.filter((r) => !DE_PERSONA.includes(r.accion)) : d.alSalir;
+    if (receptores.length < d.alSalir.length) api.log(`«${d.id}»: la zona se vació sin que nadie saliera andando; se omiten los receptores que actúan sobre una persona`);
+    emitirReceptores(d, receptores, q);
+    api.log(`${texto} (al salir)`);
   };
 
   api.on("pulsar", (e, m) => {
@@ -293,6 +329,7 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
     const leido = leerDisparador({
       id, nombre: m.nombre, tipo, x: mover ? m.x : d.x, y: mover ? m.y : d.y, z: mover ? m.z : d.z, radio,
       frase: d.frase, senal: m.senal, cooldown: m.cooldown, un_solo_uso: m.unSoloUso === true, receptores: crudo,
+      al_salir: tipo === "zona" && d.alSalir.length ? d.alSalir : undefined, // the page cannot edit what runs on the way out yet: an edit keeps it (a zone turned into a button loses it)
     }, lang);
     if (typeof leido === "string") return rechazar(e, leido);
     if (new TextEncoder().encode(JSON.stringify(leido.receptores)).length > RECEPTORES_JSON_MAX_BYTES) return rechazar(e, tx("receptores_grande", { max: RECEPTORES_JSON_MAX_BYTES }));
@@ -450,7 +487,7 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
     return true;
   });
 
-  api.onLeave((e) => { for (const s of dentro.values()) s.delete(e); });
+  api.onLeave((e) => { for (const [id, s] of dentro) if (s.delete(e) && s.size === 0) { const d = lista.get(id); if (d) salir(d, null); } });
 
   api.onTick((t) => {
     // cooldowns that end: say so in the state (the page can show «listo» again)
@@ -464,7 +501,7 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
         const p = api.position(e);
         const esta = !!p && (p.x - d.x) ** 2 + (p.z - d.z) ** 2 <= r2 && Math.abs(p.y - d.y) <= 3;
         if (esta && !s.has(e)) { s.add(e); disparar(d, e); }
-        else if (!esta && s.has(e)) s.delete(e);
+        else if (!esta && s.has(e)) { s.delete(e); if (s.size === 0) salir(d, e); }
       }
     }
   });

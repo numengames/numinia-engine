@@ -30,6 +30,7 @@ export const FRASES_ES = {
   // extras, each its own sentence after the main one
   "extra.espera": "Espera {segundos} s.",
   "extra.unSoloUso": "Solo funciona una vez.",
+  "extra.alSalir": "Cuando salga la última persona, {acciones}.",
   // historia C — the sentence as an editor: templates with {huecos} (slots) the page fills with a control each
   "editor.cuando": "Cuando {tipo} {nombre},",
   "editor.cuandoSenal": "Cuando {tipo} {senal},",

@@ -18,7 +18,7 @@ registro dice `nadie hace «teletransporta» en este servidor` en vez de callar.
   siempre (el botón deja de ofrecerse: su `alcance` pasa a 0). Receptores (hasta 8; una línea mala tira el disparador
   entero, y el registro dice cuál): `{ "accion": "muestra" | "oculta", "objeto": "<id o nombre>" }`,
   `{ "accion": "teletransporta", "x", "y"?, "z" }`, `{ "accion": "da_paso", "mision", "paso" }`, `{ "accion": "abre_enlace",
-  "enlace": "https://…" }`, `{ "accion": "suena", "sonido" }`, `{ "accion": "mueve", "objeto": "<id del movedor>", "lado"?: "a" | "b" }` (con `lado` lleva el movedor a ese lado y no hace nada si ya está: [`cable-mueve-a-un-lado.md`](cable-mueve-a-un-lado.md)). Hasta 64 disparadores por mundo; sin fichero no hay ninguno y
+  "enlace": "https://…" }`, `{ "accion": "suena", "sonido" }`, `{ "accion": "mueve", "objeto": "<id del movedor>", "lado"?: "a" | "b" }` (con `lado` lleva el movedor a ese lado y no hace nada si ya está: [`cable-mueve-a-un-lado.md`](cable-mueve-a-un-lado.md)). Una zona admite además `al_salir: [receptores]`, que corre cuando sale la última persona ([`cable-al-salir.md`](cable-al-salir.md)). Hasta 64 disparadores por mundo; sin fichero no hay ninguno y
   el motor no cambia (la huella de la simulación es la misma: `test/disparadores.test.ts`).
 - **Estado por disparador:** `nombre, tipo, x, y, z, radio, alcance, frase, cooldown, unSoloUso, usos, enEspera, agotado`;
   intención `pulsar {disparador}` (2/s, ráfaga 4) y, para quien construye, `editarReceptores`, `crearDisparador` y `borrarDisparador` (más abajo); eventos `disparado` (cercanos), `senal` y `accion` (solo servidor) y

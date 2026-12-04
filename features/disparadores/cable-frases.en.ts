@@ -24,6 +24,7 @@ export const FRASES_EN: Record<keyof typeof FRASES_ES, string> = {
   "frase.vacia": "This cable cannot be described.",
   "extra.espera": "Waits {segundos} s.",
   "extra.unSoloUso": "It only works once.",
+  "extra.alSalir": "When the last person leaves, {acciones}.",
   "editor.cuando": "When {tipo} {nombre},",
   "editor.cuandoSenal": "When {tipo} {senal},",
   "editor.otra": "and",

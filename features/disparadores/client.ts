@@ -9,7 +9,7 @@ import { tx } from "../../packages/feature/src/idioma.ts";
 /** The house block (features/objetos/biblioteca.json «bloque», CC0). */
 const MODELO = "32fce59977a24c3c15eb40084c700c1537e59853747f92ce1d01c6fd65958588";
 export const LADO_M = 0.3, ALTURA_M = 1.0;
-export type Disparador = { id: string; nombre: string; tipo: "zona" | "boton"; x: number; y: number; z: number; radio: number; alcance: number; frase: string; cooldown: number; unSoloUso: boolean; usos: number; enEspera: boolean; agotado: boolean; receptores: Record<string, unknown>[] };
+export type Disparador = { id: string; nombre: string; tipo: "zona" | "boton"; x: number; y: number; z: number; radio: number; alcance: number; frase: string; cooldown: number; unSoloUso: boolean; usos: number; enEspera: boolean; agotado: boolean; receptores: Record<string, unknown>[]; /** zone only: what runs when its last person walks out */ alSalir?: Record<string, unknown>[] };
 /** What `crearDisparador` takes: one line of disparadores.json (`radio` = the zone's radius or the button's reach). */
 export type NuevoDisparador = { id: string; tipo: "zona" | "boton" | "senal"; receptores: Record<string, unknown>[]; nombre?: string; x?: number; y?: number; z?: number; radio?: number; frase?: string; senal?: string; cooldown?: number; unSoloUso?: boolean };
 /** What `editarDisparador` takes: the whole editable part of a cable (historia C). `mover` also puts it at x, y, z. */
@@ -42,7 +42,7 @@ export function crearCliente() {
   const estado = { ultimoEnlace: "", ultimoTeletransporte: null as { x: number; y: number; z: number } | null };
   const disparadores = {
     estado,
-    lista: (): Disparador[] => (A ? A.state.keys().map((k) => { const v = A!.state.get(k) as Msg; return { id: k, ...v, receptores: receptoresDe(v.receptores) } as Disparador; }) : []),
+    lista: (): Disparador[] => (A ? A.state.keys().map((k) => { const v = A!.state.get(k) as Msg; return { id: k, ...v, receptores: receptoresDe(v.receptores), alSalir: receptoresDe(v.alSalir) } as Disparador; }) : []),
     pulsar: (id: string): Res => (A ? A.send("pulsar", { disparador: id }) : SIN),
     // D-041 historias 5-6: reemplaza en vivo los receptores de un disparador (solo construir); el servidor valida y,
     // si acepta, todos ven el cambio al momento (alCambiar) y, si el mundo lo permite, reescribe disparadores.json.
