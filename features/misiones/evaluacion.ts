@@ -101,5 +101,5 @@ export function filas(m: Mision, ev: Evaluacion, r: Resultado): Fila[] {
   return out;
 }
 
-/** One line for agents and screen readers: every row but the phases («Tiempo de la misión: 14 min 05 s; Fotos no relevantes: 2»). */
+/** One line for agents and screen readers: every row but the phases («Tiempo de la aventura: 14 min 05 s; Fotos no relevantes: 2»). */
 export const resumen = (rs: readonly Fila[]): string => corta(rs.filter((f) => f.tipo !== "fase").map((f) => `${f.etiqueta}: ${f.texto}`).join("; "), 200);

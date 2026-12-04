@@ -375,7 +375,7 @@
         ]
       },
       "pista-9": {
-        "texto": "Añade a tu cable otra acción: suena, teletransporta, abre un enlace o da paso de misión.",
+        "texto": "Añade a tu cable otra acción: suena, teletransporta, abre un enlace o da paso de aventura.",
         "opciones": [
           {
             "texto": "Vale.",
@@ -415,7 +415,7 @@
         ]
       },
       "da-11": {
-        "texto": "Reto final: escribe una misión de dos pasos con tu cable como segundo paso, y cuéntamela.",
+        "texto": "Reto final: escribe una aventura de dos pasos con tu cable como segundo paso, y cuéntamela.",
         "opciones": [
           {
             "texto": "Vale, vamos.",
@@ -433,10 +433,10 @@
         ]
       },
       "pista-11": {
-        "texto": "Escribe una misión de 2 pasos con tu cable como segundo paso y enséñasela a Lumen.",
+        "texto": "Escribe una aventura de 2 pasos con tu cable como segundo paso y enséñasela a Lumen.",
         "opciones": [
           {
-            "texto": "Aquí está mi mini-misión.",
+            "texto": "Aquí está mi mini-aventura.",
             "accion": {
               "tipo": "avanzar_paso",
               "mision": "tu-mini-mision"
@@ -462,7 +462,7 @@
         ]
       },
       "hola": {
-        "texto": "Soy Lumen, guardiana del taller. Si tienes una misión en marcha, mírala en el libro (J): enseña un solo botón y avanza sola cuando lo usas. Vuelve a hablarme al acabarla.",
+        "texto": "Soy Lumen, guardiana del taller. Si tienes una aventura en marcha, mírala en el libro (J): enseña un solo botón y avanza sola cuando lo usas. Vuelve a hablarme al acabarla.",
         "opciones": [
           {
             "texto": "Adiós.",

@@ -68,13 +68,13 @@ export const misiones = defineFeature({
     card: { role: "objeto", name: "{nombre}", description: "{descripcion}", at: ["x", "z"], actions: ["usar"], interact: { intent: "usar", prompt: "{aviso}", radius: "radio", key: "cosa" } },
   },
   intents: {
-    aceptar: { describe: "Aceptar una misión que ofrece alguien que tienes al lado.", spoken: "aceptar una misión", fields: { mision: ID } },
-    abandonar: { describe: "Dejar una misión activa (se pierde lo avanzado en ella).", spoken: "abandonar una misión", fields: { mision: ID } },
-    seguir: { describe: "Seguir una misión activa: su objetivo se marca en el mundo y en el mapa (vacío = no seguir ninguna).", spoken: "seguir una misión", fields: { mision: { kind: "text", maxBytes: LIM.id, default: "" } } },
+    aceptar: { describe: "Aceptar una misión que ofrece alguien que tienes al lado.", spoken: "aceptar una aventura", fields: { mision: ID } },
+    abandonar: { describe: "Dejar una misión activa (se pierde lo avanzado en ella).", spoken: "abandonar una aventura", fields: { mision: ID } },
+    seguir: { describe: "Seguir una misión activa: su objetivo se marca en el mundo y en el mapa (vacío = no seguir ninguna).", spoken: "seguir una aventura", fields: { mision: { kind: "text", maxBytes: LIM.id, default: "" } } },
     hace: { describe: `T1: avisar de algo que solo la página ve (${ACCIONES_PAGINA.join(", ")}: abrir el panel de construir, la biblioteca o el cable) para un paso «hace» de tu misión. Solo vale con permiso de construir y esas tres acciones; el resto de lo que hace quien construye lo ve el servidor solo.`, spoken: "avisar de que has abierto un panel", fields: { accion: { kind: "text", maxBytes: 16 } }, rate: { perSecond: 2, burst: 4 } },
     foto: {
       describe: "P10: avisar de una foto del motor con la pose de su cámara; solo cuenta para un paso «foto» (docs/extender/misiones-y-personas-pnj.md).",
-      spoken: "hacer una foto para una misión",
+      spoken: "hacer una foto para una aventura",
       fields: { x: X, y: X, z: X, fx: DIR, fy: DIR, fz: DIR, fov: { kind: "fixed", min: 10, max: 120, step: 0.1 }, aspecto: { kind: "fixed", min: 0.2, max: 5, step: 0.01 } },
       rate: { perSecond: 2, burst: 3 },
     },
@@ -92,7 +92,7 @@ export const misiones = defineFeature({
       fields: { mision: ID, n: { kind: "int", min: 0, max: LIM.pasos - 1 }, texto: { kind: "text", maxBytes: LIM.textoPaso }, tipo: { kind: "enum", values: TIPOS_PASO }, hecho: { kind: "bool" }, x: X, z: X, donde: { kind: "text", maxBytes: LIM.lugar }, que: { kind: "text", maxBytes: LIM.id, default: "" }, grupo: { kind: "text", maxBytes: LIM.grupo, default: "" }, espera: { kind: "int", min: 0, max: ESPERA_MAX, default: 0 }, accion: { kind: "text", maxBytes: 16, default: "" }, senala: { kind: "text", maxBytes: 32, default: "" } },
       announce: "silent",
     },
-    aceptada: { describe: "Aceptaste una misión.", fields: { mision: ID, titulo: { kind: "text", maxBytes: LIM.titulo }, texto: { kind: "text", maxBytes: LIM.textoMision, default: "" } }, announce: { text: "Misión nueva: {titulo}. {texto}", sound: "magia", importance: 1 } },
+    aceptada: { describe: "Aceptaste una misión.", fields: { mision: ID, titulo: { kind: "text", maxBytes: LIM.titulo }, texto: { kind: "text", maxBytes: LIM.textoMision, default: "" } }, announce: { text: "Aventura nueva: {titulo}. {texto}", sound: "magia", importance: 1 } },
     avance: { describe: "Hiciste un paso de una misión (si alguien te dio algo: «Has recibido: …»).", fields: { mision: ID, texto: { kind: "text", maxBytes: LIM.textoPaso } }, announce: { text: "Hecho: {texto}", sound: "exito", importance: 1 } },
     concedido: {
       describe: "N10: un objeto de recompensa concedido a un invitado (una vez por misión e invitado, cuando se apunta su concesión). Solo para el servidor: la función bienes firma su recibo de propiedad y lo guarda en el inventario de su dueño.",
@@ -102,7 +102,7 @@ export const misiones = defineFeature({
     completada: {
       describe: "Completaste una misión (y lo que te llevas).",
       fields: { mision: ID, titulo: { kind: "text", maxBytes: LIM.titulo }, texto: { kind: "text", maxBytes: LIM.textoMision, default: "" }, recompensa: { kind: "text", maxBytes: 120, default: "" } },
-      announce: { text: "Misión completada: {titulo}. {texto} {recompensa}", sound: "campana", importance: 2 },
+      announce: { text: "Aventura completada: {titulo}. {texto} {recompensa}", sound: "campana", importance: 2 },
     },
     aviso: { describe: "Algo de tus misiones que conviene saber (dejaste una, ya no sigues ninguna…).", fields: { texto: { kind: "text", maxBytes: 160 } }, announce: { text: "{texto}", sound: "suave", importance: 1 } },
     otorga: {

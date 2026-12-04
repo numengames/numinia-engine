@@ -4,7 +4,7 @@ import { anadirTextos } from "../../feature/src/idioma.ts";
 
 anadirTextos({
   "mapa.mostrar": "Show",
-  "mapa.capa.misiones": "Quests",
+  "mapa.capa.misiones": "Adventures",
   "mapa.capa.zonas": "Places",
   "mapa.capa.portales": "Portals",
   "mapa.capa.pantallas": "Screens",
@@ -30,7 +30,7 @@ anadirTextos({
   "mapa.nada": "Nothing to show with these layers.",
 }, {
   "mapa.mostrar": "Mostrar",
-  "mapa.capa.misiones": "Misiones",
+  "mapa.capa.misiones": "Aventuras",
   "mapa.capa.zonas": "Lugares",
   "mapa.capa.portales": "Portales",
   "mapa.capa.pantallas": "Pantallas",

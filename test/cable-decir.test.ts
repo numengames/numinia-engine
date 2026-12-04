@@ -131,7 +131,7 @@ test("D: a name the world does not have is refused (object, mover, quest, sound)
   for (let i = 0; i < 4; i++) { m.ahora.t += 61_000; await decir(m); const r = ultima(m.pages[0]!); assert.equal(r?.que, "no"); motivos.push((r as { motivo: string }).motivo); }
   assert.match(motivos[0]!, /no hay ningún objeto «Dragón»/);
   assert.match(motivos[1]!, /no hay ningún movedor «ascensor»/);
-  assert.match(motivos[2]!, /no hay ninguna misión «m1»/);
+  assert.match(motivos[2]!, /no hay ninguna aventura «m1»/);
   assert.match(motivos[3]!, /ningún sonido «explosion»/);
   assert.equal(m.pages[0]!.d.lista().length, 0);
   // a name that does exist is fine (by its name; the file's reader accepts a name or an id)

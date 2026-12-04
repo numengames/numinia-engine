@@ -111,10 +111,10 @@ test("pure: the rows of the card — the author's order, house labels or the aut
   assert.deepEqual([r.ms, r.fases, r.cont, r.puntos], [124_000, [60_000, 64_000], { fotos_erroneas: 0, marcas_erroneas: 2, desmarcados_correctos: 1 }, 69]);
   const fs = filas(m, ev, r);
   assert.deepEqual(fs.map((f) => [f.tipo, f.etiqueta, f.texto, f.resta]), [
-    ["tiempo", "Tiempo de la misión", "2 min 04 s", 1], ["fase", "Fase 1: Marque los indicios", "1 min 00 s", 0], ["fase", "Fase 2: Informe a la jefa", "1 min 04 s", 0],
+    ["tiempo", "Tiempo de la aventura", "2 min 04 s", 1], ["fase", "Fase 1: Marque los indicios", "1 min 00 s", 0], ["fase", "Fase 2: Informe a la jefa", "1 min 04 s", 0],
     ["contador", "Fotos no relevantes", "0", 0], ["contador", "Marcas erróneas", "2", 20], ["contador", "Indicios correctos desmarcados", "1", 10],
   ]);
-  assert.equal(resumen(fs), "Tiempo de la misión: 2 min 04 s; Fotos no relevantes: 0; Marcas erróneas: 2; Indicios correctos desmarcados: 1");
+  assert.equal(resumen(fs), "Tiempo de la aventura: 2 min 04 s; Fotos no relevantes: 0; Marcas erróneas: 2; Indicios correctos desmarcados: 1");
   // the author's wording and order win; an unknown counter shows by its label
   const propio = { ...ev, muestra: ["marcas_erroneas", "pistas_pedidas", "tiempo"], etiquetas: { marcas_erroneas: "Se equivocó", pistas_pedidas: "Pistas que pidió", tiempo: "Tardó" } };
   const r2 = calcular(m, propio, { marcas_erroneas: 1, pistas_pedidas: 4 }, 0, [10_000, 45_000], 45_000);
@@ -275,12 +275,12 @@ test("over the plug: completing the quest sends the card (with the book), tells 
     ["tiempo", "tiempo", "2 min 05 s", 1], ["fase", "fase-1", "1 min 00 s", 0], ["fase", "fase-2", "1 min 05 s", 0],
     ["contador", "fotos_erroneas", "0", 0], ["contador", "marcas_erroneas", "1", 10], ["contador", "desmarcados_correctos", "1", 10],
   ]);
-  assert.equal(ev.resumen, "Tiempo de la misión: 2 min 05 s; Fotos no relevantes: 0; Marcas erróneas: 1; Indicios correctos desmarcados: 1");
+  assert.equal(ev.resumen, "Tiempo de la aventura: 2 min 05 s; Fotos no relevantes: 0; Marcas erróneas: 1; Indicios correctos desmarcados: 1");
   assert.deepEqual(a.m.libro()[0].evaluacion, ev, "the same data inside libro()[i]");
   // the page is told to open it once, after the book; agents hear it as an announcement
   const abre = W.eventos(a, "abrirEvaluacion");
   assert.equal(abre.length, 1);
-  assert.match(a.s.features.announcements.map((x) => x.text).join("\n"), /Evaluación de la inspección: 79 puntos\. Tiempo de la misión: 2 min 05 s/);
+  assert.match(a.s.features.announcements.map((x) => x.text).join("\n"), /Evaluación de la inspección: 79 puntos\. Tiempo de la aventura: 2 min 05 s/);
   const orden = a.s.features.log.map((e) => e.event);
   assert.ok(orden.lastIndexOf("evaluacionFila") < orden.indexOf("abrirEvaluacion"), "after the book, so the card is whole when it opens");
   // a second tab of the same guest gets the card with its book, but is not told to open it (it did not complete anything)
@@ -379,9 +379,9 @@ test("machine: with `fases` the card shows the quest's time and the time of each
   const a = jugar("cuatro");
   assert.deepEqual([a.r.ms, a.r.fases], [130_000, [20_000, 60_000, 50_000]]);
   assert.deepEqual(filas(a.m, a.m.evaluacion!, a.r).map((f) => [f.tipo, f.clave, f.etiqueta, f.texto]), [
-    ["tiempo", "tiempo", "Tiempo de la misión", "2 min 10 s"], ["fase", "fase-1", "Fase 1 · Datos preliminares", "20 s"], ["fase", "fase-2", "Fase 2 · La escena", "1 min 00 s"], ["fase", "fase-3", "Fase 3 · El informe", "50 s"],
+    ["tiempo", "tiempo", "Tiempo de la aventura", "2 min 10 s"], ["fase", "fase-1", "Fase 1 · Datos preliminares", "20 s"], ["fase", "fase-2", "Fase 2 · La escena", "1 min 00 s"], ["fase", "fase-3", "Fase 3 · El informe", "50 s"],
   ]);
-  assert.equal(resumen(filas(a.m, a.m.evaluacion!, a.r)), "Tiempo de la misión: 2 min 10 s", "the one-line summary leaves the phases out, as before");
+  assert.equal(resumen(filas(a.m, a.m.evaluacion!, a.r)), "Tiempo de la aventura: 2 min 10 s", "the one-line summary leaves the phases out, as before");
   // two phases that stop before the last step: the time after them belongs to no phase, the whole time stays whole
   const corta2 = { ...a.m, evaluacion: { ...a.m.evaluacion!, fases: FASES.slice(0, 2) } };
   const r2 = calcular(corta2, corta2.evaluacion, {}, T0, a.p.activas.cuatro?.tb ?? [T0 + 20_000, T0 + 50_000, T0 + 80_000, T0 + 130_000], T0 + 130_000);
@@ -399,11 +399,11 @@ test("machine: with `fases` the card shows the quest's time and the time of each
 
 test("page: the foot of the end card names the «J» key only where there is a keyboard — on a touch screen it names none (P13 b)", async () => {
   const { pieDeTarjeta } = await import("../apps/plaza/evaluacion-tarjeta.ts");
-  assert.match(pieDeTarjeta(false), /quest book \(J\)\.$/);
-  assert.equal(pieDeTarjeta(true), "You can see it again from the quest book.");
+  assert.match(pieDeTarjeta(false), /adventure book \(J\)\.$/);
+  assert.equal(pieDeTarjeta(true), "You can see it again from the adventure book.");
   fijarIdioma("es");
-  assert.match(pieDeTarjeta(false), /libro de misiones \(J\)\.$/);
-  assert.equal(pieDeTarjeta(true), "Puede volver a verla desde el libro de misiones.");
+  assert.match(pieDeTarjeta(false), /libro de aventuras \(J\)\.$/);
+  assert.equal(pieDeTarjeta(true), "Puede volver a verla desde el libro de aventuras.");
   fijarIdioma("en");
   assert.doesNotMatch(pieDeTarjeta(true), /\(J\)|\bJ\b/);
 });

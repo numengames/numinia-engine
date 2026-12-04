@@ -28,7 +28,7 @@
     }
   ],
   "textos": {
-    "aceptada": "The curator will be glad to see you back whenever you like. The mission book (key J) shows you the way.",
+    "aceptada": "The curator will be glad to see you back whenever you like. The adventure book (key J) shows you the way.",
     "completada": "You now know the stoa. The curator has another task for you."
   },
   "repetible": false,

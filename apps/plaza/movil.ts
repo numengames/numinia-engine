@@ -236,7 +236,7 @@ export function montarMovil(o: Opciones): void {
     if (!c || !cabeza || cabeza.querySelector(".pestanas")) return;
     const p = el("div", { clase: "pestanas" }); p.setAttribute("role", "tablist");
     const tMapa = el<HTMLButtonElement>("button", { clase: "tocable", texto: nombreDe("mapa") }), tMis = el<HTMLButtonElement>("button", { clase: "tocable", });
-    ligar(tMis, "textContent", "Quests", "Misiones");
+    ligar(tMis, "textContent", "Adventures", "Aventuras");
     tMapa.setAttribute("role", "tab"); tMapa.setAttribute("aria-selected", "true"); tMis.setAttribute("role", "tab"); tMis.setAttribute("aria-selected", "false");
     tMis.addEventListener("click", () => { o.mapa.cerrar(); porId("misiones")?.click(); });
     p.append(tMapa, tMis);

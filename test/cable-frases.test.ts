@@ -26,7 +26,7 @@ const POR_ACCION: Record<string, { r: Record<string, unknown>; es: string; en: s
   oculta: { r: { accion: "oculta", objeto: "Farola" }, es: "oculta “Farola”", en: "it hides “Farola”" },
   mueve: { r: { accion: "mueve", objeto: "lift" }, es: "mueve “lift”", en: "it moves “lift”" },
   teletransporta: { r: { accion: "teletransporta", x: 10, y: 0, z: -2.5 }, es: "teletransporta a (10, 0, -2.5)", en: "it teleports them to (10, 0, -2.5)" },
-  da_paso: { r: { accion: "da_paso", mision: "tutorial", paso: 2 }, es: "da el paso 2 de la misión “tutorial”", en: "it gives step 2 of the quest “tutorial”" },
+  da_paso: { r: { accion: "da_paso", mision: "tutorial", paso: 2 }, es: "da el paso 2 de la aventura “tutorial”", en: "it gives step 2 of the adventure “tutorial”" },
   abre_enlace: { r: { accion: "abre_enlace", enlace: "https://numinia.org" }, es: "ofrece abrir “https://numinia.org”", en: "it offers to open “https://numinia.org”" },
   suena: { r: { accion: "suena", sonido: "campana" }, es: "hace sonar “campana”", en: "it plays the sound “campana”" },
   vuelve_a_seguro: { r: { accion: "vuelve_a_seguro" }, es: "devuelve a un sitio seguro", en: "it sends them back to a safe place" },

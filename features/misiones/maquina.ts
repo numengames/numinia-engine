@@ -334,7 +334,7 @@ export function aceptar(p: Progreso, m: Mision, a: Aventura, ahora?: number): Re
   if (p.hechas.includes(m.id) && !m.repetible) return no(`Ya completaste «${m.titulo}».`);
   const falta = m.requisitos.misiones.filter((r) => !p.hechas.includes(r)).map((r) => `«${a.misiones.get(r)?.titulo ?? r}»`);
   if (falta.length) return no(`Antes tienes que completar ${falta.join(", ")}.`);
-  if (Object.keys(p.activas).length >= ACTIVAS_MAX) return no(`Ya llevas ${ACTIVAS_MAX} misiones: termina o deja alguna.`);
+  if (Object.keys(p.activas).length >= ACTIVAS_MAX) return no(`Ya llevas ${ACTIVAS_MAX} aventuras: termina o deja alguna.`);
   p.activas[m.id] = { paso: 0, tiene: [], hechos: [] };
   if (m.evaluacion) { delete p.evaluaciones?.[m.id]; if (p.evaluaciones && !Object.keys(p.evaluaciones).length) delete p.evaluaciones; if (ahora !== undefined) p.activas[m.id].t0 = ahora; } // P13: a new attempt starts its clock and forgets the last card
   const marca = m.pasos.some((s) => s.tipo === "marca");

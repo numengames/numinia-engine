@@ -72,7 +72,7 @@ export function montarBienes(o: { bienes: Bienes; comprobar: Comprobar; ficha: F
         li.append(el("strong", b.nombre, "nombre"));
         if (b.ajeno) li.append(el("span", tx("From another world", "De otro mundo"), "sello"));
         if (b.descripcion) li.append(el("span", b.descripcion, "descripcion"));
-        li.append(el("span", tx(`From ${b.mundo} · quest «${b.mision}» · ${cuando(b.instante, "en")}`, `De ${b.mundo} · misión «${b.mision}» · ${cuando(b.instante, "es")}`), "origen"));
+        li.append(el("span", tx(`From ${b.mundo} · adventure «${b.mision}» · ${cuando(b.instante, "en")}`, `De ${b.mundo} · aventura «${b.mision}» · ${cuando(b.instante, "es")}`), "origen"));
         li.append(el("span", tx(`Art licence: ${b.licencia || "not stated"} (owning the item does not give the rights to its work)`, `Licencia de su arte: ${b.licencia || "sin indicar"} (tener el objeto no da los derechos de su obra)`), "licencia"));
         li.append(el("span", f === "ok" ? (b.ajeno ? tx("Receipt signed by its world ✓ (checked on this page)", "Recibo firmado por su mundo ✓ (comprobado en esta página)") : tx("Receipt signed ✓ (checked on this page)", "Recibo firmado ✓ (comprobado en esta página)")) : f === "mal" ? tx("⚠ The receipt does not add up: tell whoever looks after the world", "⚠ El recibo no cuadra: avisa a quien cuida el mundo") : f === "sin" ? tx("Receipt signed (this browser cannot check the signature; download it and check it elsewhere)", "Recibo firmado (este navegador no sabe comprobar la firma; descárgalo y compruébalo fuera)") : tx("Checking the receipt…", "Comprobando el recibo…"), `firma ${f ?? "comprobando"}`));
         const acciones = el("div", "", "acciones");

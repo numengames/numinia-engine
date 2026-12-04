@@ -43,7 +43,7 @@
     }
   ],
   "textos": {
-    "aceptada": "The table is waiting for you. The mission book (key J) marks every step.",
+    "aceptada": "The table is waiting for you. The adventure book (key J) marks every step.",
     "completada": "Now you can read the dice: sixes count, ones weigh."
   },
   "repetible": false,

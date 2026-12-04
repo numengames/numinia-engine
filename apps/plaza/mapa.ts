@@ -292,7 +292,7 @@ export function montarMapa(h: HostMapa) {
   fuentes.set("misiones", () => {
     const o = (h.otros().misiones?.senalados ?? h.otros().misiones?.objetivos)?.(); // P3: a quest with pistas:false is not on the map
     if (!Array.isArray(o)) return [];
-    return o.map((m: { mision?: unknown; paso?: unknown; nombre?: unknown; x?: unknown; z?: unknown }) => ({ id: `m:${String(m.mision)}:${String(m.paso)}`, tipo: "objetivo", nombre: String(m.nombre ?? tx("Objective", "Objetivo")), x: Number(m.x), z: Number(m.z), detalle: tx(`Quest: ${String(m.mision ?? "")}`, `Misión: ${String(m.mision ?? "")}`) }));
+    return o.map((m: { mision?: unknown; paso?: unknown; nombre?: unknown; x?: unknown; z?: unknown }) => ({ id: `m:${String(m.mision)}:${String(m.paso)}`, tipo: "objetivo", nombre: String(m.nombre ?? tx("Objective", "Objetivo")), x: Number(m.x), z: Number(m.z), detalle: tx(`Adventure: ${String(m.mision ?? "")}`, `Aventura: ${String(m.mision ?? "")}`) }));
   });
   let destino: { id: string; nombre: string; x: number; z: number; baliza: number; lejos: boolean } | null = null;
   fuentes.set("destino", () => (destino ? [{ id: "destino", tipo: "destino", nombre: destino.nombre, x: destino.x, z: destino.z }] : []));

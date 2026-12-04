@@ -1,8 +1,8 @@
 {
   "formato": "mision@1",
   "id": "tu-mini-mision",
-  "titulo": "Your mini-mission",
-  "descripcion": "Write a 2-step mission with your cable as the second step and show it to Lumen.",
+  "titulo": "Your mini-adventure",
+  "descripcion": "Write a 2-step adventure with your cable as the second step and show it to Lumen.",
   "requisitos": {
     "misiones": [
       "encadena"
@@ -12,7 +12,7 @@
     {
       "id": "revisa",
       "tipo": "habla_con",
-      "texto": "Tell Lumen about your mini-mission",
+      "texto": "Tell Lumen about your mini-adventure",
       "pnj": "lumen"
     }
   ],

@@ -269,7 +269,7 @@ export function montarLibro(c: Ctl, o: {
   const balizar = (ob: Objetivo | undefined) => { if (ob) o.view.beacon(ob.x, ob.z, ob.nombre, BALIZA_MS); };
   const tactil = esTactil();
   // the head stays (its close button keeps its focus across repaints); the body is drawn again on every change
-  const titulo = ligar(el("h2"), "textContent", "Quests", "Misiones"), cerrar = pintarCerrar(el("button", "", "cerrar"), { tecla: "J" }), cuerpo = el("div", "", "cuerpo");
+  const titulo = ligar(el("h2"), "textContent", "Adventures", "Aventuras"), cerrar = pintarCerrar(el("button", "", "cerrar"), { tecla: "J" }), cuerpo = el("div", "", "cuerpo");
   const cabeza = el("header", "", "cabeza");
   titulo.tabIndex = -1;
   cerrar.type = "button";
@@ -280,7 +280,7 @@ export function montarLibro(c: Ctl, o: {
     const libro = c.libro(), activas = libro.filter((m) => m.estado === "activa"), hechas = libro.filter((m) => m.estado === "hecha");
     const ahoras = ahorasDe(c.objetivos()); // every step to do now (a grupo: several)
     const partes: HTMLElement[] = [];
-    if (!libro.length) partes.push(el("p", tx(`You have no quests yet. Talk to people in the plaza: ${cercaDeAlguien(perfil().clase)}.`, `Aún no tienes misiones. Habla con la gente de la plaza: ${cercaDeAlguien(perfil().clase)}.`)));
+    if (!libro.length) partes.push(el("p", tx(`You have no adventures yet. Talk to people in the plaza: ${cercaDeAlguien(perfil().clase)}.`, `Aún no tienes aventuras. Habla con la gente de la plaza: ${cercaDeAlguien(perfil().clase)}.`)));
     for (const m of activas) {
       const art = el("article", "", m.seguida ? "mision seguida" : "mision");
       art.append(el("h3", m.titulo), el("p", m.descripcion, "descripcion"));
@@ -338,7 +338,7 @@ export function montarLibro(c: Ctl, o: {
   const quizasAbrir = () => {
     if (!solo.toca({ dialogo: !!c.dialogo(), vr: !!o.view.vr?.active }) || !o.panel.hidden) return;
     abrir(true, false);
-    anunciar(tactil ? tx("The quest journal has opened.", "El libro de misiones se ha abierto.") : tx("The quest journal has opened: J closes it.", "El libro de misiones se ha abierto: J lo cierra.")); // it took no focus: say it
+    anunciar(tactil ? tx("The adventure journal has opened.", "El libro de aventuras se ha abierto.") : tx("The adventure journal has opened: J closes it.", "El libro de aventuras se ha abierto: J lo cierra.")); // it took no focus: say it
   };
 
   // the column of light follows the tracked objective: a new step or a new tracked quest lights it again (the book
@@ -361,7 +361,7 @@ export function montarLibro(c: Ctl, o: {
     if (firma === firmaTarjeta && !t.hidden) return;
     firmaTarjeta = firma;
     const hechos = estados.filter((e) => e === "hecho").length;
-    const ahora = Math.min(hechos + 1, m.pasos), cab = el("p", tx(`Current quest · step ${ahora} of ${m.pasos}`, `Misión en curso · paso ${ahora} de ${m.pasos}`), "cab");
+    const ahora = Math.min(hechos + 1, m.pasos), cab = el("p", tx(`Current adventure · step ${ahora} of ${m.pasos}`, `Aventura en curso · paso ${ahora} de ${m.pasos}`), "cab");
     const barra = el("div", "", "barra");
     barra.setAttribute("aria-hidden", "true");
     for (const e of estados) { const i = el("i"); i.className = e; barra.append(i); }
@@ -423,7 +423,7 @@ export function montarLibro(c: Ctl, o: {
   const mostrarCompletada = (msg: Record<string, unknown>) => {
     const b = o.banner;
     if (!b) return;
-    const partes: HTMLElement[] = [el("p", tx("Quest completed", "Misión completada"), "rotulo"), el("p", String(msg.titulo ?? ""), "titulo")];
+    const partes: HTMLElement[] = [el("p", tx("Adventure completed", "Aventura completada"), "rotulo"), el("p", String(msg.titulo ?? ""), "titulo")];
     for (const r of recompensasDe(String(msg.recompensa ?? ""))) { const p = el("p", "", r.tipo === "objeto" ? "insignia objeto" : "insignia"); p.append(el("span", r.tipo === "objeto" ? tx("Item, it is yours now: ", "Objeto, ya es tuyo: ") : tx("Badge: ", "Insignia: "), "solo-lector"), r.nombre); partes.push(p); }
     if (msg.texto) partes.push(el("p", String(msg.texto), "solo-lector"));
     b.replaceChildren(...partes);
@@ -464,7 +464,7 @@ export function montarLibro(c: Ctl, o: {
     }
     if (event === "abrirLibro" && o.panel.hidden && !o.view.vr?.active) { // P3: a pick-up asked for it (the notebook): same as when a quest is accepted — it takes no focus, and never in VR
       abrir(true, false);
-      anunciar(tactil ? tx("The quest journal has opened.", "El libro de misiones se ha abierto.") : tx("The quest journal has opened: J closes it.", "El libro de misiones se ha abierto: J lo cierra."));
+      anunciar(tactil ? tx("The adventure journal has opened.", "El libro de aventuras se ha abierto.") : tx("The adventure journal has opened: J closes it.", "El libro de aventuras se ha abierto: J lo cierra."));
     }
   });
   // U14 (5): a sequence's lines are read aloud (the note itself is hidden from screen readers) and its sounds play

@@ -89,7 +89,7 @@ export function crearGraboso(o: { grabador: Grabador; ahora(): number; fecha?: (
         const corto = duracionS < TOPE_S.min;
         if (estado.clip) avisar(tx("The previous clip is replaced by the new one.", "El clip anterior se sustituye por el nuevo."), 0);
         estado.clip = { blob: r.blob, tipo: r.tipo || tipo, duracionS: Math.round(duracionS * 10) / 10, conSonido: estado.sonido, nombre: nombreDeClip((o.fecha ?? (() => new Date()))(), r.tipo || tipo), corto };
-        avisar(corto ? tx(`${Math.round(duracionS)} s clip saved (the mission asks for ${TOPE_S.min} s or more).`, `Clip de ${Math.round(duracionS)} s guardado (la misión pide ${TOPE_S.min} s o más).`) : tx(`${Math.round(duracionS)} s clip saved. You can download it.`, `Clip de ${Math.round(duracionS)} s guardado. Puedes descargarlo.`), 1);
+        avisar(corto ? tx(`${Math.round(duracionS)} s clip saved (the adventure asks for ${TOPE_S.min} s or more).`, `Clip de ${Math.round(duracionS)} s guardado (la aventura pide ${TOPE_S.min} s o más).`) : tx(`${Math.round(duracionS)} s clip saved. You can download it.`, `Clip de ${Math.round(duracionS)} s guardado. Puedes descargarlo.`), 1);
       }
     })().finally(() => { cerrando = null; cambio(); });
     await cerrando;

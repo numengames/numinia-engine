@@ -248,7 +248,7 @@
   <!-- t_5cff4f06: the city, top left (HUD simétrico: mirrors the gear's corner); hidden until a world's
        mundo.ajustes.json sets ciudadUrl (ciudad-logica.ts). The engine names no city here: main.ts fills the text. -->
   <button id="volver-ciudad" type="button" hidden></button>
-  <div id="help" data-en="WASD: walk · Shift: run · Space: jump · drag: look · wheel: zoom · Enter: chat · E: talk or pick up · J: quests · R: bag · M: where am I · I: sheet · C: build · Q: microphone · L: people · P: camera (photo, record, share screen) · K: record" data-es="WASD: andar · Mayús: correr · Espacio: saltar · arrastra: mirar · rueda: acercar · Intro: chat · E: hablar o coger · J: misiones · R: bolsa · M: dónde estoy · I: ficha · C: construir · Q: micrófono · L: gente · P: cámara (foto, grabar, compartir pantalla) · K: grabar">WASD: walk · Shift: run · Space: jump · drag: look · wheel: zoom · Enter: chat · E: talk or pick up · J: quests · R: bag · M: where am I · I: sheet · C: build · Q: microphone · L: people · P: camera (photo, record, share screen) · K: record</div>
+  <div id="help" data-en="WASD: walk · Shift: run · Space: jump · drag: look · wheel: zoom · Enter: chat · E: talk or pick up · J: adventures · R: bag · M: where am I · I: sheet · C: build · Q: microphone · L: people · P: camera (photo, record, share screen) · K: record" data-es="WASD: andar · Mayús: correr · Espacio: saltar · arrastra: mirar · rueda: acercar · Intro: chat · E: hablar o coger · J: aventuras · R: bolsa · M: dónde estoy · I: ficha · C: construir · Q: micrófono · L: gente · P: cámara (foto, grabar, compartir pantalla) · K: grabar">WASD: walk · Shift: run · Space: jump · drag: look · wheel: zoom · Enter: chat · E: talk or pick up · J: adventures · R: bag · M: where am I · I: sheet · C: build · Q: microphone · L: people · P: camera (photo, record, share screen) · K: record</div>
   <button id="ar" type="button" hidden data-en="Enter AR" data-es="Entrar en AR">Enter AR</button>
   <button id="vr" type="button" hidden data-en="Enter VR" data-es="Entrar en VR">Enter VR</button>
   <button id="construir" type="button" aria-expanded="false" aria-controls="panel-construir" data-en="Build" data-es="Construir">Build</button>
@@ -257,12 +257,12 @@
   <section id="panel-construir" aria-label="Build" data-en-aria-label="Build" data-es-aria-label="Construir" hidden></section>
   <button id="interactuar" type="button" hidden></button>
   <section id="dialogo" hidden></section>
-  <button id="misiones" type="button" aria-expanded="false" aria-controls="libro" data-en="Quests (J)" data-es="Misiones (J)">Quests (J)</button>
+  <button id="misiones" type="button" aria-expanded="false" aria-controls="libro" data-en="Adventures (J)" data-es="Aventuras (J)">Adventures (J)</button>
   <button id="inventario-abrir" type="button" aria-expanded="false" aria-controls="inventario" data-en="Bag (I)" data-es="Bolsa (I)">Bag (I)</button>
-  <section id="libro" aria-label="Quest book" data-en-aria-label="Quest book" data-es-aria-label="Libro de misiones" hidden></section>
+  <section id="libro" aria-label="Adventure book" data-en-aria-label="Adventure book" data-es-aria-label="Libro de aventuras" hidden></section>
   <section id="evaluacion" hidden></section>
   <p id="mision-seguida" hidden></p>
-  <section id="mision-ahora" aria-label="Current quest" data-en-aria-label="Current quest" data-es-aria-label="Misión en curso" hidden></section><!-- H3: the followed quest as a card while building (misiones.ts, tema.css) -->
+  <section id="mision-ahora" aria-label="Current adventure" data-en-aria-label="Current adventure" data-es-aria-label="Aventura en curso" hidden></section><!-- H3: the followed quest as a card while building (misiones.ts, tema.css) -->
   <p id="mision-nota" aria-hidden="true" hidden></p>
   <div id="mision-completada" role="status" aria-live="polite" aria-atomic="true"></div><!-- U14 (6): «Misión completada» (misiones.ts; empty when idle) -->
   <div id="acciones"></div>

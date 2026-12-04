@@ -128,7 +128,7 @@ export const CONTADORES_CONOCIDOS: Readonly<Record<string, string>> = {
 /** The counters kept by the `marca` steps (maquina.ts `cuenta`): only a quest with such a step has them. */
 export const CONTADORES_DE_MARCA = ["marcas", "marcas_erroneas", "desmarcados", "desmarcados_correctos"] as const;
 export const TITULO_EVALUACION = "Evaluación";
-export const ETIQUETA_TIEMPO = "Tiempo de la misión";
+export const ETIQUETA_TIEMPO = "Tiempo de la aventura";
 export const LIM_EVAL = { titulo: 80, etiqueta: 40, contadores: 12, tope: 9999, minutos: 999 } as const; // bytes / counts / points and weights / minutes
 /** `resta`: points taken for each unit of a counter (integers, no formulas). `tiempo`: from `referencia_min` minutes on, `resta_por_minuto` for each whole
  *  minute over. `muestra`: the rows of the card, in order (`"tiempo"` or a counter); `etiquetas`: the author's own wording of a row. All resolved
@@ -927,30 +927,30 @@ export const IDIOMA_MISIONES = "es";
 export const TEXTOS_MISIONES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
     // house defaults of a loaded file
-    titulo_evaluacion: "Evaluation", etiqueta_tiempo: "Quest time",
+    titulo_evaluacion: "Evaluation", etiqueta_tiempo: "Adventure time",
     marcar: "Mark", desechar: "Discard", desmarcar: "Unmark", dejar: "Leave marked",
     // what the server tells a player (rechazado / aviso events)
     espera_1: "Not yet: 1 s left for «{texto}».", espera_n: "Not yet: {s} s left for «{texto}».",
-    mision_no_existe: "That quest no longer exists.", eso_no_toca: "Not now.", no_llevas: "You are not carrying what {nombre} is waiting for.",
+    mision_no_existe: "That adventure no longer exists.", eso_no_toca: "Not now.", no_llevas: "You are not carrying what {nombre} is waiting for.",
     nadie: "There is nobody like that here.", acercate_hablar: "Go closer to {nombre} to talk.", nada_que_decir: "{nombre} has nothing to tell you right now.",
     no_hablas: "You are not talking to that person.", te_alejaste: "You have walked away from {nombre}.", respuesta_no: "That answer is not there.",
-    solo_servidor: "The server sees that on its own: you do not need to tell me.", mision_no_hay: "There is no such quest.",
-    mision_la_da: "That quest is given by {quien}: go closer to talk.", o: " or ", alguien_ausente: "someone who is not here",
-    no_activa: "You do not have that quest active.", dejaste: "You have left «{titulo}».", solo_seguir: "Only an active quest can be followed.",
+    solo_servidor: "The server sees that on its own: you do not need to tell me.", mision_no_hay: "There is no such adventure.",
+    mision_la_da: "That adventure is given by {quien}: go closer to talk.", o: " or ", alguien_ausente: "someone who is not here",
+    no_activa: "You do not have that adventure active.", dejaste: "You have left «{titulo}».", solo_seguir: "Only an active adventure can be followed.",
     foto_espera: "Wait a moment before taking another photo.", foto_lejos: "The camera is too far from you for that photo.",
     nada_asi: "There is nothing like that here.", acercate_mas: "Go closer to {nombre}.", nada_inspeccionar: "There is nothing to inspect on {nombre} right now.",
     no_hace_falta: "You do not need {nombre} right now.",
   },
   es: {
-    titulo_evaluacion: "Evaluación", etiqueta_tiempo: "Tiempo de la misión",
+    titulo_evaluacion: "Evaluación", etiqueta_tiempo: "Tiempo de la aventura",
     marcar: "Marcar", desechar: "Desechar", desmarcar: "Desmarcar", dejar: "Dejar marcado",
     espera_1: "Todavía no: falta 1 s para «{texto}».", espera_n: "Todavía no: faltan {s} s para «{texto}».",
-    mision_no_existe: "Esa misión ya no existe.", eso_no_toca: "Eso ahora no toca.", no_llevas: "No llevas lo que {nombre} espera.",
+    mision_no_existe: "Esa aventura ya no existe.", eso_no_toca: "Eso ahora no toca.", no_llevas: "No llevas lo que {nombre} espera.",
     nadie: "No hay nadie así por aquí.", acercate_hablar: "Acércate a {nombre} para hablar.", nada_que_decir: "{nombre} no tiene nada que decirle ahora.",
     no_hablas: "No estás hablando con esa persona.", te_alejaste: "Te has alejado de {nombre}.", respuesta_no: "Esa respuesta no está.",
-    solo_servidor: "Eso lo ve el servidor solo: no hace falta que me lo cuentes.", mision_no_hay: "No hay ninguna misión así.",
-    mision_la_da: "Esa misión la da {quien}: acércate a hablar.", o: " o ", alguien_ausente: "alguien que no está",
-    no_activa: "No tienes esa misión activa.", dejaste: "Has dejado «{titulo}».", solo_seguir: "Solo se puede seguir una misión activa.",
+    solo_servidor: "Eso lo ve el servidor solo: no hace falta que me lo cuentes.", mision_no_hay: "No hay ninguna aventura así.",
+    mision_la_da: "Esa aventura la da {quien}: acércate a hablar.", o: " o ", alguien_ausente: "alguien que no está",
+    no_activa: "No tienes esa aventura activa.", dejaste: "Has dejado «{titulo}».", solo_seguir: "Solo se puede seguir una aventura activa.",
     foto_espera: "Espere un momento antes de hacer otra foto.", foto_lejos: "La cámara queda demasiado lejos de usted para esa foto.",
     nada_asi: "No hay nada así por aquí.", acercate_mas: "Acércate más a {nombre}.", nada_inspeccionar: "Ahora no hay nada que inspeccionar en {nombre}.",
     no_hace_falta: "Ahora no te hace falta {nombre}.",

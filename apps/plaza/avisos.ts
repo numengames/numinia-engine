@@ -30,7 +30,7 @@ export function montarAvisos(): void {
 
 // The notices' centre (key N): a bell in the top bar with an unread count, and a panel with the session's notices, filterable by kind.
 type Tipo = "mision" | "gente" | "combate" | "sistema" | "novedades";
-const FILTROS: Array<[() => string, Tipo | null]> = [[() => tx("All", "Todo"), null], [() => tx("Quests", "Misiones"), "mision"], [() => tx("People", "Gente"), "gente"], [() => tx("Combat", "Combate"), "combate"], [() => tx("System", "Sistema"), "sistema"]];
+const FILTROS: Array<[() => string, Tipo | null]> = [[() => tx("All", "Todo"), null], [() => tx("Adventures", "Aventuras"), "mision"], [() => tx("People", "Gente"), "gente"], [() => tx("Combat", "Combate"), "combate"], [() => tx("System", "Sistema"), "sistema"]];
 const ICONO: Record<Tipo, string> = { mision: "scroll", gente: "users", combate: "target", sistema: "gear", novedades: "sparkle" };
 type Entrada = { texto: string; tipo: Tipo; ts: number; leido: boolean; titulo?: string; lineas?: string[]; alLeer?: () => void };
 
@@ -42,7 +42,7 @@ const fijosEnEspera: AvisoFijo[] = [];
 export function avisoFijo(a: AvisoFijo): void { if (meterFijo) meterFijo(a); else fijosEnEspera.push(a); }
 /** Kind of a notice, from its words (the announcements are plain text; there is no kind in them yet). */
 export function tipoDeAviso(t: string): Tipo {
-  if (/misi[oó]n|insignia|objetivo|recompensa|quest|badge|reward/i.test(t)) return "mision";
+  if (/aventura|misi[oó]n|insignia|objetivo|recompensa|adventure|quest|badge|reward/i.test(t)) return "mision";
   if (/golpe|da[ñn]o|estado|derrot|criatura|combate|aturdi|confundi|colaps|\bhit\b|creature|critical|you are down|you fall|recover/i.test(t)) return "combate";
   if (/ha llegado|se ha ido|se une|conectad|grupo|saluda|gente|silenci|has arrived|joined|waves|someone|people/i.test(t)) return "gente";
   return "sistema";

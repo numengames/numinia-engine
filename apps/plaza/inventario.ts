@@ -67,7 +67,7 @@ export function montarInventario(c: Ctl, boton: HTMLButtonElement) {
   const tarjeta = (): void => {
     const o = hueco.find((h) => h.o?.id === sel)?.o ?? null, r = c.resumen();
     if (!o) {
-      ficha.replaceChildren(el("h3", tx("Pick an item", "Elige un objeto")), el("p", r.objetos ? tx("Press a slot (or move with the arrows and Enter) to see it. On a computer, hover over it.", "Pulsa un hueco (o muévete con las flechas y Enter) para verlo. En un ordenador, pasa el ratón por encima.") : tx("Your Galactic Backpack is empty. What you are given in the plaza (a Seed of Knowledge for finishing a quest, a fish you catch) shows up here.", "Tu Bolsa galáctica está vacía. Lo que te den en la plaza (una Semilla del Conocimiento al terminar una misión, un pez que pesques) aparece aquí."), "vacio"), ...(r.prestigio ? [el("p", resumenTexto(r), "resumen")] : []));
+      ficha.replaceChildren(el("h3", tx("Pick an item", "Elige un objeto")), el("p", r.objetos ? tx("Press a slot (or move with the arrows and Enter) to see it. On a computer, hover over it.", "Pulsa un hueco (o muévete con las flechas y Enter) para verlo. En un ordenador, pasa el ratón por encima.") : tx("Your Galactic Backpack is empty. What you are given in the plaza (a Seed of Knowledge for finishing an adventure, a fish you catch) shows up here.", "Tu Bolsa galáctica está vacía. Lo que te den en la plaza (una Semilla del Conocimiento al terminar una aventura, un pez que pesques) aparece aquí."), "vacio"), ...(r.prestigio ? [el("p", resumenTexto(r), "resumen")] : []));
       return;
     }
     const cab = el("div", "", "cab"), gi = el("span", "", "gran"); gi.style.setProperty("--c", colorDe(o)); conIcono(gi, o.icono || ICONO_TIPO[o.tipo], 44);

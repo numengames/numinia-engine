@@ -37,7 +37,7 @@ export const ACCIONES: readonly Accion[] = [
   { id: "ficha", nombre: "Character sheet: Character, Reserve, Badges", grupo: "Panels", defecto: ["KeyC"] },
   { id: "construir", nombre: "Build", grupo: "Panels", defecto: ["KeyB"] },
   { id: "mapa", nombre: "Map", grupo: "Panels", defecto: ["KeyM"] },
-  { id: "misiones", nombre: "Quests", grupo: "Panels", defecto: ["KeyJ"] },
+  { id: "misiones", nombre: "Adventures", grupo: "Panels", defecto: ["KeyJ"] },
   { id: "avisos", nombre: "Notices", grupo: "Panels", defecto: ["KeyN"] },
   { id: "menu", nombre: "Menu and settings", grupo: "Panels", defecto: ["KeyO"] },
   { id: "pantalla", nombre: "Watch a screen full screen", grupo: "Panels", defecto: ["KeyF"] },
@@ -194,7 +194,7 @@ export const teclas: Teclas = crearTeclas(navegador());
 /** The help line at the foot of the screen, from the table (what a person can do on a keyboard, in the keys in effect). */
 export function lineaDeAyuda(t: Teclas = teclas): string {
   const k = (id: string): string => t.etiqueta(id);
-  return `${k("adelante")}${k("izquierda")}${k("atras")}${k("derecha")}: walk · ${k("correr")}: run · ${k("saltar")}: jump · drag: look · wheel: zoom · ${k("chat")}: chat · ${k("usar")}: talk or take · ${k("soltar")}: drop or decline · ${k("microfono")}: microphone · ${k("bolsa")}: bag · ${k("ficha")}: character · ${k("mapa")}: map · ${k("misiones")}: quests · ${k("gente")}: people · ${k("camara")}: camera · ${k("construir")}: build · F1: all keys`;
+  return `${k("adelante")}${k("izquierda")}${k("atras")}${k("derecha")}: walk · ${k("correr")}: run · ${k("saltar")}: jump · drag: look · wheel: zoom · ${k("chat")}: chat · ${k("usar")}: talk or take · ${k("soltar")}: drop or decline · ${k("microfono")}: microphone · ${k("bolsa")}: bag · ${k("ficha")}: character · ${k("mapa")}: map · ${k("misiones")}: adventures · ${k("gente")}: people · ${k("camara")}: camera · ${k("construir")}: build · F1: all keys`;
 }
 
 /** The rows of F1: group, action, key in effect. */

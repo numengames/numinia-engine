@@ -279,7 +279,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
      * actions the server cannot see. Sent only while a step to do now asks for exactly that (no noise otherwise). */
     hace: (accion: string): Res => {
       if (!(ACCIONES_PAGINA as readonly string[]).includes(accion)) return sin(tx(`the server sees «${accion}» by itself; here only: ${ACCIONES_PAGINA.join(", ")}`, `«${accion}» lo ve el servidor solo; aquí solo: ${ACCIONES_PAGINA.join(", ")}`));
-      if (![...libro.values()].some((m) => porHacer(m).some((s) => s.tipo === "hace" && s.accion === accion))) return sin(tx("no step of your quests asks for that now", "ningún paso de tus misiones pide eso ahora"));
+      if (![...libro.values()].some((m) => porHacer(m).some((s) => s.tipo === "hace" && s.accion === accion))) return sin(tx("no step of your adventures asks for that now", "ningún paso de tus aventuras pide eso ahora"));
       return M?.send("hace", { accion }) ?? sin(NO_ARRANCADA());
     },
     /** T1: the id of the page button the arrow should point at for the step to do now of the followed quest (or the first active one with `senala`); "" = none. */
@@ -417,9 +417,9 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
       ev.filas[Number(m.n)] = { tipo: m.tipo as FilaEvaluacion["tipo"], clave: String(m.clave), etiqueta: String(m.etiqueta), texto: String(m.texto), valor: Number(m.valor), resta: Number(m.resta) };
       avisar("libro");
     });
-    a.on("aceptada", (m) => nota(tx(`New quest: ${String(m.titulo)}`, `Misión nueva: ${String(m.titulo)}`)));
+    a.on("aceptada", (m) => nota(tx(`New adventure: ${String(m.titulo)}`, `Aventura nueva: ${String(m.titulo)}`)));
     a.on("avance", (m) => nota(`✓ ${String(m.texto)}`));
-    a.on("completada", (m) => nota(tx(`Quest complete! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`, `¡Misión completada! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`)));
+    a.on("completada", (m) => nota(tx(`Adventure complete! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`, `¡Aventura completada! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`)));
     a.on("aviso", (m) => { estado.ultimoAviso = String(m.texto); nota(String(m.texto)); });
     a.on("rechazado", (m) => { estado.ultimoRechazo = String(m.motivo); nota(String(m.motivo)); });
     a.on("marcas", recibirMarcas); // U14 (4)

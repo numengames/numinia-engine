@@ -6,7 +6,7 @@ import { AVISOS_EN } from "../packages/feature/src/avisos-en.ts";
 import { fijarIdioma } from "../packages/feature/src/idioma.ts";
 
 const RAIZ = new URL("..", import.meta.url).pathname;
-const ESPANOL = /[áéíóúñ¿¡]|^(Has|Te|Se|Ya|Tu|Un|Una|El|La|Es|Estás|Alguien|Levantan|Fin|Misión|Caña|Nuevo|Nueva|Sin|Con|Hay|Ha|Han|No|Lo|Los|Las|Entras|Sales|Tres|Escena|Cable|Gesto|Recibes|Antes|Golpe|Demasiado|Algo|Caes|Hecho|Ajustes|Dominio|Pantalla)\b|\b(de|del|a la|se va|aparece en)\b/;
+const ESPANOL = /[áéíóúñ¿¡]|^(Has|Te|Se|Ya|Tu|Un|Una|El|La|Es|Estás|Alguien|Levantan|Fin|Misión|Aventura|Caña|Nuevo|Nueva|Sin|Con|Hay|Ha|Han|No|Lo|Los|Las|Entras|Sales|Tres|Escena|Cable|Gesto|Recibes|Antes|Golpe|Demasiado|Algo|Caes|Hecho|Ajustes|Dominio|Pantalla)\b|\b(de|del|a la|se va|aparece en)\b/;
 const marcas = (t: string): string[] => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 const anuncios: Record<string, string> = {};

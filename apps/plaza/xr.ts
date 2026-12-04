@@ -145,7 +145,7 @@ export function montarXR(o: { session: Sesion; view: Vista; misiones: Misiones; 
       const out: string[] = [];
       const c = o.interaccion.actual();
       const seg = misiones.libro().find((m) => m.estado === "activa" && m.seguida) ?? misiones.libro().find((m) => m.estado === "activa");
-      out.push(seg ? seg.titulo : tx("No quest: talk to someone", "Sin misión: habla con alguien"));
+      out.push(seg ? seg.titulo : tx("No adventure: talk to someone", "Sin aventura: habla con alguien"));
       if (c) out.push(tx(`Trigger: ${c.prompt}`, `Gatillo: ${c.prompt}`));
       if (seg) { // the spec's three states (misiones.ts): ✓ done, → to do now (a grupo's block: several, in any order), □ locked
         const ahoras = ahorasDe(misiones.objetivos());
