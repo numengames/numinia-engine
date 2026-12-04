@@ -225,3 +225,54 @@ test("importer: a world without a usable spawn writes no entorno.json; a file al
   assert.deepEqual(entorno.aparicion, { x: 1960, z: -3, radio: 1, giro: 180 }); // x clamped to the walkable world; identity faces −z = 180
   assert.equal(validarEntorno(entorno).ok, true);
 });
+
+/** The inverse of `quaternionAEuler`: degrees → quaternion [x,y,z,w], Euler order YXZ (yaw, then pitch, then roll), to check a round trip. */
+function eulerAQuaternion(rx: number, ry: number, rz: number): number[] {
+  const r = Math.PI / 180;
+  const eje = (a: number, e: "x" | "y" | "z"): number[] => { const h = a * r / 2, s = Math.sin(h), c = Math.cos(h); return e === "x" ? [s, 0, 0, c] : e === "y" ? [0, s, 0, c] : [0, 0, s, c]; };
+  const mul = (a: number[], b: number[]): number[] => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  return mul(mul(eje(ry, "y"), eje(rx, "x")), eje(rz, "z"));
+}
+const mismaRotacion = (a: number[], b: number[]) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); // 1 = the same rotation (q and −q are one)
+
+test("importer: a pitch of exactly ±90° (the exact quaternions of two real panels) gives finite angles, not null", () => {
+  // The rotation of two panels whose pitch sits on the ±90° edge: rounding makes asin's argument a hair past 1 (NaN → null in JSON).
+  for (const q of [
+    [-0.6644630243886747, 0.24184476264797544, 0.24184476264797528, 0.6644630243886749],
+    [-0.6644630243886747, 0.2418447626479755, 0.2418447626479753, 0.6644630243886748],
+  ]) {
+    const e = quaternionAEuler(q);
+    for (const k of ["rx", "ry", "rz"] as const) assert.ok(Number.isFinite(e[k]), `${k} must be finite, is ${e[k]}`);
+    assert.equal(e.rx, -90);
+    assert.ok(mismaRotacion(eulerAQuaternion(e.rx, e.ry, e.rz), q) > 0.9999, "the angles turn the object exactly as the quaternion did");
+  }
+});
+
+test("importer: a ±90° pitch and its neighbours round-trip through the angles", () => {
+  for (const rx of [-90, -89.9, -45, 0, 45, 89.9, 90]) for (const ry of [-170, -40, 0, 33, 120]) for (const rz of [-60, 0, 25]) {
+    const q = eulerAQuaternion(rx, ry, rz);
+    const e = quaternionAEuler(q);
+    assert.ok([e.rx, e.ry, e.rz].every(Number.isFinite), `finite for pitch ${rx}`);
+    assert.ok(mismaRotacion(eulerAQuaternion(e.rx, e.ry, e.rz), q) > 0.9999, `round trip for rx ${rx} ry ${ry} rz ${rz}: got ${JSON.stringify(e)}`);
+  }
+});
+
+test("importer: an entity at the ±90° pitch edge is imported with finite angles and boots in the real objetos feature", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-cuaternion-"));
+  const { dbPath, assetsDir, sha256 } = mundoHyperfyDePrueba(join(base, "hyperfy-mundo"));
+  const db = new DatabaseSync(dbPath);
+  db.prepare("INSERT INTO entities (id, data) VALUES (?, ?)").run("ent-faq", JSON.stringify({ id: "ent-faq", type: "app", blueprint: "bp-silla", position: [1, 2, 3], quaternion: [-0.6644630243886747, 0.24184476264797544, 0.24184476264797528, 0.6644630243886749], scale: [1, 1, 1] }));
+  db.close();
+  const destino = join(base, "mundo-numinia");
+  importarMundoHyperfy({ dbPath, assetsDir, destino });
+  const guardado = JSON.parse(readFileSync(join(destino, "datos", "objetos.json"), "utf8")) as { state: [string, { value: Record<string, unknown> }][] };
+  const faq = guardado.state.find(([id]) => id === "ent-faq")![1].value;
+  assert.equal(faq.rx, -90);
+  assert.equal(faq.modelo, sha256);
+  const inst = new Instance({ seed: 1, capacity: 4, k: 50, snapshotEvery: 2, features: [crearObjetos()], storage: new FileStorage(join(destino, "datos")), puede: () => false });
+  assert.ok([...inst.features.allState()].some(([clave]) => clave === "objetos:ent-faq"), "the thing survives the schema check at boot (it used to be dropped with rx: null)");
+});

@@ -68,20 +68,20 @@ export function quaternionAEuler(q: number[] | undefined): { rx: number; ry: num
   const [x, y, z, w] = q && q.length === 4 ? q : [0, 0, 0, 1];
   // Rotation matrix elements this decomposition needs (standard quaternion → matrix, then YXZ Euler extraction).
   const m13 = 2 * (x * z + y * w), m23 = 2 * (y * z - x * w), m33 = 1 - 2 * (x * x + y * y);
-  const m12 = 2 * (x * y - z * w), m22 = 1 - 2 * (x * x + z * z);
-  const m11 = 1 - 2 * (y * y + z * z), m21 = 2 * (x * y + z * w);
+  const m31 = 2 * (x * z - y * w), m11 = 1 - 2 * (y * y + z * z);
+  const m21 = 2 * (x * y + z * w), m22 = 1 - 2 * (x * x + z * z);
   const rad2deg = 180 / Math.PI;
-  let rx: number, ry: number, rz: number;
+  // A pitch of exactly ±90° puts `m23` at ±1, and rounding in the quaternion can push it a hair past: asin of that is NaN
+  // (JSON writes it as `null` and the object falls out of the schema). Clamp to [-1, 1] first, as three.js does.
+  const rx = Math.asin(-Math.max(-1, Math.min(1, m23)));
+  let ry: number, rz: number;
   if (Math.abs(m23) < 0.9999999) {
-    rx = Math.asin(-m23);
     ry = Math.atan2(m13, m33);
     rz = Math.atan2(m21, m22);
-  } else { // gimbal lock: roll folded into yaw, as three.js does
-    rx = Math.asin(-m23);
-    ry = Math.atan2(-m12 ? -m12 : 0, m11);
+  } else { // gimbal lock (pitch ±90°): yaw and roll turn about the same axis, so the roll is folded into the yaw
+    ry = Math.atan2(-m31, m11);
     rz = 0;
   }
-  void m22;
   return { rx: Number((rx * rad2deg).toFixed(2)), ry: Number((ry * rad2deg).toFixed(2)), rz: Number((rz * rad2deg).toFixed(2)) };
 }
 
