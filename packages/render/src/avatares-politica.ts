@@ -27,17 +27,21 @@ export const QUIETO_MS = 0.3, CORRER_MS = 5;
 /** Above the ground by more than this (m): in the air. */
 export const EN_EL_AIRE_M = 0.15;
 /** The height of the ground under (x, z) for feet at `y` (metres), as the simulation finds it (sim groundHeight): the
- * plaza (0) or the highest top of a solid box (metres, [x0 y0 z0 x1 y1 z1] each) not more than 0.4 m over the feet.
+ * plaza (0) or the highest top of a solid box (metres, [x0 y0 z0 x1 y1 z1] each) not more than 0.4 m over the feet,
+ * under any part of the body's footprint (the square of half-side `CUERPO_RADIO_M` around (x, z)), like the simulation.
  * «In the air» is measured from THIS, not from y 0: on a stair or a roof you walk, you do not fly (Pablo, 16-10). */
 export function sueloBajo(x: number, z: number, y: number, cajas: ArrayLike<number>): number {
   let g = 0;
+  const r = CUERPO_RADIO_M;
   for (let o = 0; o + 5 < cajas.length; o += 6) {
-    if (x < cajas[o] || x > cajas[o + 3] || z < cajas[o + 2] || z > cajas[o + 5]) continue;
+    if (x + r <= cajas[o] || x - r >= cajas[o + 3] || z + r <= cajas[o + 2] || z - r >= cajas[o + 5]) continue;
     const top = cajas[o + 4];
     if (top > g && top <= y + 0.4 + 1e-6) g = top;
   }
   return g;
 }
+/** The simulation's BODY_RADIUS in metres (sim/src/index.ts): the half-side of the square a body stands on. */
+export const CUERPO_RADIO_M = 0.35;
 /** The ground a world with relieve gives the avatars: `suelo` = what the simulation walks on under (x, z) for feet at `y` (the collision mesh and
  * the solid boxes, metres), `malla` = the collision mesh alone. */
 export type SueloTerreno = { suelo: (x: number, z: number, y: number) => number; malla: (x: number, z: number, y: number) => number };

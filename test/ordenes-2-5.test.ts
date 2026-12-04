@@ -53,7 +53,7 @@ test("EMPUJAR: a 20 m/s push travels under 8 m and settles; against a wall it sl
   setSolids(s2, new Int32Array([fx(1), fx(-5), fx(-5), fx(1.5), fx(5), fx(5)])); // a wall just to the +x
   step(s2, new Int32Array(0), new Int32Array([e2, ORDER_EMPUJAR, fx(20), 0, 0, 0]));
   for (let i = 0; i < 60; i++) step(s2, new Int32Array([e2, 0, 0, 0]));
-  assert.ok(s2.tf.cols.x[e2] < fx(0.65), `wall at x=1 (radius 0.35) stopped it; got ${s2.tf.cols.x[e2] / 65536} m`);
+  assert.ok(s2.tf.cols.x[e2] <= fx(0.65), `wall at x=1 (radius 0.35) stopped it (touching it at most); got ${s2.tf.cols.x[e2] / 65536} m`);
 
   const s3 = createSim(2, 1); const e3 = spawnAvatar(s3, 0);
   step(s3, new Int32Array(0), new Int32Array([e3, ORDER_SENTAR, 0, 0, 0, 0]));
