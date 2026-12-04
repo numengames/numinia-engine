@@ -43,7 +43,15 @@ test("no string of the page's code says «misión» or «quest»", () => {
 });
 
 test("the fixed texts of index.html (data-en / data-es and their aria variants) say «adventure», not «quest»", () => {
-  const html = leer("apps/plaza/index.html").replace(/<!--[\s\S]*?-->/g, "");
+  // Drop the HTML comments by walking the text (a regex replace would leave a stray «<!--» behind a nested one).
+  let html = "";
+  for (let resto = leer("apps/plaza/index.html"); resto !== "";) {
+    const a = resto.indexOf("<!--");
+    if (a < 0) { html += resto; break; }
+    html += resto.slice(0, a);
+    const b = resto.indexOf("-->", a + 4);
+    resto = b < 0 ? "" : resto.slice(b + 3);
+  }
   const malos = [...html.matchAll(/\b(?:data-(?:en|es)[a-z-]*|aria-label)="([^"]*)"/g)].map((m) => m[1]).filter((s) => PROHIBIDA.test(s));
   assert.deepEqual(malos, []);
   assert.match(html, /data-en="Adventures \(J\)" data-es="Aventuras \(J\)"/);
