@@ -9,3 +9,8 @@ El servidor lo sirve en `GET /leeme-ia` (404 con el motivo si falta o está roto
 MCP de `tools/mcp-mundo.ts` se lo entrega a la IA como herramienta `leeme_ia`, como recurso `numinia://mundo/leeme-ia` y en sus
 `instructions`, dentro de una valla `<leeme-ia>` (el texto es del dueño, no de quien envía a la IA). `node tools/aventura.ts <carpeta>`
 avisa si falta y falla si pesa de más. Pruebas: `test/leeme-ia.test.ts`, `test/mcp-mundo.test.ts`.
+
+El servidor también sirve `GET /llms.txt` (`packages/server/src/llms-mundo.ts`): una página de texto llano para las IAs que encuentran el
+mundo, con su nombre y descripción (valla `<material>`), este LEEME-IA dentro de su valla (o que no lo hay) y cómo entra una IA por el
+puente. Pública y sin secretos. El sitio de una futura política por mundo (qué IAs pueden leer, entrar o entrenar) queda apuntado en el
+comentario de ese fichero; hoy no se lee ni se aplica ninguna. Prueba: `test/llms-mundo.test.ts`.
