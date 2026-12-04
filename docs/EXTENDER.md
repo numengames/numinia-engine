@@ -130,6 +130,7 @@ PR que añaden piezas no chocan).
 - [Sucesos (v1, Y48): a world event that announces itself, advances alone and rewards everyone](extender/sucesos.md)
 - [Avatares propios del mundo (E3): CC0 o CC BY con su crédito, solo en ese mundo](extender/avatares-propios-del-mundo.md)
 - [Apps (M19 y H11 `.hyp`): una carpeta por app, que el motor lee y valida; su `main.ts` corre en una caja SES (M20)](extender/apps.md)
+- [Importar un mundo (`db.sqlite` + `assets/`): ajustes, aparición, giros, avisos de tamaño y de licencia](extender/importar-mundo.md)
 - [Franjas (v1, Y37): the band of the day, a hook for other features](extender/franjas.md)
 - [Derribado (v1): falling is not dying](extender/derribado.md)
 - [Idiomas del mundo (R-1, primer trozo): inglés por defecto, traducciones como ficheros](extender/idiomas-del-mundo.md)
