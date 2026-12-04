@@ -1,6 +1,6 @@
 // mcp (ADR-080): the small part of the Model Context Protocol an agent's tools need, by hand (no dependency): JSON-RPC
 // 2.0 over newline-delimited JSON (stdin → requests, stdout → answers; logs only to stderr). Methods: resources/list + resources/read
-// (only when the server was given resources), initialize (echoes
+// (only when the server was given resources), prompts/list + prompts/get (only when it was given recipes), initialize (echoes
 // a protocol version we speak, capabilities {tools: {}}, serverInfo, instructions), notifications/initialized, ping,
 // tools/list, tools/call. A tool that fails answers a result with isError: true and a short text — it never crashes
 // the server; an unknown tool or bad arguments are JSON-RPC errors (-32602), an unknown method -32601.
@@ -12,6 +12,8 @@ export const LINEA_MAX = 1 << 20; // bytes of one request line
 type Esquema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties?: boolean };
 /** A readable thing the server offers besides tools (MCP `resources`): a text with a stable uri. */
 export type RecursoMcp = { uri: string; name: string; description: string; mimeType: string; leer: () => Promise<string> | string };
+/** A ready recipe the server offers besides tools (MCP `prompts`): a named text an AI can ask for and follow, with no arguments. */
+export type RecetaMcp = { name: string; description: string; texto: () => string };
 export type HerramientaMcp = {
   name: string; description: string; inputSchema: Esquema;
   ejecutar: (args: Record<string, unknown>) => Promise<string> | string; // throw = an isError result with the message
@@ -46,9 +48,10 @@ export class ServidorMcp {
   readonly nombre: string; readonly version: string; readonly instrucciones: string;
   private readonly herramientas: () => readonly HerramientaMcp[];
   private readonly recursos: (() => readonly RecursoMcp[]) | null;
+  private readonly recetas: (() => readonly RecetaMcp[]) | null;
   private readonly log: (l: string) => void;
-  constructor(o: { nombre: string; version: string; herramientas: () => readonly HerramientaMcp[]; recursos?: () => readonly RecursoMcp[]; instrucciones?: string; log?: (l: string) => void }) {
-    this.nombre = o.nombre; this.version = o.version; this.herramientas = o.herramientas; this.recursos = o.recursos ?? null; this.instrucciones = o.instrucciones ?? "";
+  constructor(o: { nombre: string; version: string; herramientas: () => readonly HerramientaMcp[]; recursos?: () => readonly RecursoMcp[]; recetas?: () => readonly RecetaMcp[]; instrucciones?: string; log?: (l: string) => void }) {
+    this.nombre = o.nombre; this.version = o.version; this.herramientas = o.herramientas; this.recursos = o.recursos ?? null; this.recetas = o.recetas ?? null; this.instrucciones = o.instrucciones ?? "";
     this.log = o.log ?? (() => {});
   }
 
@@ -65,7 +68,7 @@ export class ServidorMcp {
       case "initialize": {
         const pedida = String(params.protocolVersion ?? "");
         const version = (VERSIONES_MCP as readonly string[]).includes(pedida) ? pedida : VERSIONES_MCP[0];
-        return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
+        return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}), ...(this.recetas ? { prompts: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
       }
       case "ping": return ok({});
       case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
@@ -74,6 +77,13 @@ export class ServidorMcp {
         const r = this.recursos?.().find((x) => x.uri === params.uri);
         if (!r) return error(p.id, -32602, `no hay ningún recurso «${String(params.uri).slice(0, 80)}»; resources/list los dice`);
         try { return ok({ contents: [{ uri: r.uri, mimeType: r.mimeType, text: await r.leer() }] }); } catch (e) { return error(p.id, -32603, String((e as Error)?.message ?? e).slice(0, 300)); }
+      }
+      case "prompts/list": return this.recetas ? ok({ prompts: this.recetas().map(({ name, description }) => ({ name, description })) }) : error(p.id, -32601, "este servidor no ofrece recetas");
+      case "prompts/get": {
+        if (!this.recetas) return error(p.id, -32601, "este servidor no ofrece recetas");
+        const r = this.recetas().find((x) => x.name === params.name);
+        if (!r) return error(p.id, -32602, `no hay ninguna receta «${String(params.name).slice(0, 40)}»; prompts/list las dice`);
+        return ok({ description: r.description, messages: [{ role: "user", content: { type: "text", text: r.texto() } }] });
       }
       case "tools/call": {
         const h = this.herramientas().find((x) => x.name === params.name);
