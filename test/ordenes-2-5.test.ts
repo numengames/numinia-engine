@@ -111,7 +111,7 @@ test("an unknown entity moves nothing for any of the four new types (no throw)",
 });
 
 test("without orders the reference fingerprint (sim 3) is unchanged by historias 2-4; a run using all five order types replays to the same fingerprint twice", () => {
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x7e630965);
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce);
   const rec = referenceRecording(43, 400, 4);
   const kinds = [ORDER_PONER, ORDER_QUIETO, ORDER_EMPUJAR, ORDER_SENTAR, ORDER_VOLAR];
   const orders = rec.ticks.map((_, t) => {

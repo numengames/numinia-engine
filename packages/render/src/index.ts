@@ -113,6 +113,8 @@ export type { Calidad, Nivel } from "./calidad.ts";
 import { decidirLOD } from "./lod-politica.ts";
 import { personaEn, type Proyectada } from "./gente-politica.ts";
 import { REACCION_MS, reaccionDe } from "./reaccion.ts"; // lote 5: the hop of a clicked thing
+import { debeGirar, radianesDeGiro } from "./giro.ts"; // a thing that turns by itself (`gira`)
+import type { GiroObjeto } from "./giro.ts";
 import { duracionHabla, peticionCuerpoPropio, FUNDIDO_GESTO_S, GIRO_HACIA_S, GIRO_VUELTA_S, LEJOS_REPOSO_M, caminaPaso, envuelve, esClipCamina, esClipHabla, esClipReposo, faseDe, gestoDe, gestoDisponible, giraHacia, noto, nuevoReposo, reposoDe, rumboHacia, vaACaminar } from "./vida.ts"; // P2: people who live
 import type { Gesto } from "./vida.ts";
 import type { Fase, Giro, Reposo, Vida } from "./vida.ts";
@@ -137,7 +139,9 @@ export type Thing = { model: string; x: number; y: number; z: number; rx: number
   /** MIS-222 t_e41c0a12 (optional): the builder pinned it (fijado): it never moves, so its parts are merged by material with the other pinned things (fijados.ts). */
   fijo?: boolean;
   /** P2 (optional): a person who lives on this page: breathes, turns toward you, walks when put elsewhere (vida.ts). */
-  vida?: Vida };
+  vida?: Vida;
+  /** Optional: it turns by itself, `vpm` turns a minute around its own axis `eje` (giro.ts). Presentation only: stands still with «reduce motion», far away or behind you. */
+  gira?: GiroObjeto };
 /** J10: where a thing you carry goes: a hand in XR («izq»/«der»), or beside you on a flat screen («yo»). */
 export type Llevar = "izq" | "der" | "yo";
 /** J10: the biggest side of a thing held in a hand (m). */
@@ -637,7 +641,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   /** P2: what a living person carries between frames (all written in place: no allocation per frame). `ca`: how far its drawn place still is from `want` (it is walking); `clip`: the model's own idle clip plays instead of the procedural one. */
   // `gestos` (feat/pnj-gestures): the model's own clips for standing / talking / walking, and the one that plays now
   type EstadoVida = { fase: Fase; giro: Giro; rep: Reposo; ca: { dx: number; dz: number }; clip: boolean; anda: boolean; gestos?: { acciones: Partial<Record<Gesto, THREE.AnimationAction>>; actual: Gesto } };
-  type Slot = { vida?: EstadoVida; group: THREE.Group; want: Thing; model: string; loaded: boolean; failed: boolean; mixer?: THREE.AnimationMixer; medio?: Medio; color?: string; horneado?: boolean;
+  type Slot = { girando?: boolean; vida?: EstadoVida; group: THREE.Group; want: Thing; model: string; loaded: boolean; failed: boolean; mixer?: THREE.AnimationMixer; medio?: Medio; color?: string; horneado?: boolean;
     /** N12: the baked parts (copies of one model share them: a lote draws them), and a sphere round the group's origin that holds the model (m, before scale). */
     partes?: Parte[]; radio?: number;
     /** J14: a baked figure's two LODs (cerca = its baked parts, lejos = one piece) */
@@ -874,7 +878,19 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     else { v.ca.dx = 0; v.ca.dz = 0; v.giro.yaw = t.ry; v.giro.vel = 0; } // moved without walking (a sequence, a builder): it is simply there
   }
   const camFwd = new THREE.Vector3();
-  let vivosCerca = false;
+  let vivosCerca = false, girosCerca = false;
+  // a thing that turns by itself (`gira`, giro.ts): turned on top of where its state puts it, put back exactly there when it stops (far, behind you, «reduce motion»)
+  const EJE_GIRO = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+  const qBaseGiro = new THREE.Quaternion(), qGiro = new THREE.Quaternion(), eBaseGiro = new THREE.Euler();
+  function girarCuadro(k: string, s: Slot, ms: number, reducido: boolean): void {
+    const w = s.want, suelto = !llevados.has(k) && !editor.retiene(k, w);
+    if (suelto && debeGirar({ giro: w.gira, reducido, distancia2: distance2(s), delante: vivosDelante(s), oculto: !!w.hidden && !verOcultos })) {
+      eBaseGiro.set(w.rx * RAD, w.ry * RAD, w.rz * RAD, "YXZ"); qBaseGiro.setFromEuler(eBaseGiro);
+      qGiro.setFromAxisAngle(EJE_GIRO[w.gira!.eje], radianesDeGiro(w.gira!.vpm, ms));
+      s.group.quaternion.copy(qBaseGiro).multiply(qGiro);
+      s.girando = true; girosCerca = true;
+    } else if (s.girando) { s.girando = false; if (suelto) placeGroup(s); }
+  }
   /** Is this thing in front of the camera (or are we in XR, where the head moves freely: then yes)? A cheap stand-in for «on screen». */
   const vivosDelante = (s: Slot): boolean => renderer.xr.isPresenting || !selfXZ || ((s.want.x - camera.position.x) * camFwd.x + (s.want.z - camera.position.z) * camFwd.z > -3 * Math.max(0.5, s.radio ?? 1));
   /** The gesture the person does now: a crossfade from the clip that plays to the one for `quiere`; a model without a clip for it keeps what it plays. */
@@ -1040,7 +1056,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     if (hay) pumpPronto();
   }
   function updateThings(dt: number): void {
-    animatingNear = false; mediosSonando = false; vivosCerca = false;
+    animatingNear = false; mediosSonando = false; vivosCerca = false; girosCerca = false;
     camera.getWorldDirection(camFwd);
     ajustarImagenes();
     if (reacciones.size) { // lote 5: a clicked thing hops on top of where its state puts it, and goes back exactly there when it ends
@@ -1068,6 +1084,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       if (s.medio) { s.medio.actualizar(s.group, oido, { hidden: !!s.want.hidden, volume: s.want.volume ?? 1, reach: s.want.reach ?? "burbuja", radius: s.want.radius ?? 8, ...(s.want.bus ? { bus: s.want.bus } : {}) }); if (s.want.kind === "video" && s.medio.sonando()) mediosSonando = true; }
       if (s.horneado) actualizarLOD(s); // J14: far baked figures drop to one piece (one draw call)
       if (s.vida && s.loaded) vivir(k, s, dt, performance.now(), distance2(s), vivosDelante(s));
+      if (s.want.gira || s.girando) girarCuadro(k, s, performance.now(), opts.movimientoReducido?.() ?? false);
       if (!s.mixer) continue;
       if (distance2(s) <= r2) { s.mixer.update(dt); animatingNear = true; }
     }
@@ -1260,7 +1277,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     fijosCuadro.length = 0; fijosSlots.length = 0;
     for (const [k, s] of things) {
       const g = s.group;
-      if (!s.want.fijo || !s.loaded || !s.partes || s.mixer || s.want.color || k.startsWith("~") || !g.visible || g.parent !== world || instanciados.has(s)) continue;
+      if (!s.want.fijo || s.want.gira || !s.loaded || !s.partes || s.mixer || s.want.color || k.startsWith("~") || !g.visible || g.parent !== world || instanciados.has(s)) continue;
       g.updateWorldMatrix(true, false);
       fijosCuadro.push({ id: k, partes: s.partes, matriz: g.matrixWorld, x: g.position.x, z: g.position.z }); fijosSlots.push(s);
     }
@@ -1868,7 +1885,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     verOcultos(si: boolean): void { verOcultos = si; for (const s of things.values()) placeGroup(s); },
     /** MIS-200 (t_9687b5fc): the world still loads models or shaders: the entry buttons wait (the same gate as the VR entry, not busy()). */
     cargando(): boolean { return loading > 0 || precompilar.pendientes() > 0; },
-    busy(): boolean { return mediosSonando || labels.size > 0 || bounces.size > 0 || beacons.length > 0 || animatingNear || vivosCerca || reacciones.size > 0 || loading > 0 || precompilar.pendientes() > 0 || cam.ocupada() || editor.activo() || avs.busy() || nombres.busy() || pompas.busy() || aros.busy() || marcaR?.busy() || ojosIA.busy() || orbesIA.busy() || burbujas.busy() || verTodos || rotulosPendiente || entorno.ocupado() || caminos.ocupado() || elementos.ocupado() || pesca.ocupado() || dados3d.ocupado() || tele.ocupado() || graboso.visible() || ancestros.ocupado(selfXZ) || formas.ocupado(); },
+    busy(): boolean { return mediosSonando || labels.size > 0 || bounces.size > 0 || beacons.length > 0 || animatingNear || vivosCerca || girosCerca || reacciones.size > 0 || loading > 0 || precompilar.pendientes() > 0 || cam.ocupada() || editor.activo() || avs.busy() || nombres.busy() || pompas.busy() || aros.busy() || marcaR?.busy() || ojosIA.busy() || orbesIA.busy() || burbujas.busy() || verTodos || rotulosPendiente || entorno.ocupado() || caminos.ocupado() || elementos.ocupado() || pesca.ocupado() || dados3d.ocupado() || tele.ocupado() || graboso.visible() || ancestros.ocupado(selfXZ) || formas.ocupado(); },
     /** Apply the power policy's current pixel ratio (call after `power.reportCost` returns true or battery changes). */
     applyPixelRatio(): void { if (renderer.xr.isPresenting) return; renderer.setPixelRatio(power.pixelRatio()); renderer.setSize(innerWidth, innerHeight); power.paron(2); }, // B4: the next frames pay the resize
     /** What the last draw cost: draw calls and triangles (three's own counters; no screen needed). */

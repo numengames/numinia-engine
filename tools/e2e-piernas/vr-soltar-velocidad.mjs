@@ -17,7 +17,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/var/home/uruk/arkhitektonian-lab/.cac
 const { chromium } = createRequire(import.meta.url)(PW);
 const IWER = readFileSync(new URL("../../node_modules/iwer/build/iwer.min.js", import.meta.url), "utf8");
 const LIM = JSON.parse(readFileSync(new URL("../../limits.json", import.meta.url), "utf8")).limits.find((l) => l.key === "vr_stick_speed_cap");
-const SPEED = 1.5; // the sim's walking pace, m/s
+const SPEED = 1.5; // VR's walking pace at 100 %, m/s (packages/render/src/vr-paso.ts ANDAR_VR)
 const TOPE = SPEED * (LIM.value / 100); // 3 m/s
 
 const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });

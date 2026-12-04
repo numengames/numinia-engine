@@ -37,6 +37,7 @@ export const ES_OPCIONES: Readonly<Record<string, Readonly<Record<string, string
   "graficos.sombras": { no: "Sin sombras", baja: "Baja", media: "Media", alta: "Alta" },
   "graficos.agua": { simple: "Sencilla", reflejos: "Con destellos" },
   "graficos.particulas": { pocas: "Pocas", normal: "Normal", muchas: "Muchas" },
+  "controles.ritmo": { pasear: "Pasear", normal: "Normal (ágil)", trotar: "Trotar", correr: "Correr" },
   "controles.modoMovimientoVR": { mirada: "Según la mirada", mando: "Según el mando", cuerpo: "De lado (según el cuerpo)" },
   "controles.gestoAndarVR": { apuntar: "Apuntar (como hasta ahora)", remar: "Remar (atrás acelera, adelante frena)" },
   "controles.vrManoMenu": { izq: "Izquierda", der: "Derecha" },
@@ -324,6 +325,15 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
       "How far a stick must move before it counts. More: ignores the tremor of worn sticks; less: finer response.",
       "Cuánto hay que mover una palanca antes de que cuente. Más: ignora el temblor de palancas gastadas; menos: respuesta más fina.",
     ), defecto: 15, requiere: ["camara", "mando"],
+  },
+  {
+    grupo: "controles", id: "ritmo", tipo: "eleccion", nombre: T("Pace", "Ritmo al moverte"),
+    describe: T(
+      "How fast the full stick or the keys take you on a screen: half the world's walk, its walk, half way to its run, or its run.",
+      "Lo deprisa que te llevan la palanca a tope o las teclas en pantalla: medio andar del mundo, su andar, medio camino a correr o correr.",
+    ),
+    opciones: [{ valor: "pasear", nombre: "Stroll" }, { valor: "normal", nombre: "Normal (agile)" }, { valor: "trotar", nombre: "Jog" }, { valor: "correr", nombre: "Run" }],
+    defecto: "normal",
   },
   {
     grupo: "controles", id: "modoMovimientoVR", tipo: "eleccion", nombre: T("Walking direction in VR", "Dirección al andar en VR"),

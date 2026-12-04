@@ -69,6 +69,16 @@ export function colisionDe(o: { colision?: unknown; solido?: unknown } | undefin
   return o?.solido === true ? "caja" : "ninguna";
 }
 
+/** A thing that turns by itself (data only, no verb): the axis it spins around, in its own axes after its placed turn («ninguno» = it does not
+ * spin), and the turns a minute (negative = the other way). The page turns it frame by frame, on top of where the state puts it: nothing is
+ * sent, the simulation never sees it, and it stands still with «reduce motion», far away or behind you (packages/render/src/giro.ts). */
+export const GIRA_EJES = ["ninguno", "x", "y", "z"] as const;
+export type GiraEje = (typeof GIRA_EJES)[number];
+/** Most turns a minute (packages/render/src/giro.ts GIRO_VPM_MAX; features cannot import render, a test keeps the two equal). */
+export const GIRA_VPM_MAX = 120;
+const GIRA_EJE = { kind: "enum", values: GIRA_EJES, default: "ninguno" } as const;
+const GIRA_VPM = { kind: "fixed", min: -GIRA_VPM_MAX, max: GIRA_VPM_MAX, step: 0.1, default: 0 } as const;
+
 /** U12: a hole (hueco) is a picture in a frame that waits for a work: its frame's inside, in metres (0 = not a hole). */
 const HUECO_M = { kind: "fixed", min: 0, max: 50, step: PASO.pos, default: 0 } as const;
 /** U12: the smallest side of a hole, in metres. */
@@ -109,15 +119,15 @@ export function motivoEnlace(valor: unknown, idioma?: string): string {
 
 export const objetos = defineFeature({
   id: "objetos",
-  version: 8, // J18b: + tipo «trazo» and ext up to 5 bytes (the enum and the text grew: new wire layout); T1 (no bump: a server-only event, nothing on the wire or in the saved state): + event hizo; U10: + tipo/ext, oculto, volumen, solido + world box, intent ajustar; U11: + alcance, radio; H5: + grupo (additive); U12: + holes; M6: + colision (additive: solido stays); M22c: + lote (deshacer agrupado); J4: + enlace; J18b `cupo` + event `cabe` (additive, no bump: the page asks before it uploads a stroke); moverCon (additive intent: one message moves a thing and its companion, no bump)
+  version: 8, // J18b: + tipo «trazo» and ext up to 5 bytes (the enum and the text grew: new wire layout); T1 (no bump: a server-only event, nothing on the wire or in the saved state): + event hizo; U10: + tipo/ext, oculto, volumen, solido + world box, intent ajustar; U11: + alcance, radio; H5: + grupo (additive); U12: + holes; M6: + colision (additive: solido stays); M22c: + lote (deshacer agrupado); J4: + enlace; giraEje/giraVpm (additive state fields, no bump: a thing that turns by itself, client only); J18b `cupo` + event `cabe` (additive, no bump: the page asks before it uploads a stroke); moverCon (additive intent: one message moves a thing and its companion, no bump)
   describe: "Cosas colocadas en el mundo que se quedan (un modelo 3D con su sitio, giro, escala y nombre). Quien tiene permiso de construir las coloca, mueve, duplica, fija, borra y deshace en directo; todos lo ven al momento y sobrevive a los reinicios. Un hueco es un cuadro que espera su obra: se pincha, se elige una imagen y el servidor la encaja.",
   store: { describe: "Por objeto, quién lo colocó y cuándo (`a:<id>`), su caja propia si es sólido (`c:<id>`) y, si es un hueco, el cartel al que vuelve al vaciarlo (`v:<id>`); y el contador de ids (`siguiente`). Nunca va a las páginas." },
   state: {
-    describe: "Una entrada por objeto (clave = su id). modelo = sha256 del .glb (el fichero está en /a/<sha256>.glb). Giros en grados. decorado = sin nombre a propósito (como alt=\"\"); fijado = no se mueve ni se borra hasta soltarlo. tipo = modelo, imagen, video o sonido (una esfera: dentro se oye el fichero; su radio es la escala); ext = la extensión del fichero (/a/<sha256>.<ext>); oculto = la esfera no se ve al jugar (sí al construir); volumen 0-1; alcance = quién oye un sonido o un vídeo (burbuja, zona, todos); grupo = en qué grupo del mezclador suena (auto, musica, efectos, ambiente; H5); radio = la burbuja de sonido de un vídeo (m); colision = cómo chocan las personas con él (ninguna: se atraviesa; caja: su caja en el mundo; malla: los triángulos del modelo, M6); solido = colision distinta de ninguna (bx0…bz1: su caja en el mundo, la calcula el servidor); huecoAncho × huecoAlto > 0 = es un hueco (U12): una imagen en un marco de ese tamaño (m) que espera su obra; huecoLleno = ya la tiene.",
+    describe: "Una entrada por objeto (clave = su id). modelo = sha256 del .glb (el fichero está en /a/<sha256>.glb). Giros en grados. decorado = sin nombre a propósito (como alt=\"\"); fijado = no se mueve ni se borra hasta soltarlo. tipo = modelo, imagen, video o sonido (una esfera: dentro se oye el fichero; su radio es la escala); ext = la extensión del fichero (/a/<sha256>.<ext>); oculto = la esfera no se ve al jugar (sí al construir); volumen 0-1; alcance = quién oye un sonido o un vídeo (burbuja, zona, todos); grupo = en qué grupo del mezclador suena (auto, musica, efectos, ambiente; H5); radio = la burbuja de sonido de un vídeo (m); colision = cómo chocan las personas con él (ninguna: se atraviesa; caja: su caja en el mundo; malla: los triángulos del modelo, M6); solido = colision distinta de ninguna (bx0…bz1: su caja en el mundo, la calcula el servidor); huecoAncho × huecoAlto > 0 = es un hueco (U12): una imagen en un marco de ese tamaño (m) que espera su obra; huecoLleno = ya la tiene; giraEje (ninguno, x, y, z) y giraVpm (vueltas por minuto, negativo = al revés) = gira sola sobre ese eje suyo, solo en la página de quien la mira: ni red ni simulación, y quieta con «reducir movimiento», lejos o a tu espalda.",
     fields: { modelo: { kind: "text", maxBytes: 64 }, ...DONDE, nombre: NOMBRE, decorado: { kind: "bool", default: true }, fijado: { kind: "bool", default: false }, animar: { kind: "bool", default: true },
       tipo: TIPO, ext: EXT, oculto: { kind: "bool", default: false }, volumen: VOLUMEN, solido: { kind: "bool", default: false }, colision: COLISION, ...CAJA, alcance: ALCANCE, radio: RADIO, grupo: GRUPO,
       huecoAncho: HUECO_M, huecoAlto: HUECO_M, huecoLleno: { kind: "bool", default: false },
-      enlace: { kind: "text", maxBytes: ENLACE_MAX, default: "" } },
+      enlace: { kind: "text", maxBytes: ENLACE_MAX, default: "" }, giraEje: GIRA_EJE, giraVpm: GIRA_VPM },
     card: { role: "objeto", name: "{nombre}", at: ["x", "z"], actions: ["mover", "girar", "duplicar", "borrar"] },
     persist: true,
   },

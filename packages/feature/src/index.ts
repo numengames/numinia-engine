@@ -1067,7 +1067,9 @@ export type PlacedObject = { model: string; x: number; y: number; z: number; rx:
   /** t_e41c0a12: pinned (fijado) — the renderer may merge it with the other pinned things by material. */
   fijo?: boolean;
   /** P2 (optional): a person who lives — see `Vida`. Local to this page; nothing is sent. */
-  vida?: Vida };
+  vida?: Vida;
+  /** Optional: it turns by itself, `vpm` turns a minute around its own axis `eje` (the page does it frame by frame; nothing is sent). */
+  gira?: { eje: "x" | "y" | "z"; vpm: number } };
 /** P2: how a placed person is alive on this page (the render does the frames; the feature only says what it wants). `id` seeds its
  * own phase (never in sync with the next); `reposo`: breathes and shifts its weight (or plays the model's idle clip); `mira`: turns its
  * body toward you when you are within this many metres (0 = never; the yaw it was placed with is where it goes back to); `atiende`:
