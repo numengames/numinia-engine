@@ -8,5 +8,5 @@
 - Formato: CAMBIO DE FORMATO de la simulación (formato 4): la huella de referencia pasa de `7e630965` a `a4cd99ce`, fijada en las pruebas. Falta actualizar la línea de la huella en `AGENTS.md` (fichero protegido; lo hace Pablo).
 - Números: `npm run gates` en verde (3425 pruebas; plaza de 1.000 p99 7,5 ms; 26,7 kbit/s por persona; página 673 kB gz). `test/ritmo.test.ts` mide los cuatro ritmos en el sim real, en la casa y en mundos con su propio paso; `test/vr-velocidad.test.ts` comprueba que la VR sigue a 1,5/4 m/s.
 - Consumo: sin medir · Opus 5.5.
-- Cambio: minor. Commit: rama `feat/agile-pace`.
+- Cambio: minor. Commit: rama `feat/agile-pace`, PR #394.
 - Siguiente: probarlo en el navegador, el móvil y las gafas (las pruebas de navegador no arrancan en esta máquina).
