@@ -82,8 +82,8 @@ test("the bridge sees, walks to and uses the world's things: a person's dialogue
     oido = await oirHasta(/Te propongo un paseo/);
     assert.match(oido, /Respuestas: 1\) ¡Acepto! · 2\) Mejor otro día\./);
     assert.equal((await usar("usar", { cosa: "pnj/alma", opcion: 1 })).error, false);
-    oido = await oirHasta(/Misión nueva/);
-    assert.match(oido, /«misiones» \(pasa en el mundo\): «Misión nueva: Primeros pasos en la plaza\. Lo tienes en tu libro/, "the quest's own announce, as a screen reader says it");
+    oido = await oirHasta(/Aventura nueva/);
+    assert.match(oido, /«misiones» \(pasa en el mundo\): «Aventura nueva: Primeros pasos en la plaza\. Lo tienes en tu libro/, "the quest's own announce, as a screen reader says it");
     assert.match(oido, /«pnj» \(pasa en el mundo\): «Alma, la guía: ¡Estupendo!/);
     assert.ok(!/\(pasa en el mundo\): «»/.test(oido), "no empty lines");
     // 4. walk to a thing: it stops inside the thing's reach; using a thing no quest asks for is refused with the reason, heard

@@ -132,11 +132,11 @@ test("the example quest end to end over the plug: talk, accept, arrive, talk, ta
   a.m.elegir(1); W.pump(2);
   assert.match(a.m.dialogo()?.texto ?? "", /pilar dorado/);
   a.m.elegir(1); W.pump(2);
-  assert.match(a.m.dialogo()?.texto ?? "", /libro de misiones/);
+  assert.match(a.m.dialogo()?.texto ?? "", /libro de aventuras/);
   const libro = a.m.libro();
   assert.deepEqual(libro.map((m) => [m.id, m.estado, m.paso, m.seguida]), [["primeros-pasos", "activa", 0, true]], "accepted and tracked");
   assert.deepEqual(a.m.objetivos(), [{ mision: "primeros-pasos", paso: 0, nombre: "Pilar dorado", texto: "Visita el pilar dorado del este", x: 18, z: 0, seguida: true }]);
-  assert.ok(a.s.features.announcements.some((x) => x.text.startsWith("Misión nueva: Primeros pasos en la plaza")));
+  assert.ok(a.s.features.announcements.some((x) => x.text.startsWith("Aventura nueva: Primeros pasos en la plaza")));
   a.m.elegir(1); W.pump(2);
   assert.equal(a.m.dialogo(), null, "goodbye closes it");
   // no cheating: the box near Alma is refused (too far), Bruno's step does not complete from afar
@@ -168,7 +168,7 @@ test("the example quest end to end over the plug: talk, accept, arrive, talk, ta
   assert.deepEqual(a.m.libro().map((m) => [m.id, m.estado, m.lista.every((s) => s.hecho)]), [["primeros-pasos", "hecha", true]]);
   assert.deepEqual(a.m.objetivos(), []);
   assert.deepEqual(a.m.resumen().insignias, ["Insignia «Conoce la plaza», Objeto «Farolillo de Bruno», Semilla verde"]); // N10: the example quest also gives a good of yours
-  assert.ok(a.s.features.announcements.some((x) => x.importance === 2 && x.text.startsWith("Misión completada: Primeros pasos en la plaza")));
+  assert.ok(a.s.features.announcements.some((x) => x.importance === 2 && x.text.startsWith("Aventura completada: Primeros pasos en la plaza")));
   // done: Alma says thanks; accepting again is refused
   W.place(a, 2, -2); W.pump(12);
   a.m.hablar("alma"); W.pump(2);

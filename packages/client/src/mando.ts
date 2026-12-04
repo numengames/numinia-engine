@@ -26,7 +26,7 @@ export const ACCIONES = {
   ficha: { tecla: "KeyC", key: "c", get nombre() { return tx("card", "ficha"); } },
   mapa: { tecla: "KeyM", key: "m", get nombre() { return tx("where am I", "dónde estoy"); } },
   ajustes: { tecla: "KeyO", key: "o", get nombre() { return tx("settings", "ajustes"); } },
-  misiones: { tecla: "KeyJ", key: "j", get nombre() { return tx("quests", "misiones"); } },
+  misiones: { tecla: "KeyJ", key: "j", get nombre() { return tx("adventures", "aventuras"); } },
   chat: { tecla: "Enter", key: "Enter", get nombre() { return tx("chat", "chat"); } },
   atras: { tecla: "Escape", key: "Escape", get nombre() { return tx("back or close", "atrás o cerrar"); } },
 } as const;

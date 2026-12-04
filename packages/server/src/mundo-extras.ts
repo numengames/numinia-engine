@@ -82,7 +82,7 @@ export function leeme(m: Motor): string {
   const corto = m.commit ? etiqueta({ ...m, commit: m.commit }) : undefined;
   return [
     `Esto es un mundo del motor de Numinia (numinia-engine ${limpio(m.build)}), entero: lo construido y lo subido (datos/),`,
-    "las misiones y su gente (aventura/) y el entorno (entorno/). Para arrancarlo en tu PC, descomprímelo en una",
+    "las aventuras y su gente (aventura/) y el entorno (entorno/). Para arrancarlo en tu PC, descomprímelo en una",
     "carpeta tuya y, dentro de ella, una de estas dos órdenes; luego abre http://localhost:8790",
     m.imagen ? "  docker compose up      (o podman compose up; baja la imagen exacta de este motor)" : "  (este motor no tiene imagen publicada: solo se puede arrancar desde su código)",
     corto ? "  bash arrancar.sh       (sin Docker; hace falta Node 24 o más y curl)" : "",

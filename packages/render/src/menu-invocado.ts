@@ -222,7 +222,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     }
     const si = ct.insignias.filter((b) => b.conseguida).length;
     etiqueta(ct.insignias.length ? `Insignias · ${si} de ${ct.insignias.length}` : "Insignias");
-    if (!ct.insignias.length) { g.font = `400 28px ${FUENTE}`; g.fillStyle = COLOR.suave; g.fillText("Aún ninguna: las dan las misiones.", x, y); return; }
+    if (!ct.insignias.length) { g.font = `400 28px ${FUENTE}`; g.fillStyle = COLOR.suave; g.fillText("Aún ninguna: las dan las aventuras.", x, y); return; }
     const lado = 84, hueco = 16, porFila = Math.max(1, Math.floor((w + hueco) / (lado + hueco)));
     for (const [i, b] of ct.insignias.slice(0, porFila * 2).entries()) {
       const bx = x + (i % porFila) * (lado + hueco), by = y - 14 + Math.floor(i / porFila) * (lado + hueco);

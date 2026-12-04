@@ -282,8 +282,8 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
   {
     grupo: "sonido", id: "avisos", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Notices", "Avisos"),
     describe: T(
-      "The volume of the house's notices (confirmations, errors, quests). Separate from effects; it never goes fully down so a notice can be heard.",
-      "El volumen de los avisos de la casa (confirmaciones, errores, misiones). Aparte de los efectos; nunca baja del todo para que un aviso se oiga.",
+      "The volume of the house's notices (confirmations, errors, adventures). Separate from effects; it never goes fully down so a notice can be heard.",
+      "El volumen de los avisos de la casa (confirmaciones, errores, aventuras). Aparte de los efectos; nunca baja del todo para que un aviso se oiga.",
     ), defecto: 100,
   },
   {
@@ -467,8 +467,8 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
   {
     grupo: "interfaz", id: "densidad", tipo: "eleccion", nombre: T("Interface density", "Densidad de interfaz"),
     describe: T(
-      "How much shows while you play. Minimum: the current quest, the chat folded and the action of what you look at. Changes on the fly with U.",
-      "Cuánto se ve mientras juegas. Mínimo: la misión de ahora, el chat plegado y la acción de lo que miras. Cambia al vuelo con U.",
+      "How much shows while you play. Minimum: the current adventure, the chat folded and the action of what you look at. Changes on the fly with U.",
+      "Cuánto se ve mientras juegas. Mínimo: la aventura de ahora, el chat plegado y la acción de lo que miras. Cambia al vuelo con U.",
     ),
     opciones: [{ valor: "minimo", nombre: "Minimum" }, { valor: "normal", nombre: "Normal" }, { valor: "completo", nombre: "Full" }],
     defecto: "normal",

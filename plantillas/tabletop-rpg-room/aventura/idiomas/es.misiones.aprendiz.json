@@ -43,7 +43,7 @@
     }
   ],
   "textos": {
-    "aceptada": "La mesa te espera. El libro de misiones (tecla J) te marca cada paso.",
+    "aceptada": "La mesa te espera. El libro de aventuras (tecla J) te marca cada paso.",
     "completada": "Ya sabes leer los dados: los seises cuentan, los unos pesan."
   },
   "repetible": false,

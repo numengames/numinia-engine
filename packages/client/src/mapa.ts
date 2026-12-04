@@ -153,7 +153,7 @@ export type Marcador = { id: string; tipo: string; nombre: string; x: number; z:
 export const TIPOS_BASE: Readonly<Record<string, Tipo>> = {
   tu: { get nombre() { return tx("You", "Tú"); }, color: "#e07a3f", forma: "flecha", tam: 7, orden: 100, enLista: false, alBorde: false },
   destino: { get nombre() { return tx("Destination", "Destino"); }, color: "#d6336c", forma: "anillo", tam: 6, orden: 95, enLista: true, alBorde: true, icono: "push-pin" },
-  objetivo: { get nombre() { return tx("Quest objective", "Objetivo de misión"); }, color: "#e0a800", forma: "estrella", tam: 6, orden: 90, enLista: true, alBorde: true, icono: "target" },
+  objetivo: { get nombre() { return tx("Adventure objective", "Objetivo de aventura"); }, color: "#e0a800", forma: "estrella", tam: 6, orden: 90, enLista: true, alBorde: true, icono: "target" },
   // U14 (4): a person (or quest thing) the server marks for you: «!» something for you now (drawn over an objective's
   // star, whose points still show), «✓» you are done with them
   "para-ti": { get nombre() { return tx("Something for you", "Algo para ti"); }, color: "#ffb21e", forma: "exclamacion", tam: 5.5, orden: 92, enLista: true, alBorde: false, icono: "scroll" },

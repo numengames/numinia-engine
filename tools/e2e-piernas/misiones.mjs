@@ -208,7 +208,7 @@ try {
     && out.hecha.dibujo.objetos.failed === 0 && out.b.personas.includes("persona: Alma, la guía") && out.b.eventos.length === 0 && out.b.libro === 0 && out.b.inventario === 0 && out.b.otroInvitado && errors.length === 0
     && out.hecha.marcas.hecho.includes("alma") && out.hecha.marcas.hecho.includes("bruno") && !out.hecha.marcas.tiene.includes("alma") // U14 (4): A is done with them
     && out.b.marcas.tiene.includes("alma") && out.b.marcas.hecho.length === 0 // B's own marks: Alma still offers it the quest
-    && /^Misión completada/.test(out.banner.texto) && /Primeros pasos/.test(out.banner.texto) && /Conoce la plaza/.test(out.banner.texto) && out.banner.rol === "status" && out.banner.vivo === "polite" && out.banner.clic === "none" // U14 (6)
+    && /^Aventura completada/.test(out.banner.texto) && /Primeros pasos/.test(out.banner.texto) && /Conoce la plaza/.test(out.banner.texto) && out.banner.rol === "status" && out.banner.vivo === "polite" && out.banner.clic === "none" // U14 (6)
     && (out.bienes.emisor // N10: with a secret, the good is yours and its receipt checks; without, the sheet says none
       ? out.bienes.lista.length === 1 && out.bienes.lista[0].nombre === "Farolillo de Bruno" && out.bienes.lista[0].recibo === "nb1." && /Farolillo de Bruno/.test(out.bienes.inventario) && /Recibo firmado ✓/.test(out.bienes.inventario) && /CC0-1\.0/.test(out.bienes.inventario) && /es tuyo, firmado por este mundo/.test(out.bienes.comprobado) && out.bienes.novedad && !out.bienes.novedadTrasAbrir
       : out.bienes.lista.length === 0 && /no firma recibos de propiedad/.test(out.bienes.inventario));

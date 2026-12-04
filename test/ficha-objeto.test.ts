@@ -58,7 +58,7 @@ test("C4: the wires of an object — who shows or hides it (by id or name), what
   };
   const l = logicaDeObjeto(mesa, w);
   assert.deepEqual(l.entran, ["«Palanca» (boton) muestra «o7»", "«Umbral» (zona) oculta «Mesa»"]); // «mueve» names a movedor, never counts; «otra» is not this object
-  assert.deepEqual(l.salen, ["«Alfombra» (zona) → mueve «o7», da un paso de misión", "«Vacío» (boton) → sin receptores"]);
+  assert.deepEqual(l.salen, ["«Alfombra» (zona) → mueve «o7», da un paso de aventura", "«Vacío» (boton) → sin receptores"]);
   assert.deepEqual(l.piezas, ["Cerradura «Puerta» (con código): cerrada", "Contador «Vueltas» (cuenta atras): 3"]);
   // an unnamed object is found by id only; an empty world says nothing
   assert.deepEqual(logicaDeObjeto({ id: "o9", x: 90, z: 90 }, w).entran, []);

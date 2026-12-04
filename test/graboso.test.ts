@@ -101,14 +101,14 @@ test("a 30 s cap cuts at 30; changing the cap applies to the next clip and is cl
   assert.equal(gr.tope(999), 60);
 });
 
-test("keeping it early still gives the clip, marked short for the mission", async () => {
+test("keeping it early still gives the clip, marked short for the adventure", async () => {
   const { gr, reloj, avisos } = montar();
   await gr.sacar();
   reloj.ms += 12_000;
   const clip = await gr.guardar();
   assert.ok(clip);
   assert.equal(clip.corto, true);
-  assert.ok(avisos.some((a) => a.texto.includes("the mission asks for 30 s")));
+  assert.ok(avisos.some((a) => a.texto.includes("the adventure asks for 30 s")));
 });
 
 test("without a microphone the clip is marked silent and the person is told", async () => {

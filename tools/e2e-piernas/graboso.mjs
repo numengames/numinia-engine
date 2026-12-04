@@ -49,7 +49,7 @@ try {
   await p.waitForFunction(() => { const e = globalThis.__numinia.graboso.graboso.estado; return e.fase === "guardado" && (e.clip !== null || e.error); }, null, { timeout: 8000 }).catch(() => {});
   out.guardado = await estado(p);
   checks.clip = !!out.guardado.clip && out.guardado.clip.bytes > 1000 && out.guardado.clip.duracionS >= 2 && out.guardado.clip.duracionS < 10;
-  checks.clipCorto = out.guardado.clip?.corto === true && /la misión pide 30 s/.test(await p.evaluate(() => document.getElementById("avisos")?.textContent ?? ""));
+  checks.clipCorto = out.guardado.clip?.corto === true && /la aventura pide 30 s/.test(await p.evaluate(() => document.getElementById("avisos")?.textContent ?? ""));
   checks.nombreUTC = /^graboso-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.webm$/.test(out.guardado.clip?.nombre ?? "");
   out.descarga = await p.evaluate(() => { const a = document.querySelector("#graboso-hud a"); return a ? { href: a.href, download: a.download, hidden: a.hidden } : null; });
   checks.descargar = !!out.descarga && /^blob:/.test(out.descarga.href) && out.descarga.download === out.guardado.clip?.nombre && !out.descarga.hidden;

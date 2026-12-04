@@ -22,10 +22,10 @@ const SIN_CONTRATO = "0x0000000000000000000000000000000000000000";
  * models live (/a/<sha256>.glb); none = the receipt's `mundo` over https (or no model link for «local»). */
 export function metadatos(r: Recibo, base?: string): Record<string, unknown> {
   const origen = base ?? (r.mundo && r.mundo !== "local" ? `https://${r.mundo}` : "");
-  const atributos = [{ trait_type: "Mundo", value: r.mundo }, { trait_type: "Misión", value: r.mision }, { trait_type: "Licencia del arte", value: r.objeto.licencia || "sin indicar" }];
+  const atributos = [{ trait_type: "Mundo", value: r.mundo }, { trait_type: "Aventura", value: r.mision }, { trait_type: "Licencia del arte", value: r.objeto.licencia || "sin indicar" }];
   return {
     name: r.objeto.nombre,
-    description: r.objeto.descripcion || `Un objeto de ${r.mundo}, recompensa de la misión «${r.mision}».`,
+    description: r.objeto.descripcion || `Un objeto de ${r.mundo}, recompensa de la aventura «${r.mision}».`,
     ...(r.objeto.modelo && origen ? { animation_url: `${origen.replace(/\/$/, "")}/a/${r.objeto.modelo}.glb` } : {}),
     attributes: atributos,
     properties: { objeto: r.objeto.id, emisor: r.emisor, licencia: r.objeto.licencia || null, nota: "Tener este token no da los derechos de autor de su arte: mira su licencia." },

@@ -1,8 +1,8 @@
 {
   "formato": "mision@1",
   "id": "tu-mini-mision",
-  "titulo": "Tu mini-misión",
-  "descripcion": "Escribe una misión de 2 pasos con tu cable como segundo paso y enséñasela a Lumen.",
+  "titulo": "Tu mini-aventura",
+  "descripcion": "Escribe una aventura de 2 pasos con tu cable como segundo paso y enséñasela a Lumen.",
   "requisitos": {
     "misiones": [
       "encadena"
@@ -12,7 +12,7 @@
     {
       "id": "revisa",
       "tipo": "habla_con",
-      "texto": "Cuéntale tu mini-misión a Lumen",
+      "texto": "Cuéntale tu mini-aventura a Lumen",
       "pnj": "lumen"
     }
   ],

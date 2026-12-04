@@ -189,15 +189,15 @@ export function montarMenuVR(o: {
   }
   function misiones(): Contenido {
     const m = o.n().misiones;
-    if (!m?.libro) return { tipo: "lista", titulo: tx("Quests", "Misiones"), vacio: tx("No quests in this area yet.", "Todavía no hay misiones en esta zona."), filas: [] } as Contenido;
+    if (!m?.libro) return { tipo: "lista", titulo: tx("Adventures", "Aventuras"), vacio: tx("No adventures in this area yet.", "Todavía no hay aventuras en esta zona."), filas: [] } as Contenido;
     const libro = m.libro() as { id: string; titulo: string; estado: string; paso: number; pasos: number; seguida: boolean; lista: { n: number; texto: string; hecho: boolean }[] }[];
     const seg = libro.find((x) => x.seguida && x.estado === "activa"), filas: Fila[] = [];
     if (seg) for (const p of seg.lista) filas.push({ texto: p.texto, icono: p.hecho ? "check" : p.n === seg.paso ? "target" : "scroll", color: p.hecho ? "#8FC46B" : p.n === seg.paso ? "#F9EBDC" : "#C4B5A6" });
     for (const x of libro.filter((x) => x.estado === "activa" && x !== seg))
       filas.push({ texto: x.titulo, detalle: tx(`Step ${x.paso + 1} of ${x.pasos}`, `Paso ${x.paso + 1} de ${x.pasos}`), icono: "scroll", botones: [{ texto: tx("Follow", "Seguir"), accion: () => { m.seguir(x.id); }, ancho: 180 }] });
     const hechas = libro.filter((x) => x.estado === "hecha").length;
-    return { tipo: "lista", titulo: seg ? `★ ${seg.titulo} · ${seg.paso + 1}/${seg.pasos}` : tx("Quests", "Misiones"), nota: hechas ? tx(`Completed: ${hechas}`, `Terminadas: ${hechas}`) : undefined,
-      vacio: libro.length ? tx("You are not following any quest.", "No sigues ninguna misión.") : tx("You have no quests: talk to someone who has one for you.", "No llevas ninguna misión: habla con quien tenga una para ti."), filas } as Contenido;
+    return { tipo: "lista", titulo: seg ? `★ ${seg.titulo} · ${seg.paso + 1}/${seg.pasos}` : tx("Adventures", "Aventuras"), nota: hechas ? tx(`Completed: ${hechas}`, `Terminadas: ${hechas}`) : undefined,
+      vacio: libro.length ? tx("You are not following any adventure.", "No sigues ninguna aventura.") : tx("You have no adventures: talk to someone who has one for you.", "No llevas ninguna aventura: habla con quien tenga una para ti."), filas } as Contenido;
   }
   function mapa(): Contenido {
     const mp = o.n().mapa;

@@ -28,7 +28,7 @@
     }
   ],
   "textos": {
-    "aceptada": "La comisaria te espera de vuelta cuando quieras. El libro de misiones (tecla J) te marca el camino.",
+    "aceptada": "La comisaria te espera de vuelta cuando quieras. El libro de aventuras (tecla J) te marca el camino.",
     "completada": "Ya conoces la stoa. La comisaria tiene otro encargo para ti."
   },
   "repetible": false,

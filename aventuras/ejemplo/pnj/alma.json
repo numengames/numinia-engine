@@ -29,7 +29,7 @@
         ]
       },
       "suerte": {
-        "texto": "¡Estupendo! Lo tienes en tu libro de misiones: ábrelo con la tecla J y pulsa «Seguir» para ver adónde ir.",
+        "texto": "¡Estupendo! Lo tienes en tu libro de aventuras: ábrelo con la tecla J y pulsa «Seguir» para ver adónde ir.",
         "opciones": [{ "texto": "¡Hasta luego!", "accion": { "tipo": "despedir" } }]
       },
       "en-camino": {

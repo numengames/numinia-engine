@@ -375,7 +375,7 @@
         ]
       },
       "pista-9": {
-        "texto": "Carry on: Add another action to your cable: play a sound, teleport, open a link or advance a mission.",
+        "texto": "Carry on: Add another action to your cable: play a sound, teleport, open a link or advance an adventure.",
         "opciones": [
           {
             "texto": "Okay.",
@@ -415,7 +415,7 @@
         ]
       },
       "da-11": {
-        "texto": "Final challenge: write a two-step mission with your cable as the second step, and tell me about it.",
+        "texto": "Final challenge: write a two-step adventure with your cable as the second step, and tell me about it.",
         "opciones": [
           {
             "texto": "Okay, let's go.",
@@ -433,10 +433,10 @@
         ]
       },
       "pista-11": {
-        "texto": "Carry on: Write a 2-step mission with your cable as the second step and show it to Lumen.",
+        "texto": "Carry on: Write a 2-step adventure with your cable as the second step and show it to Lumen.",
         "opciones": [
           {
-            "texto": "Here is my mini-mission.",
+            "texto": "Here is my mini-adventure.",
             "accion": {
               "tipo": "avanzar_paso",
               "mision": "tu-mini-mision"
@@ -462,7 +462,7 @@
         ]
       },
       "hola": {
-        "texto": "I am Lumen, guardian of the workshop. If you have a mission under way, look at it in the book (J): it shows a single button and moves on by itself when you use it. Talk to me again when you finish it.",
+        "texto": "I am Lumen, guardian of the workshop. If you have an adventure under way, look at it in the book (J): it shows a single button and moves on by itself when you use it. Talk to me again when you finish it.",
         "opciones": [
           {
             "texto": "Goodbye.",

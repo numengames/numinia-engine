@@ -14,7 +14,7 @@
     ,{ "tipo": "semilla", "color": "verde" }
   ],
   "textos": {
-    "aceptada": "Lo tienes en tu libro de misiones (tecla J).",
+    "aceptada": "Lo tienes en tu libro de aventuras (tecla J).",
     "completada": "Bruno ya puede arreglar los faroles."
   },
   "notas": "EJEMPLO del motor (aventuras/ejemplo): una misión de tres pasos para probar el formato. Las misiones de verdad son de la aventura, no del motor."

@@ -2,7 +2,7 @@
   "formato": "mision@1",
   "id": "varios-que",
   "titulo": "Several WHATs at once",
-  "descripcion": "Add another action to your cable: play a sound, teleport, open a link or advance a mission.",
+  "descripcion": "Add another action to your cable: play a sound, teleport, open a link or advance an adventure.",
   "requisitos": {
     "misiones": [
       "cuanto-espera"

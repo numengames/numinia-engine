@@ -41,7 +41,7 @@ export type PiezasMundo = {
   cerraduras: { nombre: string; metodo: string; abierta: boolean; x: number; z: number }[];
   contadores: { nombre: string; tipo: string; valor: number; x: number; z: number }[];
 };
-const verboDe = (a: string): string | undefined => ({ muestra: tx("shows", "muestra"), oculta: tx("hides", "oculta"), teletransporta: tx("teleports", "teletransporta"), da_paso: tx("gives a quest step", "da un paso de misión"), abre_enlace: tx("opens a link", "abre un enlace"), suena: tx("plays a sound", "suena"), vuelve_a_seguro: tx("returns to a safe spot", "vuelve a un sitio seguro"), mueve: tx("moves", "mueve") } as Record<string, string>)[a];
+const verboDe = (a: string): string | undefined => ({ muestra: tx("shows", "muestra"), oculta: tx("hides", "oculta"), teletransporta: tx("teleports", "teletransporta"), da_paso: tx("gives an adventure step", "da un paso de aventura"), abre_enlace: tx("opens a link", "abre un enlace"), suena: tx("plays a sound", "suena"), vuelve_a_seguro: tx("returns to a safe spot", "vuelve a un sitio seguro"), mueve: tx("moves", "mueve") } as Record<string, string>)[a];
 const verbo = (r: Receptor) => `${verboDe(String(r.accion)) ?? String(r.accion)}${r.objeto ? ` «${String(r.objeto)}»` : ""}`;
 const AQUI_M = 1.5; // a trigger, lock or counter «at» an object stands within this many metres of it (on the ground plan)
 const cerca = (o: Obj, p: { x: number; z: number }) => num(o.x) && num(o.z) && Math.hypot(Number(o.x) - p.x, Number(o.z) - p.z) <= AQUI_M;

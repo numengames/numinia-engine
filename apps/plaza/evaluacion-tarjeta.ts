@@ -18,7 +18,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, texto = "", clase = "
 };
 
 /** The line at the foot of the card: where to see it again. */
-export const pieDeTarjeta = (tactil: boolean): string => tx(`You can see it again from the quest book${tactil ? "" : " (J)"}.`, `Puede volver a verla desde el libro de misiones${tactil ? "" : " (J)"}.`); // b: on a touch screen there is no key to name
+export const pieDeTarjeta = (tactil: boolean): string => tx(`You can see it again from the adventure book${tactil ? "" : " (J)"}.`, `Puede volver a verla desde el libro de aventuras${tactil ? "" : " (J)"}.`); // b: on a touch screen there is no key to name
 
 /** The card in its box (`tarjeta`, a hidden section of the page): «Cerrar» or Escape close it; opened by hand the focus goes to its title, opened by itself it stays
  *  where it was. All text goes in through textContent (a world's words are never HTML). */
@@ -28,7 +28,7 @@ export function crearTarjeta(tarjeta: HTMLElement, o: { tactil: boolean; libro()
   const pintar = () => {
     if (tarjeta.hidden) return;
     const m = o.libro().find((x) => x.id === de), ev = m?.evaluacion;
-    if (!m || !ev) { cuerpo.replaceChildren(el("p", tx("This quest has no evaluation.", "Esta misión no tiene evaluación."))); return; }
+    if (!m || !ev) { cuerpo.replaceChildren(el("p", tx("This adventure has no evaluation.", "Esta aventura no tiene evaluación."))); return; }
     titulo.textContent = ev.titulo;
     const puntos = el("p", "", "puntos"), barra = el("div", "", "barra"), marca = el("i"), dl = el("dl", "", "filas");
     puntos.append(el("span", tx("Score: ", "Puntuación: "), "solo-lector"), el("span", String(ev.puntos), "num"), el("span", tx(` of ${ev.base} points`, ` de ${ev.base} puntos`), "de"));
@@ -61,7 +61,7 @@ export function crearTarjeta(tarjeta: HTMLElement, o: { tactil: boolean; libro()
       while (caja.childElementCount > 3) caja.firstElementChild!.remove();
     }
   };
-  ligar(tarjeta, "aria-label", "Quest evaluation", "Evaluación de la misión"); // P13: the box in the page has only `id` and `hidden` (the start bundle has a cap)
+  ligar(tarjeta, "aria-label", "Adventure evaluation", "Evaluación de la aventura"); // P13: the box in the page has only `id` and `hidden` (the start bundle has a cap)
   titulo.tabIndex = -1; tarjeta.tabIndex = 0; /* a scrolling box must be reachable by keyboard */ cerrar.type = "button"; cerrar.setAttribute("aria-keyshortcuts", "Escape");
   const cab = el("header", "", "cabeza"); cab.append(titulo, cerrar);
   tarjeta.replaceChildren(cab, cuerpo);

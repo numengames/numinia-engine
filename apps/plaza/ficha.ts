@@ -194,7 +194,7 @@ export function montarFicha(h: HostFicha, boton: HTMLButtonElement) {
     if (!todas.length) nota.textContent = tx("No adventure under way. Talk to people in the plaza to start one.", "Ninguna aventura en curso. Habla con la gente de la plaza para empezar una.");
     else {
       if (todas.length > 3) nota.append(tx(`And ${todas.length - 3} more. `, `Y ${todas.length - 3} más. `));
-      const b = el("button", "tu-libro", tx("Open the quest journal (J)", "Abrir el libro de misiones (J)")); b.type = "button"; b.setAttribute("aria-keyshortcuts", "J");
+      const b = el("button", "tu-libro", tx("Open the adventure journal (J)", "Abrir el libro de aventuras (J)")); b.type = "button"; b.setAttribute("aria-keyshortcuts", "J");
       b.addEventListener("click", () => { panel.cerrar(); const m = document.getElementById("misiones"); if (m && document.getElementById("libro")?.hidden) m.click(); });
       nota.append(b);
     }
@@ -254,7 +254,7 @@ export function montarFicha(h: HostFicha, boton: HTMLButtonElement) {
       set(q(".tu-insignias h4"), todas.length ? tx(`Badges · ${si} of ${todas.length}`, `Insignias · ${si} de ${todas.length}`) : tx("Badges", "Insignias")); // i18n-ok: CSS class names / selectors, not text
       q(".tu-insignias ul").replaceChildren(...todas.slice(0, 6).map((x) => ficheroInsignia(x))); // i18n-ok: CSS class names / selectors, not text
       const v = q(".tu-insignias .nota"); // i18n-ok: CSS class names / selectors, not text
-      v.textContent = !todas.length ? tx("You have no badges yet: you earn them by finishing quests (J).", "Aún no tienes insignias: se ganan terminando misiones (J).") : todas.length > 6 ? tx(`And ${todas.length - 6} more in the Badges tab.`, `Y ${todas.length - 6} más en la pestaña Insignias.`) : "";
+      v.textContent = !todas.length ? tx("You have no badges yet: you earn them by finishing adventures (J).", "Aún no tienes insignias: se ganan terminando aventuras (J).") : todas.length > 6 ? tx(`And ${todas.length - 6} more in the Badges tab.`, `Y ${todas.length - 6} más en la pestaña Insignias.`) : "";
       v.hidden = !v.textContent;
     }
   }
@@ -265,7 +265,7 @@ export function montarFicha(h: HostFicha, boton: HTMLButtonElement) {
     pintar: (c) => {
       const todas = insigniasDelLibro(libro()), firma = JSON.stringify(todas);
       if (c.dataset.firma === firma) return; c.dataset.firma = firma;
-      if (!todas.length) return void c.replaceChildren(el("p", "nota", tx("You have no badges yet. You earn them by finishing quests (J): those of the quests under way show here with a lock until you finish them.", "Aún no tienes insignias. Se ganan terminando misiones (J): las de las misiones que lleves en curso salen aquí con candado hasta que las termines.")));
+      if (!todas.length) return void c.replaceChildren(el("p", "nota", tx("You have no badges yet. You earn them by finishing adventures (J): those of the adventures under way show here with a lock until you finish them.", "Aún no tienes insignias. Se ganan terminando aventuras (J): las de las aventuras que lleves en curso salen aquí con candado hasta que las termines.")));
       const si = todas.filter((x) => x.conseguida).length;
       const ul = el("ul", "insignias grandes"); ul.append(...todas.map((x) => ficheroInsignia(x, true)));
       c.replaceChildren(el("p", "tu-cuenta", tx(`${si} of ${todas.length} earned`, `${si} de ${todas.length} conseguidas`)), ul);
