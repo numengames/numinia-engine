@@ -40,6 +40,7 @@ import { nombreDe, today, verificar } from "../../instance/src/identidad.ts";
 import { leerFicha, leerInterfaz, leerTema, lectorAventura } from "./aventura.ts";
 import { leerMapa } from "../../client/src/mapa-interes.ts"; // Map v2: the world's declared points of interest (ficha.json `mapa`)
 import { leerLeemeIA } from "./leeme-ia.ts";
+import { textoLlms } from "./llms-mundo.ts";
 import { crearFichaViva } from "./ficha-viva.ts"; // H7: the ficha while running (the owner edits it from the settings panel)
 import { leerCondiciones, PUERTA_POR_DEFECTO } from "./condiciones.ts";
 import { crearPuertaCondiciones } from "./condiciones-puerta.ts"; // condiciones/c2: the gate
@@ -412,6 +413,13 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
       res.writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" });
       return void res.end(l.texto);
     }
+    // The world's page for AIs that find it (llms-mundo.ts): what it is, its LEEME-IA, how an AI comes in. Public, plain text, no secrets.
+    // The place of a future per-world policy (which AIs may read, enter or train) is described in llms-mundo.ts; none is applied here yet.
+    if (method === "GET" && path === "/llms.txt") {
+      const f = fichaViva.ficha(), l = leerLeemeIA(o.aventura ?? null);
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" });
+      return void res.end(textoLlms({ nombre: f?.nombre, descripcion: f?.descripcion, leemeIA: l.texto, problemaLeemeIA: l.problema }));
+    }
     if (method === "GET" && path === "/metrics") return json(res, 200, metrics());
     if (method === "GET" && path === "/sesiones") return json(res, 200, { schema: "numinia-engine/sesiones@1", carpeta: sesiones.dir, resumen: sesiones.resumen(), ahora: sesiones.ahora() });
     if (method === "GET" && path === "/metrics.prom") { // B2: OpenMetrics 1.0 when the scraper asks for it, Prometheus text 0.0.4 otherwise
@@ -443,7 +451,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     const answer = (body: string) => {
       const r = inst.features.http(method, path, Object.fromEntries(new URLSearchParams(qs)), body);
       if (r) return reply(res, r);
-      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
+      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", "/llms.txt", ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
     };
     if (method === "GET") return answer("");
     let body = "", size = 0;
