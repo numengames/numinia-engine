@@ -18,7 +18,8 @@ html.tema-byn #hud-personaje #hud-personaje-abrir { background: transparent !imp
 html.tema-byn .hp-retrato { background: #000 !important; border: 2px solid #fff !important; }
 html.tema-byn body > *:not(canvas):not(script):not(style), html.tema-byn body > *:not(canvas):not(script):not(style) * { box-shadow: none !important; text-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }
 html.tema-byn #barra-arriba button, html.tema-byn #hud-personaje, html.tema-byn #chat, html.tema-byn #chat-boton, html.tema-byn #chat-texto, html.tema-byn #chat-canal, html.tema-byn #misiones, html.tema-byn #mision-seguida, html.tema-byn #reloj, html.tema-byn #avisos-pila > *, html.tema-byn #avisos > *, html.tema-byn #interactuar, html.tema-byn #acciones, html.tema-byn #dialogo, html.tema-byn #libro, html.tema-byn #inventario-abrir, html.tema-byn #foto-abrir, html.tema-byn #volver-ciudad { background: #000 !important; background-image: none !important; color: #fff !important; border-color: #fff !important; border-radius: 0 !important; }
-html.tema-byn #carga, html.tema-byn #carga .c-texto, html.tema-byn #carga .c-piezas, html.tema-byn .insignia-n { background: #000 !important; color: #fff !important; }
+html.tema-byn #carga .c-fondo { display: none !important; }
+html.tema-byn #carga, html.tema-byn #carga .c-texto, html.tema-byn #carga .c-nombre, html.tema-byn #carga .c-piezas, html.tema-byn .insignia-n { background: #000 !important; color: #fff !important; }
 html.tema-byn .insignia-n { background: ${ACENTO} !important; color: #000 !important; }
 html.tema-byn #hud-personaje img, html.tema-byn #hud-personaje canvas { filter: grayscale(1) contrast(1.4) !important; }
 html.tema-byn #barra-arriba button svg, html.tema-byn #chat-boton svg, html.tema-byn #reloj svg { stroke: #fff !important; color: #fff !important; }
