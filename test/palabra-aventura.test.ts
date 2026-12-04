@@ -34,7 +34,7 @@ test("the feature speaks and announces «aventura»: spoken names and announceme
 const PROHIBIDA = /misión|\bquests?\b/i; // with the accent only: «mision» without it is an id
 const CODIGO = ["apps/plaza", "packages/client/src"].flatMap((d) => readdirSync(join(RAIZ, d)).filter((f) => f.endsWith(".ts")).map((f) => `${d}/${f}`))
   // `aparato.ts` names a headset (the Quest browser): that one is a product, not a word of the game.
-  .filter((f) => f !== "packages/client/src/aparato.ts");
+  .filter((f) => f !== "packages/client/src/aparato.ts" && f !== "apps/plaza/novedades-datos.ts"); // generated diary text, not a string of the page
 
 test("no string of the page's code says «misión» or «quest»", () => {
   const dentro: string[] = [];
