@@ -85,6 +85,28 @@ export function quaternionAEuler(q: number[] | undefined): { rx: number; ry: num
   return { rx: Number((rx * rad2deg).toFixed(2)), ry: Number((ry * rad2deg).toFixed(2)), rz: Number((rz * rad2deg).toFixed(2)) };
 }
 
+/** The world's settings as one flat map: the keys inside the JSON of `config.settings` win over loose `config.<key>` rows.
+ * An `image` given as `{ url: "asset://…" }` (the shape the settings JSON uses for files) is read as its url. A broken JSON
+ * is ignored (the loose rows still apply). */
+export function ajustesDeConfig(config: Map<string, string>): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  for (const [k, v] of config) out.set(k, v);
+  const crudo = config.get("settings");
+  if (crudo) {
+    try {
+      const j = JSON.parse(crudo) as unknown;
+      if (typeof j === "object" && j !== null && !Array.isArray(j)) {
+        for (const [k, v] of Object.entries(j as Record<string, unknown>)) {
+          if (v === null || v === undefined || v === "") continue;
+          const url = typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>).url : undefined;
+          out.set(k, typeof url === "string" ? url : v);
+        }
+      }
+    } catch { /* not JSON: the loose rows still apply */ }
+  }
+  return out;
+}
+
 /** One imported thing, in H1's own field shape (features/objetos: modelo = sha256, degrees, metres); validated
  * against the real `objetos` schema before being written, so a bad row never reaches the world folder quietly. */
 export type ObjetoImportado = { id: string; value: Record<string, unknown> };
@@ -154,11 +176,16 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
   writeFileSync(join(carpeta.datos, "objetos.json"), JSON.stringify({ schema: "numinia-engine/datos@1", feature: "objetos", version: OBJETOS_VERSION, savedAt: new Date().toISOString(), state, store: [] }));
   writeFileSync(join(carpeta.datos, "objetos.jsonl"), ""); // no pending journal: the snapshot above is already whole
 
-  const nombreMundo = (mundo.config.get("title") ?? mundo.config.get("name") ?? "").trim() || "Mundo importado de Hyperfy";
-  const descripcion = (mundo.config.get("desc") ?? mundo.config.get("description") ?? "").trim();
-  const portadaAsset = leerAsset(mundo.config.get("image"));
+  // The world's settings: the JSON in `config.settings` (what the current format keeps there: title, desc, image,
+  // playerLimit…) first, then the loose `config.<clave>` rows an older dump may carry. null/empty values fall through.
+  const ajustes = ajustesDeConfig(mundo.config);
+  const texto = (...claves: string[]): string => { for (const c of claves) { const v = ajustes.get(c); if (typeof v === "string" && v.trim()) return v.trim(); } return ""; };
+  const nombreMundo = texto("title", "name") || "Mundo importado de Hyperfy";
+  const descripcion = texto("desc", "description");
+  const portadaAsset = leerAsset(texto("image"));
   const portadaLista = portadaAsset && (portadaAsset.ext === "png" || portadaAsset.ext === "jpg" || portadaAsset.ext === "webp") ? copiarActivo(portadaAsset.sha256, portadaAsset.ext) : false;
-  const aforoBruto = Number(mundo.config.get("playerLimit") ?? mundo.config.get("maxPlayers") ?? NaN);
+  let aforoBruto = NaN; // 0 (or nothing) means "no limit set": the world keeps the engine's own ceiling
+  for (const c of ["playerLimit", "maxPlayers"]) { const v = ajustes.get(c); const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN; if (Number.isFinite(n) && n >= 1) { aforoBruto = n; break; } }
   const aforo = Number.isFinite(aforoBruto) && aforoBruto >= 1 && aforoBruto <= 1000 ? Math.floor(aforoBruto) : undefined;
   const ficha: Ficha = { formato: FICHA, nombre: nombreMundo.slice(0, 60), ...(descripcion ? { descripcion: descripcion.slice(0, 500) } : {}), ...(portadaLista ? { portada: `${portadaAsset!.sha256}.${portadaAsset!.ext}` } : {}), ...(aforo ? { aforo } : {}) };
   const v = validarFicha(ficha);

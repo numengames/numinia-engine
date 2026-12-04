@@ -129,3 +129,62 @@ test("H11: a db.sqlite with no entities at all imports zero objects without cras
   assert.equal(informe.objetos.importados, 0);
   assert.equal(informe.ajustes.ficha, true); // a ficha with the fallback name is still written
 });
+
+/** A synthetic world with only a `config` table (no blueprints, no entities, no `users` table: a test never carries people's data). */
+function mundoSoloConfig(base: string, filas: Record<string, string>, imagen?: Buffer) {
+  const assetsDir = join(base, "assets");
+  mkdirSync(assetsDir, { recursive: true });
+  let sha256 = "";
+  if (imagen) { sha256 = createHash("sha256").update(imagen).digest("hex"); writeFileSync(join(assetsDir, `${sha256}.png`), imagen); }
+  const dbPath = join(base, "db.sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec("CREATE TABLE config (key TEXT PRIMARY KEY, value TEXT)");
+  db.exec("CREATE TABLE blueprints (id TEXT PRIMARY KEY, data TEXT)");
+  db.exec("CREATE TABLE entities (id TEXT PRIMARY KEY, data TEXT)");
+  const ins = db.prepare("INSERT INTO config (key, value) VALUES (?, ?)");
+  for (const [k, v] of Object.entries(filas)) ins.run(k, v.replaceAll("<sha>", sha256));
+  db.close();
+  return { dbPath, assetsDir, sha256 };
+}
+
+test("importer: title, description, cover and people limit come from the JSON in config.settings", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-ajustes-"));
+  const { dbPath, assetsDir, sha256 } = mundoSoloConfig(base, {
+    settings: JSON.stringify({ title: "Mundo de Prueba", desc: "Una descripción sintética.", image: { type: "image", url: "asset://<sha>.png" }, playerLimit: 12, voice: "spatial", rank: 0 }),
+    version: "19",
+  }, Buffer.from("png-falso-para-la-prueba"));
+  const destino = join(base, "mundo-numinia");
+  const informe = importarMundoHyperfy({ dbPath, assetsDir, destino });
+  assert.equal(informe.ajustes.ficha, true);
+  const { ficha, problemas } = leerFicha(join(destino, "aventura"));
+  assert.deepEqual(problemas, []);
+  assert.equal(ficha?.nombre, "Mundo de Prueba");
+  assert.equal(ficha?.descripcion, "Una descripción sintética.");
+  assert.equal(ficha?.aforo, 12);
+  assert.equal(ficha?.portada, `${sha256}.png`);
+  assert.ok(existsSync(join(destino, "datos", "activos", `${sha256}.png`)), "the cover is copied next to the other assets");
+});
+
+test("importer: nulls and a people limit of 0 in config.settings fall through (no limit, loose keys still count)", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-ajustes-nulos-"));
+  const { dbPath, assetsDir } = mundoSoloConfig(base, {
+    settings: JSON.stringify({ title: "Solo Título", desc: null, image: null, playerLimit: 0 }),
+    desc: "descripción suelta",
+  });
+  const destino = join(base, "mundo-numinia");
+  importarMundoHyperfy({ dbPath, assetsDir, destino });
+  const { ficha } = leerFicha(join(destino, "aventura"));
+  assert.equal(ficha?.nombre, "Solo Título");
+  assert.equal(ficha?.descripcion, "descripción suelta"); // settings said null: the loose row answers
+  assert.equal(ficha?.aforo, undefined); // 0 = nothing asked: the engine's own ceiling stays
+  assert.equal(ficha?.portada, undefined);
+});
+
+test("importer: a config.settings that is not JSON is ignored and the fallback name is used", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-ajustes-roto-"));
+  const { dbPath, assetsDir } = mundoSoloConfig(base, { settings: "{no es json" });
+  const destino = join(base, "mundo-numinia");
+  const informe = importarMundoHyperfy({ dbPath, assetsDir, destino });
+  assert.equal(informe.ajustes.ficha, true);
+  assert.equal(leerFicha(join(destino, "aventura")).ficha?.nombre, "Mundo importado de Hyperfy");
+});
