@@ -159,7 +159,7 @@ export function conMundo(partes: readonly ServerPart[], leer: (fichero: string) 
   let dispEscrito = crudoDisp !== undefined;
   const escribirDisp = escribir ? (ds: Parameters<typeof serializarDisparadores>[0]) => { escribir("disparadores.json", serializarDisparadores(ds), { nuevo: !dispEscrito }); dispEscrito = true; } : undefined;
 
-  // movedores.json (numinia-engine/movedores@1, D-043: { movedores: [{ id, nombre, modelo, tipo: vaiven|interruptor,
+  // movedores.json (numinia-engine/movedores@1, D-043: { movedores: [{ id, nombre, modelo, tipo: vaiven|interruptor|paso,
   // ax,ay,az,bx,by,bz, arx?,ary?,arz?,brx?,bry?,brz?, sx?,sy?,sz?, duracion, espera?, radio?, evento?, empiezaEn? }] }):
   // things the server moves and rotates with a duration (platform, sliding door, lift); none = nothing moves.
   const crudoMov = leer("movedores.json");
