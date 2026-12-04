@@ -49,7 +49,7 @@ export const disparadores = defineFeature({
   level: "base",
   describe: "El cable del mundo: disparadores que un constructor escribe en disparadores.json (una zona en la que se entra, un botón que se pulsa «E: pulsar», o una señal que oye de otra pieza: una cerradura que se abre, un movedor que llega), con tiempo de espera entre usos y, si quiere, de un solo uso. El servidor decide cada disparo, avisa a los cercanos y da una acción por receptor a la función que la hace (mostrar u ocultar un objeto, teletransportar, dar paso de misión, abrir enlace, sonar, mover otro movedor). D-041 historias 5-6: quien tiene permiso de construir también ve y edita en vivo los receptores de cada disparador, sin reiniciar: el servidor reescribe disparadores.json al vuelo. Historia A: también crea y borra disparadores enteros en vivo (crearDisparador, borrarDisparador).",
   state: {
-    describe: "Un disparador por clave: nombre, tipo (zona, boton o senal), dónde (x, z; y = altura, m), radio de la zona (m), desde cuánto se pulsa un botón (alcance, m; 0 = no se ofrece), la frase del botón, la señal que oye (senal; solo tipo senal), cooldown (s), si es de un solo uso, cuántas veces ha disparado (usos), si está en espera ahora (enEspera), si ya se agotó (agotado) y sus receptores (JSON de la lista «qué hace cada disparo»; viaja a todos, como la vista del constructor de historia 5 — no es un secreto como el código de una cerradura).",
+    describe: "Un disparador por clave: nombre, tipo (zona, boton o senal), dónde (x, z; y = altura, m), radio de la zona (m), desde cuánto se pulsa un botón (alcance, m; 0 = no se ofrece), la frase del botón, la señal que oye (senal; solo tipo senal), cooldown (s), si es de un solo uso, cuántas veces ha disparado (usos), si está en espera ahora (enEspera), si ya se agotó (agotado) y sus receptores (JSON de la lista «qué hace cada disparo»; viaja a todos, como la vista del constructor de historia 5 — no es un secreto como el código de una cerradura) y, solo en una zona, los que corren cuando sale la última persona (alSalir, el mismo JSON; «[]» = ninguno).",
     fields: {
       nombre: NOMBRE, tipo: { kind: "enum", values: [...TIPOS] }, x: X, y: Y, z: X,
       radio: { kind: "fixed", min: 0.5, max: 64, step: 0.1, default: 3 },
@@ -62,6 +62,7 @@ export const disparadores = defineFeature({
       enEspera: { kind: "bool", default: false },
       agotado: { kind: "bool", default: false },
       receptores: { kind: "text", maxBytes: RECEPTORES_JSON_MAX_BYTES, default: "[]" },
+      alSalir: { kind: "text", maxBytes: RECEPTORES_JSON_MAX_BYTES, default: "[]" },
     },
     card: { role: "boton", name: "{nombre}", description: "Disparador del cable: una zona, un botón o una señal de otra pieza; el servidor decide qué pasa", at: ["x", "z"], actions: ["pulsar"], interact: { intent: "pulsar", prompt: "{frase}", radius: "alcance", key: "disparador" } },
     radius: ALCANCE_M,
@@ -117,7 +118,7 @@ export const disparadores = defineFeature({
   },
   events: {
     disparado: {
-      describe: "Un disparador ha saltado: quién (0 = nadie en concreto), cuál, su nombre, el disparo que hace (n) y la frase. A quien esté cerca (CERCA_M).",
+      describe: "Un disparador ha saltado (o una zona con al_salir se ha quedado sin gente): quién (0 = nadie en concreto), cuál, su nombre, el disparo que hace (n) y la frase. A quien esté cerca (CERCA_M).",
       fields: { quien: QUIEN, disparador: ID, nombre: NOMBRE, n: { kind: "int", min: 1, max: 1_000_000_000 }, texto: { kind: "text", maxBytes: 120 } },
       announce: { text: "{texto}", sound: "campana", importance: 1, who: "quien" },
     },
