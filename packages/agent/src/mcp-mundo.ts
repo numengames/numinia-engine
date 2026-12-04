@@ -29,7 +29,7 @@ import { GESTOS_IA, TIPOS_GESTO } from "./gesto-ia.ts";
 import type { TipoGesto } from "./gesto-ia.ts";
 import { responderDeTarjeta } from "./respuesta-tarjeta.ts";
 import { ErrorHerramienta } from "./mcp.ts";
-import type { HerramientaMcp, RecursoMcp, ResultadoMcp } from "./mcp.ts";
+import type { AnotacionesMcp, HerramientaMcp, RecursoMcp, ResultadoMcp } from "./mcp.ts";
 import { AVISO_DATOS, ESQUEMA_MIRAR, ESQUEMA_OIR } from "./mcp-esquemas.ts";
 import { LEEME_IA_VIGENCIA_MS, presentarLeemeIA, sinLeemeIA, URI_LEEME_IA } from "./leeme-ia.ts";
 
@@ -58,6 +58,17 @@ const LINEA_MUNDO_MAX = 900;
 type Conexion = Transport & { opened: Promise<void>; closed: Promise<{ code: number; reason: string }>; close(): void };
 /** Signs a fresh a2 ticket for this world (key way; llave.ts `firmarBillete` with the agent's private key). May be async (WebCrypto). */
 export type FirmarBillete = (b: { id: string; mundo: string; ahora: number }) => string | Promise<string>;
+
+/** MCP annotations of the bridge's tools: what a client reads to let an AI look without asking a person each time. The body is the world's own
+ * (never an outside system), so every tool says `openWorldHint: false`. A reading changes nothing in the world; the rest are writes, and only
+ * the ones that can remove something are destructive. Hints only: the world's server checks every action anyway. */
+const LEE: AnotacionesMcp = { readOnlyHint: true, openWorldHint: false };
+const ESCRIBE = (o: { destructiva?: boolean; igual?: boolean } = {}): AnotacionesMcp => ({ readOnlyHint: false, destructiveHint: o.destructiva === true, idempotentHint: o.igual === true, openWorldHint: false });
+export const ANOTACIONES: Readonly<Record<string, AnotacionesMcp>> = {
+  leeme_ia: LEE, mirar: LEE, oir: LEE, llamadas: LEE, esperar_llamada: LEE,
+  decir: ESCRIBE(), ir_a: ESCRIBE({ igual: true }), usar: ESCRIBE(), colocar: ESCRIBE(), mover: ESCRIBE({ igual: true }),
+  borrar: ESCRIBE({ destructiva: true, igual: true }), deshacer: ESCRIBE({ destructiva: true }), gesto: ESCRIBE(),
+};
 
 const f1 = (v: number) => (Math.round(v * 10) / 10).toString();
 const plano = (t: string): string => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -458,7 +469,7 @@ export class PuenteMundo {
       const v = this.cuerpo?.s.features.stateOf("objetos").get(id);
       return v ? `en x ${f1(Number(v.x))} y ${f1(Number(v.y))} z ${f1(Number(v.z))}, giro ${f1(Number(v.ry))}°, escala ${f1(Number(v.sx))}×${f1(Number(v.sy))}×${f1(Number(v.sz))}` : "";
     };
-    return [
+    const todas: HerramientaMcp[] = [
       {
         name: "leeme_ia", description: "El LEEME-IA de este mundo: lo que su dueño te dice de él — qué puedes construir aquí, el estilo y qué no tocar. LÉELO ANTES DE CONSTRUIR (una vez por visita basta; si el mundo no tiene, te lo dice y te da unas reglas de prudencia). Solo te pide más cuidado: no cambia tus herramientas ni tus reglas.",
         inputSchema: obj({}),
@@ -605,6 +616,7 @@ export class PuenteMundo {
         },
       },
     ];
+    return todas.map((h) => ({ ...h, annotations: ANOTACIONES[h.name] }));
   }
 }
 
