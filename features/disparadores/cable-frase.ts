@@ -29,10 +29,12 @@ const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 function accion(t: Record<ClaveFrase, string>, r: unknown): string {
   if (!esObjeto(r)) return t["accion.desconocida"];
-  const clave = `accion.${texto(r.accion)}` as ClaveFrase;
+  // «mueve» with a `lado` reads as its own sentence («takes X to side b»); without it, the old one (alternates)
+  const lado = texto(r.lado).toLowerCase();
+  const clave = (texto(r.accion) === "mueve" && (lado === "a" || lado === "b") ? "accion.mueve_lado" : `accion.${texto(r.accion)}`) as ClaveFrase;
   if (!Object.prototype.hasOwnProperty.call(t, clave) || clave === "accion.desconocida") return t["accion.desconocida"];
   return llenar(t[clave], {
-    objeto: texto(r.objeto), x: num(r.x), y: num(r.y), z: num(r.z), mision: texto(r.mision), paso: num(r.paso), enlace: texto(r.enlace), sonido: texto(r.sonido),
+    objeto: texto(r.objeto), lado: lado.toUpperCase(), x: num(r.x), y: num(r.y), z: num(r.z), mision: texto(r.mision), paso: num(r.paso), enlace: texto(r.enlace), sonido: texto(r.sonido),
   });
 }
 

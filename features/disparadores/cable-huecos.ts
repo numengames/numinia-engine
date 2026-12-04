@@ -13,7 +13,7 @@ import type { ClaveFrase } from "./cable-frase.ts";
 
 export type Opcion = { valor: string; texto: string };
 export type Control = "select" | "texto" | "numero" | "boton" | "casilla";
-export type Hueco = "tipo" | "nombre" | "senal" | "accion" | "objeto" | "x" | "y" | "z" | "aqui" | "mision" | "paso" | "enlace" | "sonido" | "espera" | "unSoloUso";
+export type Hueco = "tipo" | "nombre" | "senal" | "accion" | "objeto" | "lado" | "x" | "y" | "z" | "aqui" | "mision" | "paso" | "enlace" | "sonido" | "espera" | "unSoloUso";
 export type Parte =
   | { texto: string }
   | { hueco: Hueco; control: Control; etiqueta: string; valor: string; opciones?: Opcion[]; min?: number; max?: number; paso?: number; largoMax?: number; receptor?: number; visible?: string };
@@ -115,6 +115,11 @@ export function huecosDeCable(borrador: BorradorCable | null | undefined, idioma
           const lista = accion === "mueve" ? ctx.movedores : ctx.objetos;
           const ops = conActual(lista, texto(o.objeto));
           return { ...base, hueco: "objeto", control: "select", valor: texto(o.objeto), opciones: ops.length ? ops : [{ valor: "", texto: t["nota.sinOpciones"] }] };
+        }
+        case "lado": {
+          // «mueve» only: "" = alternate (the old behaviour), "a" / "b" = take the mover to that side
+          const l = texto(o.lado).toLowerCase();
+          return { ...base, hueco: "lado", control: "select", valor: l === "a" || l === "b" ? l : "", opciones: [{ valor: "", texto: t["opcion.lado.alterna"] }, { valor: "a", texto: t["opcion.lado.a"] }, { valor: "b", texto: t["opcion.lado.b"] }] };
         }
         case "x": case "z": return { ...base, hueco: nombre, control: "numero", valor: String(numero(o[nombre])), min: -2000, max: 2000, paso: 0.1 };
         case "y": return { ...base, hueco: "y", control: "numero", valor: String(numero(o.y)), min: -100, max: 500, paso: 0.1 };

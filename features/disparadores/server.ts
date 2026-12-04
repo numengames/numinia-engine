@@ -19,7 +19,7 @@ export type Receptor =
   | { accion: "abre_enlace"; enlace: string }
   | { accion: "suena"; sonido: string }
   | { accion: "vuelve_a_seguro" }
-  | { accion: "mueve"; objeto: string };
+  | { accion: "mueve"; objeto: string; /** optional: take the mover to this side (and do nothing if it is there); absent = alternate as before */ lado?: "a" | "b" };
 export type Disparador = { id: string; nombre: string; tipo: Tipo; x: number; y: number; z: number; radio: number; alcance: number; frase: string; senal: string; cooldown: number; unSoloUso: boolean; receptores: Receptor[] };
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,15}$/;
 const MISION_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
@@ -47,7 +47,11 @@ export function leerReceptor(r: unknown, idioma: string = IDIOMA_DISPARADORES): 
     }
     case "mueve": {
       const objeto = cortar(String(o.objeto ?? ""), 60);
-      return objeto ? { accion, objeto } : tx("falta_movedor");
+      if (!objeto) return tx("falta_movedor");
+      // `lado` is optional: absent, null or "" = alternate (what «mueve» always did); "a" | "b" = go to that side
+      if (o.lado === undefined || o.lado === null || o.lado === "") return { accion, objeto };
+      if (o.lado !== "a" && o.lado !== "b") return tx("lado_malo", { lado: cortar(String(o.lado), 12) });
+      return { accion, objeto, lado: o.lado };
     }
     case "teletransporta":
       if (!Number.isFinite(Number(o.x)) || !Number.isFinite(Number(o.z))) return tx("tele_xyz");
@@ -183,7 +187,7 @@ export const crearDisparadores = (opts: { disparadores?: Disparador[]; escribir?
     api.emit("disparado", { quien: q, disparador: d.id, nombre: d.nombre, n, texto }, { near: { x: d.x, z: d.z }, radius: CERCA_M });
     api.emit("senal", { quien: q, disparador: d.id, nombre: d.nombre, tipo: d.tipo, persona: quien !== null }, "server");
     for (const r of d.receptores) {
-      const base: Msg = { quien: q, disparador: d.id, accion: r.accion, objeto: "", x: 0, y: 0, z: 0, mision: "", paso: 0, enlace: "", sonido: "" };
+      const base: Msg = { quien: q, disparador: d.id, accion: r.accion, objeto: "", x: 0, y: 0, z: 0, mision: "", paso: 0, enlace: "", sonido: "", lado: "" };
       const oidos = api.emit("accion", { ...base, ...r }, "server");
       if (!oidos) api.log(`«${d.id}»: nadie hace «${r.accion}» en este servidor`);
     }
