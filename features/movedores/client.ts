@@ -12,6 +12,7 @@ export type Movedor = {
   ax: number; ay: number; az: number; arx: number; ary: number; arz: number;
   bx: number; by: number; bz: number; brx: number; bry: number; brz: number;
   sx: number; sy: number; sz: number; duracion: number; espera: number; radio: number; evento: string;
+  px: number; py: number; pz: number; prx: number; pry: number; prz: number; ciclo: number; pasos: number; // `paso` only (0 elsewhere)
   x: number; y: number; z: number; rx: number; ry: number; rz: number; lado: "a" | "b" | "entre"; marcha: boolean;
 };
 type Res = { ok: true } | { ok: false; why: string };

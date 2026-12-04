@@ -8,6 +8,10 @@
 //     (a platform, a shuttle lift).
 //   - `interruptor` waits at pose A until someone nearby orders `activa` («E: usar», the same gesture a door
 //     takes), then rides to pose B; the next order sends it back — a sliding door, a button-called lift.
+//   - `paso` adds the SAME fixed step to its pose on every order (`px,py,pz` metres, `prx,pry,prz` degrees) and rides
+//     there over `duracion`: a gear that turns one tooth, a clock hand that moves one minute, a counter that slides
+//     one notch. With `espera` > 0 it also orders itself every `espera` seconds; `ciclo` brings it back to A after
+//     that many steps. Docs: docs/extender/movedor-por-pasos.md.
 // The page only draws the model (`view.place`) where the server says; it never decides where the thing is, so two
 // people never see it in different places. Recipe: docs/EXTENDER.md.
 import { defineFeature } from "../../packages/feature/src/index.ts";
@@ -26,7 +30,12 @@ export const TICK_HZ = 20;
 export const DURACION_MAX_S = 120;
 /** Longest pause at an end before a `vaiven` turns back (s). */
 export const ESPERA_MAX_S = 600;
-export const TIPOS = ["vaiven", "interruptor"] as const;
+/** Largest fixed step of a `paso` movedor, per order: metres / degrees (the pose itself still lives in ±2000 m, ±1080°). */
+export const PASO_M_MAX = 100;
+export const PASO_GRADOS_MAX = 360;
+/** Most steps a `paso` movedor counts (and the most a `ciclo` can be). */
+export const PASOS_MAX = 100000;
+export const TIPOS = ["vaiven", "interruptor", "paso"] as const;
 export const LADOS = ["a", "b"] as const;
 export type Tipo = (typeof TIPOS)[number];
 export type Lado = (typeof LADOS)[number];
@@ -34,6 +43,9 @@ export type Lado = (typeof LADOS)[number];
 const ID = { kind: "text", maxBytes: 16 } as const;
 const COORD = { kind: "fixed", min: -2000, max: 2000, step: 0.01 } as const;
 const GRADO = { kind: "fixed", min: -1080, max: 1080, step: 0.1, default: 0 } as const;
+const PASO_M = { kind: "fixed", min: -PASO_M_MAX, max: PASO_M_MAX, step: 0.01, default: 0 } as const;
+const PASO_G = { kind: "fixed", min: -PASO_GRADOS_MAX, max: PASO_GRADOS_MAX, step: 0.1, default: 0 } as const;
+const PASOS = { kind: "int", min: 0, max: PASOS_MAX, default: 0 } as const;
 const ESCALA = { kind: "fixed", min: 0.01, max: 50, step: 0.01, default: 1 } as const;
 const NOMBRE = { kind: "text", maxBytes: 60 } as const;
 const MODELO = { kind: "text", maxBytes: 80 } as const;
@@ -44,10 +56,10 @@ export const movedores = defineFeature({
   version: 1,
   level: "base",
   describe:
-    "Objetos que el servidor mueve y gira de una postura a otra con una duración, igual para todos: una plataforma o un ascensor que va y viene solo (vaiven), o una puerta corredera que espera hasta que alguien cercano la activa (interruptor).",
+    "Objetos que el servidor mueve y gira de una postura a otra con una duración, igual para todos: una plataforma o un ascensor que va y viene solo (vaiven), o una puerta corredera que espera hasta que alguien cercano la activa (interruptor), o un engranaje o una manecilla que suma un paso fijo, de giro o de traslación, en cada orden (paso).",
   state: {
     describe:
-      "Un movedor por clave: nombre, modelo (GLB), tipo (vaiven = va y vuelve solo; interruptor = espera una orden), las dos posturas (ax,ay,az,arx,ary,arz = A; bx,by,bz,brx,bry,brz = B, grados), su escala (sx,sy,sz), cuánto tarda de una a otra (duracion, s), cuánto espera en cada punta antes de volver (espera, s; solo vaiven), desde cuánto se activa (radio, m; solo interruptor), el nombre del evento que suena al llegar a cada punta (evento), y la postura y el movimiento de ahora: x,y,z,rx,ry,rz (dónde está ya interpolado), lado (a, b o entre) y marcha (si se está moviendo).",
+      "Un movedor por clave: nombre, modelo (GLB), tipo (vaiven = va y vuelve solo; interruptor = espera una orden), las dos posturas (ax,ay,az,arx,ary,arz = A; bx,by,bz,brx,bry,brz = B, grados), su escala (sx,sy,sz), cuánto tarda de una a otra (duracion, s), cuánto espera en cada punta antes de volver (espera, s; solo vaiven), desde cuánto se activa (radio, m; interruptor y paso), el paso que suma cada orden (px,py,pz m; prx,pry,prz grados; solo paso), cada cuántos pasos vuelve a A (ciclo; 0 = nunca) y cuántos lleva (pasos), el nombre del evento que suena al llegar a cada punta (evento), y la postura y el movimiento de ahora: x,y,z,rx,ry,rz (dónde está ya interpolado), lado (a, b o entre) y marcha (si se está moviendo).",
     fields: {
       nombre: NOMBRE,
       modelo: MODELO,
@@ -59,6 +71,7 @@ export const movedores = defineFeature({
       espera: { kind: "fixed", min: 0, max: ESPERA_MAX_S, step: 0.1, default: 0 },
       radio: { kind: "fixed", min: 1, max: 16, step: 0.1, default: 2.5 },
       evento: EVENTO,
+      px: PASO_M, py: PASO_M, pz: PASO_M, prx: PASO_G, pry: PASO_G, prz: PASO_G, ciclo: PASOS, pasos: PASOS,
       x: COORD, y: COORD, z: COORD, rx: GRADO, ry: GRADO, rz: GRADO,
       lado: { kind: "enum", values: ["a", "b", "entre"] },
       marcha: { kind: "bool", default: false },
@@ -75,7 +88,7 @@ export const movedores = defineFeature({
   },
   intents: {
     activa: {
-      describe: "Pedir que un movedor «interruptor» se mueva al otro lado. Hay que estar a su alcance (radio); se ignora si ya se está moviendo o es «vaiven».",
+      describe: "Pedir que un movedor «interruptor» se mueva al otro lado, o que uno «paso» dé un paso más. Hay que estar a su alcance (radio); se ignora si ya se está moviendo o es «vaiven».",
       spoken: "activar el movedor",
       fields: { id: ID },
       rate: { perSecond: 2, burst: 4 },
@@ -83,8 +96,8 @@ export const movedores = defineFeature({
   },
   events: {
     llegada: {
-      describe: "Un movedor llegó a un lado (a o b) y se detuvo. A quien esté cerca (CERCA_M); lleva el nombre del evento del fichero para que otra pieza (el cable) lo use.",
-      fields: { id: ID, nombre: NOMBRE, lado: { kind: "enum", values: [...LADOS] }, evento: EVENTO },
+      describe: "Un movedor llegó a un lado (a o b) y se detuvo. A quien esté cerca (CERCA_M); lleva el nombre del evento del fichero para que otra pieza (el cable) lo use. En un «paso» (a = en su sitio de partida, b = ya dado algún paso) lleva además cuántos pasos lleva (paso); uno que se manda solo y no tiene evento no lo emite, para no llenar de avisos.",
+      fields: { id: ID, nombre: NOMBRE, lado: { kind: "enum", values: [...LADOS] }, evento: EVENTO, paso: PASOS },
       announce: { text: "{nombre} ha llegado", sound: "paso", importance: 1 },
     },
     rechazado: {
@@ -102,6 +115,8 @@ export type MovedorFichero = {
   bx: number; by: number; bz: number; brx: number; bry: number; brz: number;
   sx: number; sy: number; sz: number;
   duracion: number; espera: number; radio: number; evento: string; empiezaEn: Lado;
+  /** `paso` only: what one order adds (m, degrees) and after how many steps it goes back to A (0 = never). Absent = 0. */
+  px?: number; py?: number; pz?: number; prx?: number; pry?: number; prz?: number; ciclo?: number;
 };
 export type Problema = { path: string; message: string };
 const PLANTILLA =
@@ -130,8 +145,16 @@ export function leerMovedores(crudo: unknown): { valor: MovedorFichero[]; proble
     if (!(TIPOS as readonly string[]).includes(tipo)) { problemas.push({ path: `${path}.tipo`, message: `tipo: ${TIPOS.join(", ")}` }); continue; }
     const num = (k: string) => typeof e[k] === "number" && Number.isFinite(e[k]);
     let malo = false;
-    for (const k of ["ax", "ay", "az", "bx", "by", "bz"]) if (!num(k)) { problemas.push({ path: `${path}.${k}`, message: `${k}: un número (metros)` }); malo = true; break; }
+    const esPaso = tipo === "paso", PASO_CLAVES = ["px", "py", "pz", "prx", "pry", "prz", "ciclo"];
+    if (!esPaso) { const k = PASO_CLAVES.find((c) => e[c] !== undefined); if (k) { problemas.push({ path: `${path}.${k}`, message: `${k} solo lo usa el tipo "paso" (aquí el tipo es "${tipo}"): quita el campo o cambia el tipo` }); continue; } }
+    for (const k of esPaso ? ["ax", "ay", "az"] : ["ax", "ay", "az", "bx", "by", "bz"]) if (!num(k)) { problemas.push({ path: `${path}.${k}`, message: `${k}: un número (metros)` }); malo = true; break; }
     if (malo) continue;
+    for (const k of ["px", "py", "pz"]) if (e[k] !== undefined && (!num(k) || Math.abs(e[k] as number) > PASO_M_MAX)) { problemas.push({ path: `${path}.${k}`, message: `${k}: metros por orden, de -${PASO_M_MAX} a ${PASO_M_MAX} (0 si falta)` }); malo = true; break; }
+    if (malo) continue;
+    for (const k of ["prx", "pry", "prz"]) if (e[k] !== undefined && (!num(k) || Math.abs(e[k] as number) > PASO_GRADOS_MAX)) { problemas.push({ path: `${path}.${k}`, message: `${k}: grados por orden, de -${PASO_GRADOS_MAX} a ${PASO_GRADOS_MAX} (0 si falta)` }); malo = true; break; }
+    if (malo) continue;
+    if (e.ciclo !== undefined && (!num("ciclo") || !Number.isInteger(e.ciclo) || (e.ciclo as number) < 0 || (e.ciclo as number) > PASOS_MAX)) { problemas.push({ path: `${path}.ciclo`, message: `ciclo: un entero de 0 a ${PASOS_MAX} (cuántos pasos antes de volver a A; 0 = nunca)` }); continue; }
+    if (esPaso && ["px", "py", "pz", "prx", "pry", "prz"].every((k) => !Number(e[k] ?? 0))) { problemas.push({ path, message: 'un movedor "paso" necesita al menos un paso distinto de 0: px, py, pz (metros) o prx, pry, prz (grados)' }); continue; }
     for (const k of ["arx", "ary", "arz", "brx", "bry", "brz"]) if (e[k] !== undefined && (!num(k) || Math.abs(e[k] as number) > 1080)) { problemas.push({ path: `${path}.${k}`, message: `${k}: grados entre -1080 y 1080 (0 si falta)` }); malo = true; break; }
     if (malo) continue;
     if (!num("duracion") || (e.duracion as number) < 0.2 || (e.duracion as number) > DURACION_MAX_S) { problemas.push({ path: `${path}.duracion`, message: `duracion: segundos de 0,2 a ${DURACION_MAX_S}` }); continue; }
@@ -148,7 +171,8 @@ export function leerMovedores(crudo: unknown): { valor: MovedorFichero[]; proble
     valor.push({
       id, nombre, modelo, tipo,
       ax: Number(e.ax), ay: Number(e.ay), az: Number(e.az), arx: Number(e.arx ?? 0), ary: Number(e.ary ?? 0), arz: Number(e.arz ?? 0),
-      bx: Number(e.bx), by: Number(e.by), bz: Number(e.bz), brx: Number(e.brx ?? 0), bry: Number(e.bry ?? 0), brz: Number(e.brz ?? 0),
+      bx: Number(e.bx ?? e.ax), by: Number(e.by ?? e.ay), bz: Number(e.bz ?? e.az), brx: Number(e.brx ?? 0), bry: Number(e.bry ?? 0), brz: Number(e.brz ?? 0),
+      ...(esPaso ? { px: Number(e.px ?? 0), py: Number(e.py ?? 0), pz: Number(e.pz ?? 0), prx: Number(e.prx ?? 0), pry: Number(e.pry ?? 0), prz: Number(e.prz ?? 0), ciclo: Number(e.ciclo ?? 0) } : {}),
       sx: Number(e.sx ?? 1), sy: Number(e.sy ?? 1), sz: Number(e.sz ?? 1),
       duracion: Number(e.duracion), espera: Number(e.espera ?? 0), radio: Number(e.radio ?? 2.5), evento, empiezaEn: empiezaEn as Lado,
     });
@@ -169,3 +193,11 @@ export function lerpPose(p0: ReturnType<typeof poseDe>, p1: ReturnType<typeof po
   const l = (a: number, b: number) => a + (b - a) * k;
   return { x: l(p0.x, p1.x), y: l(p0.y, p1.y), z: l(p0.z, p1.z), rx: l(p0.rx, p1.rx), ry: l(p0.ry, p1.ry), rz: l(p0.rz, p1.rz) };
 }
+
+/** A `paso` movedor's resting pose after `n` steps: its first pose plus `n` times the step (rotations NOT wrapped yet: a ride lerps these). Pure: the test checks it. */
+export function poseDePaso(f: Pick<MovedorFichero, "ax" | "ay" | "az" | "arx" | "ary" | "arz" | "px" | "py" | "pz" | "prx" | "pry" | "prz">, n: number) {
+  return { x: f.ax + n * (f.px ?? 0), y: f.ay + n * (f.py ?? 0), z: f.az + n * (f.pz ?? 0), rx: f.arx + n * (f.prx ?? 0), ry: f.ary + n * (f.pry ?? 0), rz: f.arz + n * (f.prz ?? 0) };
+}
+
+/** An angle brought into [-180, 180): the same orientation, small enough for the state's ±1080° however many steps a gear has turned. Pure. */
+export const envolver = (g: number): number => ((((g + 180) % 360) + 360) % 360) - 180;
