@@ -40,7 +40,7 @@ El motor dibuja solo cuando algo cambia (`view.busy()`). Un giro **sí** obliga 
 - Un objeto oculto, llevado en la mano o agarrado por el editor tampoco gira.
 - Se respeta el tope de cuadros del aparato: el giro no pide más cuadros, aprovecha los que ya se dibujan.
 - Un objeto `fijado` que gira sale de la malla fusionada de las cosas fijas (que no se mueven); los demás siguen igual.
-- Coste en la red: dos campos más por objeto al entrar en una zona (≈ 14 bits cada objeto; medido por `test/objetos.test.ts`, «joining a zone…»).
+- Coste en la red: dos campos más por objeto al entrar en una zona. Medido con `test/objetos.test.ts` («joining a zone…», 2.000 objetos): 247,2 kB antes → 251,5 kB después (≈ 2 bytes por objeto, 2026-12-04, PC cargado). `limits.json` (`objects_join_kb_at_max`, 186,8 kB de 2026-10-15) ya iba por debajo de la medida de antes de esta pieza y no se toca aquí.
 
 Sin medir: el coste en un móvil real con muchos objetos girando a la vez (la prueba cubre la decisión, no el calor).
 
