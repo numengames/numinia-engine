@@ -615,7 +615,7 @@ añada mañana ya funciona. `muestra` es la lista de filas, en orden (`"tiempo"`
 `tiempo`) y cada contador de `resta`. Lo que resta puntos tiene que estar en `muestra` (el formato lo exige: la nota no esconde nada).
 Cada fila lleva una etiqueta en castellano, de usted: la de la casa (`tiempo` «Tiempo de la misión», `marcas` «Marcas hechas»,
 `marcas_erroneas` «Marcas erróneas», `desmarcados` «Marcas retiradas», `desmarcados_correctos` «Indicios correctos desmarcados»,
-`fotos_erroneas` «Fotos no relevantes») o la que el autor ponga en `etiquetas` (hasta 40 bytes; obligada para un contador que el
+`fotos_erroneas` «Fotos no relevantes»; los de las preguntas, P17, más abajo) o la que el autor ponga en `etiquetas` (hasta 40 bytes; obligada para un contador que el
 motor no conoce). Los contadores de las marcas (`marcas`, `marcas_erroneas`, `desmarcados`, `desmarcados_correctos`) solo los hay en
 una misión con un paso `marca`; el formato rechaza pedirlos si no lo tiene.
 
@@ -654,9 +654,104 @@ puntos y no entran en el resumen de una línea.
 En la página, la tarjeta (`#evaluacion`, `apps/plaza/misiones.ts`) se abre sola al terminar la misión sin quitar el teclado (nunca
 en VR), se cierra con «Cerrar» o Escape y se vuelve a abrir con «Ver evaluación» en la lista de misiones hechas del libro (J). Para
 agentes y páginas: `misiones.evaluacion(id)` (o `misiones.libro()[i].evaluacion`) devuelve
-`{ titulo, puntos, base, minimo, resumen, filas: [{ tipo: "tiempo"|"fase"|"contador", clave, etiqueta, texto, valor, resta }] }`, o
+`{ titulo, puntos, base, minimo, resumen, filas: [{ tipo: "tiempo"|"fase"|"contador"|"repaso", clave, etiqueta, texto, valor, resta }] }`, o
 `null` mientras la misión no esté hecha o no lleve `evaluacion`. Queda fuera: el informe para el instructor (la misma tarjeta, de
 todos los alumnos).
+
+**Preguntas: aciertos y fallos (P17).** Una conversación que hace una pregunta (una opción buena y varias malas) cuenta, por
+intento de la misión, cuántas respuestas fueron buenas y cuántas malas, y la tarjeta del final le dice al alumno qué repasar. No hay
+campos nuevos para escribir la pregunta: el servidor la reconoce por cómo está escrita. Lo que ve el alumno es **solo lo suyo**:
+no hay informe con nombres para el profesor (queda pendiente de revisión legal).
+
+*Qué es una pregunta.* Un nodo es una pregunta de la misión M para quien lo lee si, entre las opciones que **ve** (`si` cumplidas),
+hay una `avanzar_paso` de M que ahora cumpliría un paso pendiente de M, **y** hay al menos una opción con la que equivocarse (sin
+`accion` y no neutra). Un nodo que solo ofrece la opción buena («Aquí tiene el informe») o solo despedirse no es una pregunta y no
+cuenta nada: un mundo sin preguntas guarda lo mismo de siempre. Entonces:
+- elegir la `avanzar_paso` **y que el paso se cumpla** = respuesta buena (si el paso espera o no toca, no cuenta);
+- elegir una opción **sin `accion`** = respuesta mala, salvo que lleve `"neutra": true` (para «¿puede repetirlo?», «déjeme pensar»);
+- `despedir` y las opciones con otra acción (`dar_mision`, `entregar`) no cuentan nunca como malas.
+Un nodo compartido por dos misiones se juzga por separado para cada una (una mala lo es para las dos; la buena de una no cuenta
+para la otra). Lo decide el servidor (`juzgar` en `features/misiones/maquina.ts`, función pura); la página solo lo enseña.
+
+*Contadores* (en `cuenta` del progreso y en `libro()[i].cuenta`, como los de P4 y P10; solo aparecen cuando se usan y un intento
+nuevo de la misión los pone a cero): `preguntas` (preguntas acertadas), `aciertos_primera` (acertadas sin fallar antes en ese
+intento) y `respuestas_erroneas` (cada opción mala elegida, aunque sea la misma otra vez). Se pueden poner en `evaluacion.muestra` y
+en `evaluacion.resta` como cualquier contador, con su etiqueta de la casa («Preguntas respondidas», «Acertadas a la primera»,
+«Respuestas erróneas»). El evento `mision` los trae como `preguntas`, `aciertos`, `falladas` (plugs: misiones **v13**).
+
+*Qué repasar.* Cada paso de pregunta puede llevar `tema` (texto de 1 a 40 bytes UTF-8, opcional): la materia que repasa el alumno
+si falla. Al completar la misión, la tarjeta suma los fallos por `tema` (un paso sin `tema` cuenta con su propio `texto`), pone
+primero la más fallada (a igualdad, la que sale antes en el fichero de la misión) y enseña como mucho **3**. Es una fila más de la
+tarjeta, `tipo: "repaso"`: «Para repasar: Los ríos (2), La luna (1)» o, si no hubo fallos, «Todas a la primera»; entra en el
+`resumen` de una línea (hasta 320 bytes) que oyen agentes y lectores de pantalla. Solo sale en misiones que hicieron alguna pregunta.
+
+*Límite de lo que se guarda (4 KB por jugador).* La lista de pasos con fallos de los intentos en curso (`fallos`: id de paso →
+fallos, tope 99 por paso) guarda como mucho **24 pasos en total**, sumando todas las misiones activas; pasados 24, los fallos nuevos
+siguen sumando en `respuestas_erroneas` pero ese paso ya no sale en «Para repasar». La tarjeta guarda además sus 3 materias
+(`repasar`). Lo que P17 añade a un progreso lleno son unos 1,3 KB como mucho (más ≈ 1 KB de la lista de pasos con fallos); si aun así
+el progreso no cupiera en el almacén, `recortar` quita primero la lista de fallos de los intentos en curso y luego las materias de
+las tarjetas (nunca los contadores ni el libro).
+
+```json
+{
+  "formato": "mision@1", "id": "examen", "titulo": "El examen", "descripcion": "Tres preguntas.",
+  "pasos": [
+    { "id": "rios",  "tipo": "habla_con", "texto": "Pregunta de los ríos",  "pnj": "profe", "tema": "Los ríos" },
+    { "id": "mares", "tipo": "habla_con", "texto": "Pregunta de los mares", "pnj": "profe", "tema": "Los ríos" },
+    { "id": "luna",  "tipo": "habla_con", "texto": "Pregunta de la luna",   "pnj": "profe" }
+  ],
+  "evaluacion": {
+    "titulo": "Evaluación", "base": 100,
+    "resta": { "respuestas_erroneas": 5 },
+    "muestra": ["preguntas", "aciertos_primera", "respuestas_erroneas"]
+  }
+}
+```
+
+y, en el `dialogo` del profesor, el nodo de la primera pregunta (el de las otras, igual con su `entradas` por paso):
+
+```json
+"rios": { "texto": "¿Qué río cruza la ciudad?", "opciones": [
+  { "texto": "El Ebro",            "accion": { "tipo": "avanzar_paso", "mision": "examen" }, "ir": "bien" },
+  { "texto": "El Nilo",            "ir": "mal" },
+  { "texto": "El Danubio",         "ir": "mal" },
+  { "texto": "¿Puede repetirlo?",  "neutra": true, "ir": "rios" } ] }
+```
+
+Errores del formato: un `tema` que no es un texto de 1 a 40 bytes (`pasos[0].tema`) y una `neutra` que no es `true` o `false`
+(`dialogo.nodos.rios.opciones[3].neutra`) se rechazan diciendo cómo arreglarlos.
+
+**Resultados de la clase, sin nombres (H2).** Quien puede dirigir el mundo (`api.puede(e, "dirigir")`, el mismo permiso que el
+director: «Gestionar rituales» de STD-052) ve, por cada pregunta de las misiones, cuántas veces la clase la acertó, cuántas
+de ellas a la primera y cuántas respuestas erróneas hubo en total: así sabe qué preguntas fallan más y qué repasar con todos.
+Se abre desde el panel «Dirigir» → «Resultados de la clase» (un trozo de la página que se baja solo al pulsarlo: un mundo que
+nadie dirige no lo descarga). No hace falta tocar nada en los ficheros del mundo: cuenta las mismas preguntas que P17.
+- **Lo que se guarda.** Una clave del almacén por misión, `r:<id de la misión>`, con `{ "<paso>": { "respondidas": n,
+  "a_la_primera": n, "fallos": n } }` y nada más: **ningún identificador de jugador, ninguna hora, ninguna sesión.** Quien lea
+  el almacén o una copia no puede saber quién respondió qué, solo cuántas veces. Un acierto se cuenta cuando el paso se completa
+  (como `preguntas` de P17); «a la primera» exige que ese alumno no hubiera fallado antes ese paso en ese intento; un fallo se
+  cuenta al momento. Cada número llega como mucho a 999 999. Un mundo sin preguntas no escribe nada nuevo (la huella de la
+  simulación no cambia). Peor caso: 16 pasos con ids de 32 bytes y todos los números al tope = 1 537 bytes (medido), muy por debajo de los
+  4 KB de un valor del almacén (`STORE_VALUE_MAX`).
+- **Grupo pequeño.** Una pregunta con menos de **3 aciertos** (`CLASE_MIN` en `features/misiones/clase.ts`, el único sitio)
+  sale como «pocos datos» y **sin ningún número en el cable** (ni siquiera los fallos): con una clase de uno o dos no se
+  puede señalar a nadie. Lo decide el servidor al enviar; el almacén sí guarda los números reales (son solo cuentas).
+- **Pedirlo.** Intención `resultadosClase` (`spoken`: «ver los resultados de la clase»). El servidor responde **solo a quien lo
+  pidió y puede dirigir**: un evento `clase` (`preguntas`, `minimo`) y un `claseFila` por pregunta (`mision`, `n`, `titulo`,
+  `paso`, `tema`, `pocos`, `respondidas`, `primera`, `fallos`; `tema` es el `tema` del paso o su texto cortado a 40 bytes).
+  Orden: misiones en el orden de los ficheros; dentro de cada una, primero las preguntas con datos suficientes, la de menor
+  acierto a la primera arriba (empate: más fallos primero), y al final las de «pocos datos». Un paso que la misión ya no tiene
+  no sale. Quien no puede dirigir recibe `rechazado` con el mismo texto que el director y nada de los totales. Como mucho 255 filas.
+- **Empezar de cero.** Intención `reiniciarClase` (`spoken`: «poner la clase a cero»), mismo permiso: borra los totales de
+  **todas** las misiones (también las de una misión que el mundo ya no tiene) y dice `claseCero` (con `announce`). No toca el
+  progreso de ningún alumno ni sus tarjetas. En el registro del servidor queda solo que se puso a cero, no quién.
+- **La página** (`apps/plaza/resultados-clase.ts`): una región con nombre, una tabla de verdad (`caption`, `th scope="col"` y
+  una cabecera de fila por pregunta), una línea `role="status"` que dice lo que pasó, «Cerrar»/Escape devuelve el foco, y
+  «Empezar de cero» pide pulsar dos veces. Todo el texto entra con `textContent`. Para agentes: `window.__numinia.misiones.clase`
+  (`pedir()`, `reiniciar()`, `estado` → `{ filas, minimo, listo }`, `alCambiar(fn)`).
+- **Lo que NO hay (a propósito).** Ningún informe por alumno ni lista de quién acertó o falló: queda fuera hasta que lo revise la
+  parte legal (datos de menores). Tampoco hay histórico por clase: «empezar de cero» no guarda lo anterior.
+
 **Una cosa que se ve usada para ti (`apariencia.usada`, U14 (6)).** `"apariencia": { "modelo": "<sha256 del cofre
 cerrado>", "escala": 1, "usada": { "modelo": "<sha256 del cofre abierto>", "escala": 1 } }`: cómo se ve la cosa para **quien
 ya hizo el paso que la usa** (`usa` o `coge`) en una misión que lleva o que terminó. Los demás la siguen viendo como antes,

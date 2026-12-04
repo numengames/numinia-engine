@@ -32,6 +32,8 @@ export const AVISOS_EN: Readonly<Record<string, string>> = {
   "lucha.jugadorCaido": "You fall.",
   "misiones.aceptada": "New quest: {titulo}. {texto}",
   "misiones.completada": "Quest complete: {titulo}. {texto} {recompensa}",
+  "misiones.clase": "Class results: {preguntas} questions.",
+  "misiones.claseCero": "Class results reset: a new class begins.",
   "misiones.avance": "Done: {texto}",
   "misiones.abrirEvaluacion": "{titulo}: {puntos} points. {resumen}",
   "pnj.fin": "End of the conversation with {nombre}.",
