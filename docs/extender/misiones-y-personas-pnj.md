@@ -398,6 +398,8 @@ paso. La insignia queda en su ficha (I) y en su libro.
   siempre la misma, pero puede no pegarle; dila si importa. Las tomas son CC0 (`features/sonido/catalogo.json`,
   `pnj-saludo-<voz>` y `pnj-despedida-<voz>`); una voz nueva entra por la biblioteca de sonido y por `VOCES_PNJ`
   (`features/misiones/formato.ts`).
+- Opcional `oculto` (`true`/`false`, `false` por defecto): la persona empieza oculta (sin cuerpo, sin ficha, sin «E», no habla) hasta que un
+  botón o zona del cable la muestre con `muestra`; ver [pnj-oculto.md](pnj-oculto.md).
 - **Personas vivas (P2)** — una persona no es una estatua; se nota en tu página, sin que escribas nada:
   - **Reposo.** Respira (hasta un 1,5 % más alta, cada 3,5–5 s) y cambia el peso de pie (hasta 2° de lado, cada 6–9 s),
     cada una con su propio compás sacado de su `id` (nunca van a la vez). Si su modelo trae una animación que se llame

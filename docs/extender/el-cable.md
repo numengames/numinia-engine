@@ -7,7 +7,7 @@ disparador), comprueba el alcance de cada pulsación (`api.within`), cuenta el c
 avisa a los cercanos (`disparado`, `CERCA_M = 30`) y emite **una acción por receptor** como evento con alcance
 `"server"` (`accion`): la función dueña de esa acción la oye con `api.listen("disparadores", "accion", …)` y devuelve
 `true`. Hoy `features/objetos` hace `muestra` / `oculta` (pone `oculto` al objeto por id o por nombre exacto; la página no
-dibuja un modelo oculto al jugar y sí al construir); `features/sonido` hace `suena` (S6: toca el fichero del catálogo
+dibuja un modelo oculto al jugar y sí al construir; con el mismo receptor `features/misiones` muestra u oculta una persona del mundo, [pnj-oculto.md](pnj-oculto.md)); `features/sonido` hace `suena` (S6: toca el fichero del catálogo
 de la casa, no un pitido); `teletransporta`, `da_paso` y `abre_enlace` llegan en sus historias: mientras tanto el
 registro dice `nadie hace «teletransporta» en este servidor` en vez de callar.
 

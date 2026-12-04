@@ -33,7 +33,12 @@ export type Importance = 0 | 1 | 2 | 3;
 /** What a person hears (sound) and reads (text) when an event happens. `{field}` puts a field's value in the text. */
 export type Announce = { text: string; sound: Sound; importance?: Importance; at?: [string, string]; who?: string };
 /** A thing a feature puts in the world (its shared state). `{key}` and `{field}` work in name and description. */
-export type Card = { role: Role; name: string; description?: string; importance?: Importance; sound?: Sound; actions?: string[]; at?: [string, string]; interact?: Interact };
+export type Card = { role: Role; name: string; description?: string; importance?: Importance; sound?: Sound; actions?: string[]; at?: [string, string]; interact?: Interact;
+  /** The name of a `bool` state field: while it is true in an entry, that entry has no card (not in `cards()`, not in `reachable()`, not within `api.within`).
+   * For a thing that is in the world's state but must not be perceived or used (a person the world's file hides until a button shows it). */
+  hiddenWhen?: string };
+/** The entry's value says it is hidden by its card's `hiddenWhen` field. */
+const tarjetaOculta = (c: Card | undefined, v: Record<string, unknown> | undefined): boolean => !!c?.hiddenWhen && v?.[c.hiddenWhen] === true;
 /** J4: something a person uses from close by (talk to someone, take a thing, open a door). The page shows «E: <prompt>»
  * for the nearest one in reach (a button on touch screens) and sends `intent` with the thing's state key in the
  * intent's text field `key`; the server checks the distance again (`api.within`). `radius`: metres, or the name of a
@@ -186,6 +191,7 @@ export function defineFeature(decl: FeatureDecl): Feature {
       if (c.sound !== undefined && !SOUNDS.includes(c.sound)) issues.push({ path: `${p}.sound`, message: `one of: ${SOUNDS.join(", ")}` });
       for (const v of c.actions ?? []) if (!decl.intents?.[v]) issues.push({ path: `${p}.actions`, message: `'${v}' is not an intent of this feature` });
       checkWhere(decl.state.fields ?? {}, c.at, undefined, p, issues);
+      if (c.hiddenWhen !== undefined && decl.state.fields?.[c.hiddenWhen]?.kind !== "bool") issues.push({ path: `${p}.hiddenWhen`, message: "the name of a bool field of this state: while it is true the thing has no card and cannot be used" });
       if (c.interact !== undefined) checkInteract(decl, c.interact, `${p}.interact`, issues);
     }
   }
@@ -788,7 +794,7 @@ export class ServerRuntime {
       },
       within: (e, key) => {
         const s = table.get(key), me = this.host.position(e), c = f.state?.card, it = c?.interact;
-        if (!s || !me || !it) return false;
+        if (!s || !me || !it || tarjetaOculta(c, s.value)) return false;
         // a thing everybody knows (set without `at`) has its place in the card's own fields
         const at = s.at ?? (c.at ? { x: Number(s.value[c.at[0]]), z: Number(s.value[c.at[1]]) } : null);
         if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return false;
@@ -1186,6 +1192,7 @@ export class ClientRuntime {
       const c = f.state?.card;
       if (!c) continue;
       for (const [key, v] of this.mirror.get(f.id) ?? []) {
+        if (tarjetaOculta(c, v)) continue; // hiddenWhen: not listed for screen readers nor agents
         const vals = { key, ...v };
         const name = fillTemplate(c.name, vals).trim();
         if (!name) continue; // H1: no name = decorative (like alt=""): not listed for screen readers nor agents
@@ -1210,6 +1217,7 @@ export class ClientRuntime {
       const c = f.state?.card, it = c?.interact;
       if (!c || !it || !c.at) continue;
       for (const [key, v] of this.mirror.get(f.id) ?? []) {
+        if (tarjetaOculta(c, v)) continue; // hiddenWhen: not offered
         const r = typeof it.radius === "number" ? it.radius : Number(v[it.radius]);
         const L = this.lugares.size ? this.lugares.get(`${f.id}:${key}`) : undefined; // P2: where THIS player finds it
         const ax = L ? L.x : Number(v[c.at[0]]), az = L ? L.z : Number(v[c.at[1]]), ay = L?.y ?? v.y;

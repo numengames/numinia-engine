@@ -163,6 +163,8 @@ export type Pnj = {
   reposo: boolean;
   /** P2: turns its body toward the player who comes within `radio` (false = keeps its `giro`). */
   mira: boolean;
+  /** Hidden at the start (false when absent): not drawn, not listed, not offered, not answered, until the cable's `muestra` shows it. */
+  oculto: boolean;
   /** P2: where it stands for a player, by that player's quests (the first whose `si` holds); none → `posicion` and `giro`. */
   posiciones: Lugar[];
 };
@@ -688,7 +690,7 @@ export function leerPnj(v: unknown): Result<Pnj> {
   const is: Issue[] = [];
   const o = objeto(v, "", is);
   if (!o) return resultado(is, null as never);
-  campos(o, ["formato", "id", "nombre", "oficio", "voz", "descripcion", "apariencia", "posicion", "giro", "radio", "reposo", "mira", "posiciones", "dialogo", "notas"], "", is);
+  campos(o, ["formato", "id", "nombre", "oficio", "voz", "descripcion", "apariencia", "posicion", "giro", "radio", "reposo", "mira", "oculto", "posiciones", "dialogo", "notas"], "", is);
   formato(o, FORMATOS.pnj, is);
   const voz: VozPnj | "" = o.voz === undefined ? "" : VOCES_PNJ.includes(o.voz as VozPnj) ? (o.voz as VozPnj) : (is.push({ path: "voz", message: `una de: ${VOCES_PNJ.join(", ")} (sin «voz», una elegida por su id)` }), "");
   const dialogo = leerDialogo(o.dialogo, "dialogo", is);
@@ -711,7 +713,7 @@ export function leerPnj(v: unknown): Result<Pnj> {
     formato: FORMATOS.pnj, id: id(o.id, "id", is), nombre: texto(o.nombre, "nombre", LIM.nombre, is), oficio: texto(o.oficio, "oficio", LIM.oficio, is, true), voz, descripcion: texto(o.descripcion, "descripcion", LIM.descripcionCosa, is, true),
     apariencia: apariencia(o.apariencia, "apariencia", is), posicion: base, ...sinY(o.posicion), giro: numero(o.giro, "giro", -180, 180, is, 0),
     radio: numero(o.radio, "radio", 1, 8, is, 3), dialogo,
-    reposo: booleano(o.reposo, "reposo", is), mira: booleano(o.mira, "mira", is), posiciones,
+    reposo: booleano(o.reposo, "reposo", is), mira: booleano(o.mira, "mira", is), oculto: booleano(o.oculto, "oculto", is, false), posiciones,
   });
 }
 
@@ -758,10 +760,10 @@ function altura(v: unknown, is: Issue[], max = ALTURA_MAX, path = "posicion.y"):
   const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
   return o.y === undefined ? 0 : numero(o.y, path, 0, max, is, 0);
 }
-/** An optional switch that is on unless the file says false (P2: pnj@1 `reposo` and `mira`). */
-function booleano(v: unknown, path: string, is: Issue[]): boolean {
-  if (v === undefined) return true;
-  if (typeof v !== "boolean") { is.push({ path, message: "true o false (sin él, true)" }); return true; }
+/** An optional switch that is on unless the file says false (P2: pnj@1 `reposo` and `mira`); `defecto` false = off unless the file says true (`oculto`). */
+function booleano(v: unknown, path: string, is: Issue[], defecto = true): boolean {
+  if (v === undefined) return defecto;
+  if (typeof v !== "boolean") { is.push({ path, message: `true o false (sin él, ${defecto})` }); return defecto; }
   return v;
 }
 const COLOR = /^#[0-9a-f]{6}$/i;

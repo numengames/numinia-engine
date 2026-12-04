@@ -290,7 +290,7 @@ test("over the plug: a world WITHOUT `ronda` is as it was — no `ronda` event, 
 
 test("the declarations: pnj v6 adds the per-player event `ronda`, and leaves `sitio` exactly as it was", () => {
   assert.deepEqual(pnjDecl.issues, []);
-  assert.equal(pnjDecl.version, 6);
+  assert.equal(pnjDecl.version, 7);
   assert.deepEqual(Object.keys(pnjDecl.events!.sitio.fields), ["pnj", "x", "z", "y", "giro"]);
   assert.deepEqual(Object.keys(pnjDecl.events!.ronda.fields), ["pnj", "puntos", "vel", "ida", "rt", "quieta", "giro"]);
   assert.equal(pnjDecl.events!.ronda.announce, "silent");
