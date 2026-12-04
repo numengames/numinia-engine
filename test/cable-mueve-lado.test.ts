@@ -35,16 +35,16 @@ function mundo() {
   assert.deepEqual(leido.problemas, []);
   const inst = new Instance({ seed: 1, capacity: 8, k: 50, snapshotEvery: 2, features: [chatServer, crearMovedores({ movedores: [PARED] }), crearDisparadores({ disparadores: leido.disparadores })], log: (l) => log.push(l), identitySign: sign });
   const t = inst.join(0);
-  inst.sim.tf.cols.x[t.id ?? 0] = fx(1); inst.sim.tf.cols.z[t.id ?? 0] = fx(0);
   const d = clienteDisparadores(), m = clienteMovedores();
   const s = new ClientSession(t, { identity: keeper(), features: [...d.parts, ...m.parts], view: { label() {}, bounce() {}, place() {}, here: () => ({ x: 1, y: 0, z: 0 }) } });
   const pump = (n = 2) => { for (let i = 0; i < n; i++) { t.flush(); inst.tick(); t.flush(); } };
   pump(3);
-  void s;
+  assert.ok(s.entity >= 0, "the page knows its entity before we move it");
+  inst.sim.tf.cols.x[s.entity] = fx(1); inst.sim.tf.cols.z[s.entity] = fx(0);
   const pared = () => m.movedores.uno("pared")!;
   const pulsar = (id: string) => { assert.ok(d.disparadores.pulsar(id).ok); pump(2); };
   // every pressed button sits within 2-3 m of the player (reach is 2 m by default): walk to it
-  const ir = (x: number) => { inst.sim.tf.cols.x[t.id ?? 0] = fx(x); pump(1); };
+  const ir = (x: number) => { inst.sim.tf.cols.x[s.entity] = fx(x); pump(1); };
   return { pump, pared, pulsar, ir, log, llegadas };
 }
 
@@ -119,7 +119,7 @@ test("the sentence says the side (es/en); the editor has a «lado» slot with th
   assert.deepEqual(lado.opciones!.map((o) => o.valor), ["", "a", "b"]);
   assert.ok(lado.etiqueta && !/\{/.test(lado.etiqueta));
   const h = herramientaDe({ objetos: [], movedores: ["pared"], misiones: [], sonidos: [], aqui: null });
-  const variantes = (h.input_schema as { properties: { receptores: { items: { anyOf: { properties: Record<string, { enum?: string[] }> }[] } } } }).properties.receptores.items.anyOf;
+  const variantes = (h.input_schema as unknown as { properties: { receptores: { items: { anyOf: { properties: Record<string, { enum?: string[] }> }[] } } } }).properties.receptores.items.anyOf;
   const mueve = variantes.find((v) => v.properties.accion!.enum![0] === "mueve")!;
   assert.deepEqual(mueve.properties.lado!.enum, ["a", "b"]);
   const salida = leerSalida({ tipo: "boton", nombre: "x", receptores: [{ accion: "mueve", objeto: "pared", lado: "a" }] });

@@ -49,9 +49,9 @@ export function leerReceptor(r: unknown, idioma: string = IDIOMA_DISPARADORES): 
       const objeto = cortar(String(o.objeto ?? ""), 60);
       if (!objeto) return tx("falta_movedor");
       // `lado` is optional: absent, null or "" = alternate (what «mueve» always did); "a" | "b" = go to that side
-      if (o.lado === undefined || o.lado === null || o.lado === "") return { accion, objeto };
+      if (o.lado === undefined || o.lado === null || o.lado === "") return { accion: "mueve", objeto };
       if (o.lado !== "a" && o.lado !== "b") return tx("lado_malo", { lado: cortar(String(o.lado), 12) });
-      return { accion, objeto, lado: o.lado };
+      return { accion: "mueve", objeto, lado: o.lado };
     }
     case "teletransporta":
       if (!Number.isFinite(Number(o.x)) || !Number.isFinite(Number(o.z))) return tx("tele_xyz");
