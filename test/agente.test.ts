@@ -122,7 +122,9 @@ test("presence: with a person in its bubble it leaves its walk, stays and faces 
   const parada = x();
   W.pump(HZ * 2);
   assert.ok(Math.abs(x() - parada) < 0.05, `it stays (${parada.toFixed(2)} → ${x().toFixed(2)})`);
-  assert.ok(Math.abs(lia.c.rumbo().grados - 0) < 15 || Math.abs(lia.c.rumbo().grados - 360) < 15, `it faces Ana, at +z (${lia.c.rumbo().grados}°)`);
+  const haciaAna = ((Math.atan2(W.inst.sim.tf.cols.x[ana.s.entity] / 65536 - x(), W.inst.sim.tf.cols.z[ana.s.entity] / 65536 - W.inst.sim.tf.cols.z[lia.c.entidad] / 65536) * 180) / Math.PI + 360) % 360;
+  const giro = Math.abs(((lia.c.rumbo().grados - haciaAna + 540) % 360) - 180);
+  assert.ok(giro < 15, `it faces Ana, at +z (${lia.c.rumbo().grados}° against ${haciaAna.toFixed(0)}°)`);
   assert.ok(lia.g.diario.some((d) => d.includes(`se queda con ${ana.s.entity}`)), lia.g.diario.join(" | "));
   W.place(ana.s.entity, -30, -30); // Ana goes
   W.pump(HZ * 2);

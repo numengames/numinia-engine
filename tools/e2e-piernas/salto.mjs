@@ -1,6 +1,6 @@
 // e2e leg J2 (salto): two real tabs against the running server + page. A presses Space: tab B sees A rise above
 // 0.5 m and come back to 0; a double jump (Space again near the top) climbs higher than a single one; Shift+W for
-// 1.5 s goes about 2.7 times as far as W alone (and reads ~4 m/s against ~1.5: SPEED/RUN_SPEED of the sim); Space typed in a text box is not a jump;
+// 1.5 s goes about 2 times as far as W alone (and reads ~6 m/s against ~3: SPEED/RUN_SPEED of the sim); Space typed in a text box is not a jump;
 // A's prediction makes 0 corrections; the browser's replay fingerprint equals the server's. Then a phone (touch
 // emulation): the «Saltar» button jumps and the stick pushed to its edge runs. Then an emulated Quest 3 (IWER, MIT):
 // the A button jumps. Gets BASE (?webgl2&server=…) and SERVER_HTTP from tools/auto.sh e2e. Prints JSON; exit 0 only
@@ -160,8 +160,8 @@ try {
 await vctx.close();
 await browser.close();
 
-// walking and running speeds of packages/sim/src/index.ts (SPEED, RUN_SPEED): 1.5 and 4 m/s since #24 (were 4 and 8)
-const ANDA = 1.5, CORRE = 4;
+// walking and running speeds of packages/sim/src/index.ts (SPEED, RUN_SPEED): 3 and 6 m/s since sim 4 (1.5 and 4 since #24; 4 and 8 before)
+const ANDA = 3, CORRE = 6;
 const ok = result.single.max > 0.5 && result.single.last === 0
   && result.double.max > result.single.max + 0.5 && result.double.last === 0
   && result.walk.metres > 1.5 * ANDA * 0.65 && result.ratio >= CORRE / ANDA * 0.8 && result.ratio <= CORRE / ANDA * 1.15
