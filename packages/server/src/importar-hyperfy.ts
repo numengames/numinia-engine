@@ -107,6 +107,28 @@ export function ajustesDeConfig(config: Map<string, string>): Map<string, unknow
   return out;
 }
 
+/** Where people appear, as the engine's `entorno.json` `aparicion` (features/entorno/esquema.ts, checked by the same file's
+ * reader in the tests; packages/ cannot import it): the world's `spawn` row (`{ position: [x,y,z], quaternion: [x,y,z,w] }`)
+ * gives the centre (x, z) and the heading `giro` (degrees; 0 faces +z, and a plain transform faces −z, hence the 180).
+ * The engine puts people on the ground of that square, so the height `y` of the source spawn has no place to go:
+ * it is returned as `yPerdida` and the report says so. */
+export type AparicionImportada = { x: number; z: number; radio: number; giro: number; yPerdida: number | null };
+export const IMPORTAR_APARICION_RADIO = 1, IMPORTAR_APARICION_XZ_MAX = 1960;
+export function aparicionDeSpawn(crudo: string | undefined): AparicionImportada | null {
+  if (!crudo) return null;
+  let j: unknown;
+  try { j = JSON.parse(crudo); } catch { return null; }
+  if (typeof j !== "object" || j === null) return null;
+  const { position, quaternion } = j as { position?: unknown; quaternion?: unknown };
+  if (!Array.isArray(position) || position.length !== 3 || !position.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  const q = Array.isArray(quaternion) && quaternion.length === 4 && quaternion.every((n) => typeof n === "number" && Number.isFinite(n)) ? (quaternion as number[]) : undefined;
+  const acotar = (n: number) => Math.max(-IMPORTAR_APARICION_XZ_MAX, Math.min(IMPORTAR_APARICION_XZ_MAX, Number(n.toFixed(2))));
+  let giro = Number((180 + quaternionAEuler(q).ry).toFixed(2));
+  if (giro > 180) giro -= 360;
+  if (giro < -180) giro += 360;
+  return { x: acotar(position[0]), z: acotar(position[2]), radio: IMPORTAR_APARICION_RADIO, giro, yPerdida: Math.abs(position[1]) > 0.005 ? Number(position[1].toFixed(2)) : null };
+}
+
 /** One imported thing, in H1's own field shape (features/objetos: modelo = sha256, degrees, metres); validated
  * against the real `objetos` schema before being written, so a bad row never reaches the world folder quietly. */
 export type ObjetoImportado = { id: string; value: Record<string, unknown> };
@@ -119,6 +141,8 @@ export type InformeImportacion = {
   objetos: { importados: number; omitidos: { id: string; razon: string }[] };
   activos: { copiados: { sha256: string; ext: string; bytes: number }[]; faltan: { sha256: string; ext: string }[] };
   ajustes: { ficha: boolean; detalle?: string };
+  /** Where people appear (`entorno/entorno.json` `aparicion`); `importada: false` = the source world has no usable spawn. `yPerdida`: the source height, which the engine cannot hold (people appear on the ground). */
+  aparicion?: { importada: boolean; x?: number; z?: number; giro?: number; yPerdida?: number | null };
 };
 
 export type OpcionesImportar = { dbPath: string; assetsDir: string; destino: string };
@@ -193,6 +217,18 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
   if (v.ok) writeFileSync(join(carpeta.aventura, "ficha.json"), JSON.stringify(v.value, null, 1) + "\n");
   else ajustesDetalle = v.issues.map((i) => `${i.path}: ${i.message}`).join("; ");
 
+  // Where people appear: entorno/entorno.json `aparicion` (merged into a file already there; every other key stays as it was).
+  const ap = aparicionDeSpawn(mundo.config.get("spawn"));
+  let aparicionInforme: InformeImportacion["aparicion"] = { importada: false };
+  if (ap) {
+    mkdirSync(carpeta.entorno, { recursive: true });
+    const ficheroEntorno = join(carpeta.entorno, "entorno.json");
+    let previo: Record<string, unknown> = {};
+    try { const j = JSON.parse(readFileSync(ficheroEntorno, "utf8")) as unknown; if (typeof j === "object" && j !== null && !Array.isArray(j)) previo = j as Record<string, unknown>; } catch { /* none, or not JSON: written fresh */ }
+    writeFileSync(ficheroEntorno, JSON.stringify({ schema: "numinia-engine/entorno@1", ...previo, aparicion: { x: ap.x, z: ap.z, radio: ap.radio, giro: ap.giro } }, null, 1) + "\n");
+    aparicionInforme = { importada: true, x: ap.x, z: ap.z, giro: ap.giro, yPerdida: ap.yPerdida };
+  }
+
   const informe: InformeImportacion = {
     formato: "informe-importacion-hyperfy@1",
     origen: { db: opts.dbPath, assets: opts.assetsDir },
@@ -201,6 +237,7 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
     objetos: { importados: state.length, omitidos },
     activos: { copiados, faltan },
     ajustes: { ficha: v.ok, detalle: ajustesDetalle },
+    aparicion: aparicionInforme,
   };
   writeFileSync(join(opts.destino, "informe-importacion.json"), JSON.stringify(informe, null, 1) + "\n");
   writeFileSync(join(opts.destino, "informe-importacion.txt"), informeTexto(informe));
@@ -218,6 +255,9 @@ export function informeTexto(i: InformeImportacion): string {
   l.push(`- Activos copiados: ${i.activos.copiados.length} (${i.activos.copiados.reduce((a, c) => a + c.bytes, 0)} bytes)`);
   if (i.activos.faltan.length) l.push(`- Activos que faltan en assets/: ${i.activos.faltan.map((a) => `${a.sha256}.${a.ext}`).join(", ")}`);
   l.push(`- Ajustes del mundo (H7, ficha.json): ${i.ajustes.ficha ? "importados" : `no importados (${i.ajustes.detalle})`}`);
+  const a = i.aparicion;
+  if (a?.importada) l.push(`- Aparición (entorno/entorno.json): x ${a.x}, z ${a.z}, giro ${a.giro}°${a.yPerdida === null || a.yPerdida === undefined ? "" : `. La altura de origen (y ${a.yPerdida} m) se perdió: el motor hace aparecer a la gente sobre el suelo, no a una altura dada`}`);
+  else if (a) l.push("- Aparición: el mundo de origen no trae un spawn válido; se usa la plaza de la casa.");
   l.push("- No portado por este importador: los scripts de las apps (su API no es la nuestra; M19 llevará el .hyp -> carpeta de app).");
   return l.join("\n") + "\n";
 }

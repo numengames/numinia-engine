@@ -9,12 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { importarMundoHyperfy, quaternionAEuler, leerAsset, OBJETOS_VERSION } from "../packages/server/src/importar-hyperfy.ts";
+import { importarMundoHyperfy, quaternionAEuler, leerAsset, aparicionDeSpawn, informeTexto, OBJETOS_VERSION } from "../packages/server/src/importar-hyperfy.ts";
 import { FileStorage } from "../packages/server/src/datos.ts";
 import { leerFicha } from "../packages/server/src/aventura.ts";
 import { Instance } from "../packages/instance/src/index.ts";
 import { crearObjetos } from "../features/objetos/server.ts";
 import { objetos } from "../features/objetos/feature.ts";
+import { leerAparicion, validarEntorno } from "../features/entorno/esquema.ts";
 
 test("H11: OBJETOS_VERSION (hand-written, no features/ import allowed from packages/) matches the real feature", () => {
   assert.equal(OBJETOS_VERSION, objetos.version, "features/objetos/feature.ts bumped its version: update OBJETOS_VERSION in importar-hyperfy.ts too");
@@ -187,4 +188,40 @@ test("importer: a config.settings that is not JSON is ignored and the fallback n
   const informe = importarMundoHyperfy({ dbPath, assetsDir, destino });
   assert.equal(informe.ajustes.ficha, true);
   assert.equal(leerFicha(join(destino, "aventura")).ficha?.nombre, "Mundo importado de Hyperfy");
+});
+
+test("importer: the world's spawn becomes entorno.json `aparicion` (x, z, heading) and the lost height is reported", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-spawn-"));
+  const yaw = -7.17 * Math.PI / 180; // a plain turn about Y, as the source stores it
+  const { dbPath, assetsDir } = mundoSoloConfig(base, { spawn: JSON.stringify({ position: [-0.15, 116.71, -24.21], quaternion: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) });
+  const destino = join(base, "mundo-numinia");
+  const informe = importarMundoHyperfy({ dbPath, assetsDir, destino });
+  const entorno = JSON.parse(readFileSync(join(destino, "entorno", "entorno.json"), "utf8"));
+  // the engine's own reader accepts the file and finds the square where people appear
+  const ap = leerAparicion(entorno);
+  assert.equal(ap.ok, true);
+  assert.deepEqual(ap.ok && ap.value, { x: -0.15, z: -24.21, radio: 1, giro: 172.83 }); // 180° + (−7.17°): a plain transform faces −z, giro 0 faces +z
+  assert.equal(validarEntorno(entorno).ok, true);
+  assert.deepEqual(informe.aparicion, { importada: true, x: -0.15, z: -24.21, giro: 172.83, yPerdida: 116.71 });
+  assert.match(informeTexto(informe), /La altura de origen \(y 116\.71 m\) se perdió/);
+});
+
+test("importer: a world without a usable spawn writes no entorno.json; a file already there keeps its other keys", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-spawn-nada-"));
+  const a = mundoSoloConfig(join(base, "a"), { spawn: "no es json" });
+  const destinoA = join(base, "mundo-a");
+  const informeA = importarMundoHyperfy({ dbPath: a.dbPath, assetsDir: a.assetsDir, destino: destinoA });
+  assert.equal(existsSync(join(destinoA, "entorno", "entorno.json")), false);
+  assert.deepEqual(informeA.aparicion, { importada: false });
+  assert.equal(aparicionDeSpawn(JSON.stringify({ position: [1, 2] })), null);
+
+  const b = mundoSoloConfig(join(base, "b"), { spawn: JSON.stringify({ position: [5000, 0, -3], quaternion: [0, 0, 0, 1] }) });
+  const destinoB = join(base, "mundo-b");
+  mkdirSync(join(destinoB, "entorno"), { recursive: true });
+  writeFileSync(join(destinoB, "entorno", "entorno.json"), JSON.stringify({ schema: "numinia-engine/entorno@1", hora: 7 }));
+  importarMundoHyperfy({ dbPath: b.dbPath, assetsDir: b.assetsDir, destino: destinoB });
+  const entorno = JSON.parse(readFileSync(join(destinoB, "entorno", "entorno.json"), "utf8"));
+  assert.equal(entorno.hora, 7); // kept
+  assert.deepEqual(entorno.aparicion, { x: 1960, z: -3, radio: 1, giro: 180 }); // x clamped to the walkable world; identity faces −z = 180
+  assert.equal(validarEntorno(entorno).ok, true);
 });
