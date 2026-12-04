@@ -298,7 +298,7 @@ test("vidaPnj: the flags of the state, atiende and camina only when asked", () =
 
 test("the declarations: pnj v6 has `reposo`, `mira` and the per-player event `sitio`", () => {
   assert.deepEqual(pnjDecl.issues, []);
-  assert.equal(pnjDecl.version, 6);
+  assert.equal(pnjDecl.version, 7); // v7: `oculto` (test/pnj-oculto.test.ts)
   assert.deepEqual([pnjDecl.state!.fields.reposo, pnjDecl.state!.fields.mira], [{ kind: "bool", default: true }, { kind: "bool", default: true }]);
   assert.deepEqual(Object.keys(pnjDecl.events!.sitio.fields), ["pnj", "x", "z", "y", "giro"]);
   assert.equal(pnjDecl.events!.sitio.announce, "silent");

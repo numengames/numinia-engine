@@ -136,6 +136,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   let cargaRonda: Promise<unknown> | null = null;
   /** Draw (or move) a person and its label where this player finds it; `camina`: it was moved just now, so it walks there. */
   const dibujarPnj = (a: ClientApi, key: string, v: Msg, camina = false, rotulo = true): void => {
+    if (v.oculto === true) { a.view.place?.(`pnj:${key}`, null); a.view.tag?.(`pnj:${key}`, null); return; } // hidden by the world (pnj@1 `oculto`, the cable's `oculta`): no body, no label
     const pose = rep?.poseDe(key) ?? null, w = conPose(colocado(key, v), pose); // U14 (5): a sequence playing keeps it where it has it (and it does not turn: the sequence owns its body)
     const look = aspectoPnj(w, marcaDe("pnj", key), pose ? undefined : vidaPnj(key, v, atendiendo === key, camina, rondas?.andando(key)));
     a.view.place?.(`pnj:${key}`, look.cuerpo);
@@ -146,7 +147,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     persona: (pnj) => { const v0 = P?.state.get(pnj), v = v0 && colocado(pnj, v0); return v ? { x: Number(v.x), y: Number(v.y) || 0, z: Number(v.z), giro: Number(v.giro) || 0, escala: Number(v.escala) || 1 } : null; },
     moverPersona: (pnj, pose) => {
       const v = P?.state.get(pnj);
-      if (!v || !P) return; // not drawn on this page (any more): nothing to move, nothing to put back
+      if (!v || !P || v.oculto === true) return; // not drawn on this page (any more, or hidden by the world): nothing to move, nothing to put back
       const look = aspectoPnj(conPose(colocado(pnj, v), pose), marcaDe("pnj", pnj), pose ? undefined : vidaPnj(pnj, v, atendiendo === pnj)); // the sequence ended (no pose): alive again
       P.view.place?.(`pnj:${pnj}`, look.cuerpo);
       P.view.tag?.(`pnj:${pnj}`, look.nombre);
@@ -179,7 +180,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   let marcaP = new Map<string, Marca>(), marcaC = new Set<string>();
   const conRotulo = new Set<string>(); // the quest things that have a label now
   const marcaDe = (feature: string, key: string): Marca => (feature === "pnj" ? marcaP.get(key) ?? "" : feature === "misiones" && marcaC.has(key) ? "!" : "");
-  const rotularPnj = (key: string) => { const v = P?.state.get(key); if (v) P!.view.tag?.(`pnj:${key}`, aspectoPnj(conPose(colocado(key, v), rep?.poseDe(key) ?? null), marcaDe("pnj", key)).nombre); }; // U14 (5): where a sequence has it
+  const rotularPnj = (key: string) => { const v = P?.state.get(key); if (v && v.oculto !== true) P!.view.tag?.(`pnj:${key}`, aspectoPnj(conPose(colocado(key, v), rep?.poseDe(key) ?? null), marcaDe("pnj", key)).nombre); }; // U14 (5): where a sequence has it
   const rotularCosa = (key: string) => {
     const v = M?.state.get(key), si = !!v && marcaC.has(key);
     if (si) { conRotulo.add(key); M!.view.tag?.(`misiones:${key}`, etiquetaCosa(v!)); }
@@ -289,7 +290,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     usar: (cosa: string): Res => M?.send("usar", { cosa }) ?? sin(NO_ARRANCADA()),
     /** Whether the page should offer «E: …» for a thing: quest things only while a step to do now needs them (U14 (5):
      * also while that step still waits — trying it says how long is left). */
-    ofrece: (feature: string, key: string): boolean => feature === "pnj" ? !callan.has(key) // P3: a person with nothing to say to you now offers no «E»
+    ofrece: (feature: string, key: string): boolean => feature === "pnj" ? !callan.has(key) && P?.state.get(key)?.oculto !== true // P3: a person with nothing to say to you now offers no «E»; a hidden one neither
       : feature !== "misiones" || (M?.state.get(key)?.dialogo === true && !callan.has(key)) // P3: a thing you inspect, whenever its conversation has something for you
         || [...libro.values()].some((m) => porHacer(m).some((s) => s.que === key && (s.tipo === "coge" || s.tipo === "usa")))
         || (M?.state.get(key)?.marcable === true && [...libro.values()].some((m) => porHacer(m).some((s) => s.tipo === "marca"))), // P4: a marcable thing, while a step of yours marks

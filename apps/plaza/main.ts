@@ -557,6 +557,7 @@ montarLibro(misiones, {
   const quien = (): { x: number; y: number } | null => {
     const yo = session.entity >= 0 ? session.selfPosition(1) : null; let mejor: { x: number; y: number; z: number } | null = null, d2 = Infinity;
     for (const v of session.features.stateOf("pnj").values()) {
+      if (v.oculto === true) continue; // a hidden person does not anchor the quest card
       const x = Number(v.x), z = Number(v.z), d = yo ? (x - yo.x) ** 2 + (z - yo.z) ** 2 : 0;
       if (d < d2) { d2 = d; mejor = { x, y: Number(v.y ?? 0), z }; }
     }

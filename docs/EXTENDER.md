@@ -136,3 +136,4 @@ PR que añaden piezas no chocan).
 - [Derribado (v1): falling is not dying](extender/derribado.md)
 - [Idiomas del mundo (R-1, primer trozo): inglés por defecto, traducciones como ficheros](extender/idiomas-del-mundo.md)
 - [Keymap v1 (teclas.ts): one key, one function; Default / Yours; the microphone on V](extender/teclas.md)
+- [Personas ocultas (`pnj@1` `oculto`): el cable las muestra y las oculta; `card.hiddenWhen`](extender/pnj-oculto.md)

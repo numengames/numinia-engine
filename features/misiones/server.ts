@@ -151,9 +151,13 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     if (!rel.quienes.size && rel.paro) { rel.parado += ahora() - rel.paro; rel.paro = 0; }
     if (aviso) for (const x of suyos(e)) enviarSitios(x, prog(x));
   };
+  /** A person the world hides (pnj@1 `oculto` at the start; the cable's `muestra` / `oculta` after): it is in the state, so the page and the cable can
+   * find it, but nobody sees it, lists it or talks to it. The shared state is the one source (`ponerPnjs` keeps what the cable set). */
+  const oculta = (id: string): boolean => P?.state.get(id)?.oculto === true;
   /** P2: is this player within reach of this person, where THIS player finds it? A person without `posiciones` (or standing at its own
    * place for this player) is api.within, exactly as before; elsewhere the same rule runs on the place the player's quests give it. */
   const cerca = (api: ServerApi, e: number, n: Pnj): boolean => {
+    if (oculta(n.id)) return false; // a hidden person is nowhere: not to talk to, not to take a quest from
     if (!n.posiciones.length) return api.within(e, n.id);
     const s = sitioPara(sueloAhora(api), n, prog(e), kx(e));
     if (s.propio) return api.within(e, n.id);
@@ -388,7 +392,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     cargar(api);
     const ponerPnjs = (suelo: ReturnType<typeof sueloDe>) => {
       for (const n of A.pnjs.values()) {
-        api.state.set(n.id, { nombre: n.nombre, descripcion: n.descripcion, x: n.posicion.x, z: n.posicion.z, y: sobreSuelo(suelo, n), giro: n.giro, radio: n.radio, modelo: n.apariencia.modelo, escala: n.apariencia.escala, oficio: n.oficio, voz: n.voz, reposo: n.reposo, mira: n.mira }, { at: { x: n.posicion.x, z: n.posicion.z } });
+        api.state.set(n.id, { nombre: n.nombre, descripcion: n.descripcion, x: n.posicion.x, z: n.posicion.z, y: sobreSuelo(suelo, n), giro: n.giro, radio: n.radio, modelo: n.apariencia.modelo, escala: n.apariencia.escala, oficio: n.oficio, voz: n.voz, reposo: n.reposo, mira: n.mira, oculto: oculta(n.id) || (api.state.get(n.id) === undefined && n.oculto) }, { at: { x: n.posicion.x, z: n.posicion.z } });
       }
     };
     let claveP = sueloAhora(api).clave;
@@ -396,7 +400,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     api.onTick(() => { const su = sueloAhora(api); if (su.clave === claveP) return; claveP = su.clave; cifradas.clear(); ponerPnjs(su); enviadoSitio.clear(); for (const x of M?.players() ?? []) enviarSitios(x, prog(x)); }); // the ground changed: the ones standing on it stand on the new one
     api.on("hablar", (e, msg) => {
       const n = A.pnjs.get(String(msg.pnj));
-      if (!n) return rechazarP(e, tx("nadie"));
+      if (!n || oculta(n.id)) return rechazarP(e, tx("nadie")); // a hidden person says the same as one that does not exist
       if (!cerca(api, e, n)) return rechazarP(e, tx("acercate_hablar", { nombre: n.nombre }));
       const p = prog(e), x: Suceso = { tipo: "habla", pnj: n.id, ahora: ahora() };
       asentarYa(e, p, true); // a finished grupo moves on before this talk (its dialogue reads the next block)
@@ -410,6 +414,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     api.on("elegir", (e, msg) => {
       const d = abiertos.get(e), n = hablante(String(msg.pnj));
       if (!d || !n || d.pnj !== n.id) return rechazarP(e, tx("no_hablas"));
+      if (esPersona(n) && oculta(n.id)) { abiertos.delete(e); soltarRonda(e, n.id); return rechazarP(e, tx("nadie")); }
       if (!alAlcance(e, n)) { cerrar(e, n); return rechazarP(e, tx("te_alejaste", { nombre: n.nombre })); }
       const op = d.vistas[Number(msg.opcion) - 1];
       if (!op) return rechazarP(e, tx("respuesta_no"));
@@ -423,6 +428,18 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
       }
       if (op.accion?.tipo === "despedir" || !op.ir) return cerrar(e, n);
       abrir(e, n, op.ir);
+    });
+    // The cable's receivers `muestra` / `oculta` name a person by id or by exact name (as features/objetos does for a thing). Hiding one
+    // closes the conversations open with it. Not kept over a restart: the file's `oculto` is where it starts again.
+    api.listen("disparadores", "accion", (m) => {
+      if (m.accion !== "muestra" && m.accion !== "oculta") return false;
+      const ref = String(m.objeto ?? ""), n = A.pnjs.get(ref) ?? [...A.pnjs.values()].find((x) => x.nombre === ref);
+      if (!n) return false; // not ours: the things (features/objetos) answer, and say so when nobody has that name
+      const ocultar = m.accion === "oculta", v = api.state.get(n.id);
+      if (!v) return true;
+      if ((v.oculto === true) !== ocultar) api.state.set(n.id, { ...v, oculto: ocultar }, { at: { x: n.posicion.x, z: n.posicion.z } });
+      if (ocultar) for (const [e, d] of [...abiertos]) if (d.pnj === n.id) { abiertos.delete(e); soltarRonda(e, n.id); P?.emit("fin", { pnj: n.id, nombre: n.nombre }, { to: e }); }
+      return true;
     });
     api.on("adios", (e, msg) => { if (abiertos.get(e)?.pnj === String(msg.pnj)) { abiertos.delete(e); soltarRonda(e, String(msg.pnj)); } });
     api.onLeave((e) => { const d = abiertos.get(e); abiertos.delete(e); if (d) soltarRonda(e, d.pnj, false); });

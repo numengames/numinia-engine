@@ -182,7 +182,11 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     if (m.accion !== "muestra" && m.accion !== "oculta") return false;
     const ref = String(m.objeto ?? ""), id = api.state.get(ref) ? ref : api.state.keys().find((k) => String(api.state.get(k)?.nombre ?? "") === ref);
     const o = id ? api.state.get(id) : undefined;
-    if (!id || !o) { api.log(`[objetos] el cable pide ${m.accion} «${ref.slice(0, 60)}» y no hay tal objeto`); return true; }
+    if (!id || !o) {
+      const pnj = api.estadoDe("pnj"); // a person of the adventure answers its own `muestra` / `oculta` (features/misiones): say nothing then
+      if (pnj.get(ref) || pnj.keys().some((k) => String(pnj.get(k)?.nombre ?? "") === ref)) return false;
+      api.log(`[objetos] el cable pide ${m.accion} «${ref.slice(0, 60)}» y no hay tal objeto`); return true;
+    }
     const oculto = m.accion === "oculta";
     if (o.oculto !== oculto) api.state.set(id, { ...o, oculto });
     return true;
