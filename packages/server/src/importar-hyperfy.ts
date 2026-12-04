@@ -15,6 +15,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { join } from "node:path";
 import { carpetaMundo } from "./mundo-carpeta.ts";
 import { FICHA, type Ficha, validarFicha } from "./aventura.ts";
+import { TOPES_MB } from "../../net/src/ficheros.ts";
+import { infoVrm, licenciaDeVrm } from "./vrm.ts";
 
 /** Must match `objetos.version` in `features/objetos/feature.ts` (checked at runtime by the round-trip test). */
 export const OBJETOS_VERSION = 8;
@@ -129,6 +131,20 @@ export function aparicionDeSpawn(crudo: string | undefined): AparicionImportada 
   return { x: acotar(position[0]), z: acotar(position[2]), radio: IMPORTAR_APARICION_RADIO, giro, yPerdida: Math.abs(position[1]) > 0.005 ? Number(position[1].toFixed(2)) : null };
 }
 
+/** Why a VRM must not travel with a world, or (no reason) the CC licence it carries and the credit it asks for. Reads what the
+ * file says about itself (vrm.ts), never what the source world claims: CC0 or CC BY, commercial use, and (VRM 1.0) redistribution
+ * allowed. «Redistribution_Prohibited», «Other», no licence at all, or a file that is not a VRM → it is not copied. */
+function motivoVrmNoViaja(bytes: Uint8Array): { ok: false; motivo: string } | { ok: true; licencia: "CC0" | "CC-BY"; autor: string; titulo: string } {
+  const v = infoVrm(bytes);
+  if (!v.ok) return { ok: false, motivo: `no se lee como VRM (${v.issues[0].message}), así que no se sabe su licencia` };
+  const l = licenciaDeVrm(v.value);
+  const dice = v.value.licencia.nombre || v.value.licencia.url || "ninguna";
+  if (!l) return { ok: false, motivo: `la licencia que dice el propio VRM («${dice}») no es CC0 ni CC BY` };
+  if (!v.value.licencia.comercial) return { ok: false, motivo: `el propio VRM no permite el uso comercial («${dice}»)` };
+  if (v.value.version === "1" && v.value.licencia.redistribuir !== true) return { ok: false, motivo: "el propio VRM no permite redistribuirlo (allowRedistribution)" };
+  return { ok: true, licencia: l, autor: v.value.licencia.autor, titulo: v.value.licencia.titulo };
+}
+
 /** One imported thing, in H1's own field shape (features/objetos: modelo = sha256, degrees, metres); validated
  * against the real `objetos` schema before being written, so a bad row never reaches the world folder quietly. */
 export type ObjetoImportado = { id: string; value: Record<string, unknown> };
@@ -142,6 +158,10 @@ export type InformeImportacion = {
   activos: { copiados: { sha256: string; ext: string; bytes: number }[]; faltan: { sha256: string; ext: string }[] };
   ajustes: { ficha: boolean; detalle?: string };
   /** Where people appear (`entorno/entorno.json` `aparicion`); `importada: false` = the source world has no usable spawn. `yPerdida`: the source height, which the engine cannot hold (people appear on the ground). */
+  /** Things a person must look at before the world is shared: a model over the upload cap (copied, but the zip will refuse it), a VRM whose own licence does not let it travel (NOT copied). */
+  avisos?: { tipo: "tamano" | "licencia"; archivo: string; detalle: string }[];
+  /** Credit lines a world must show for the VRMs it carries under CC BY (the file's own author and title). */
+  creditos?: { archivo: string; licencia: "CC0" | "CC-BY"; autor: string; titulo: string }[];
   aparicion?: { importada: boolean; x?: number; z?: number; giro?: number; yPerdida?: number | null };
 };
 
@@ -161,10 +181,14 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
   const copiados: { sha256: string; ext: string; bytes: number }[] = [];
   const faltan: { sha256: string; ext: string }[] = [];
   const yaCopiado = new Set<string>();
+  const rechazados = new Set<string>();
+  const avisos: NonNullable<InformeImportacion["avisos"]> = [];
+  const creditos: NonNullable<InformeImportacion["creditos"]> = [];
   const state: [string, { value: Record<string, unknown> }][] = [];
 
   const copiarActivo = (sha256: string, ext: string): boolean => {
     const clave = `${sha256}.${ext}`;
+    if (rechazados.has(clave)) return false; // already said why, once
     if (yaCopiado.has(clave)) return true;
     const destinoFichero = join(carpeta.activos, clave);
     if (existsSync(destinoFichero)) { yaCopiado.add(clave); return true; }
@@ -173,6 +197,13 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
     const bytes = readFileSync(origenFichero);
     const real = createHash("sha256").update(bytes).digest("hex");
     if (real !== sha256) { omitidos.push({ id: clave, razon: `el fichero no tiene el sha256 que dice su nombre (es ${real})` }); return false; }
+    if (ext === "vrm") { // a VRM says its own licence: only CC0 / CC BY (with its credit) that may be redistributed travels
+      const v = motivoVrmNoViaja(bytes);
+      if (!v.ok) { avisos.push({ tipo: "licencia", archivo: clave, detalle: `${v.motivo}; no se copia` }); omitidos.push({ id: clave, razon: v.motivo }); rechazados.add(clave); return false; }
+      creditos.push({ archivo: clave, licencia: v.licencia, autor: v.autor, titulo: v.titulo });
+    }
+    const tope = (TOPES_MB as Record<string, number | undefined>)[ext];
+    if ((ext === "glb" || ext === "vrm") && tope !== undefined && bytes.length > tope * 1024 * 1024) avisos.push({ tipo: "tamano", archivo: clave, detalle: `${(bytes.length / 1048576).toFixed(1)} MB: pasa del tope de ${tope} MB para .${ext} (limits.json upload_max_${ext}); se copia, pero el mundo no se podrá subir ni mover como zip hasta aligerarlo` });
     copyFileSync(origenFichero, destinoFichero);
     copiados.push({ sha256, ext, bytes: bytes.length });
     yaCopiado.add(clave);
@@ -238,6 +269,8 @@ export function importarMundoHyperfy(opts: OpcionesImportar): InformeImportacion
     activos: { copiados, faltan },
     ajustes: { ficha: v.ok, detalle: ajustesDetalle },
     aparicion: aparicionInforme,
+    avisos,
+    creditos,
   };
   writeFileSync(join(opts.destino, "informe-importacion.json"), JSON.stringify(informe, null, 1) + "\n");
   writeFileSync(join(opts.destino, "informe-importacion.txt"), informeTexto(informe));
@@ -255,6 +288,8 @@ export function informeTexto(i: InformeImportacion): string {
   l.push(`- Activos copiados: ${i.activos.copiados.length} (${i.activos.copiados.reduce((a, c) => a + c.bytes, 0)} bytes)`);
   if (i.activos.faltan.length) l.push(`- Activos que faltan en assets/: ${i.activos.faltan.map((a) => `${a.sha256}.${a.ext}`).join(", ")}`);
   l.push(`- Ajustes del mundo (H7, ficha.json): ${i.ajustes.ficha ? "importados" : `no importados (${i.ajustes.detalle})`}`);
+  for (const av of i.avisos ?? []) l.push(`- AVISO (${av.tipo}) ${av.archivo}: ${av.detalle}`);
+  for (const c of i.creditos ?? []) if (c.licencia === "CC-BY") l.push(`- Crédito obligatorio (CC BY) ${c.archivo}: «${c.titulo || "sin título"}», autor ${c.autor || "sin dato"}: va en el LICENCIAS.md del mundo`);
   const a = i.aparicion;
   if (a?.importada) l.push(`- Aparición (entorno/entorno.json): x ${a.x}, z ${a.z}, giro ${a.giro}°${a.yPerdida === null || a.yPerdida === undefined ? "" : `. La altura de origen (y ${a.yPerdida} m) se perdió: el motor hace aparecer a la gente sobre el suelo, no a una altura dada`}`);
   else if (a) l.push("- Aparición: el mundo de origen no trae un spawn válido; se usa la plaza de la casa.");

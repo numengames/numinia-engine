@@ -276,3 +276,86 @@ test("importer: an entity at the ±90° pitch edge is imported with finite angle
   const inst = new Instance({ seed: 1, capacity: 4, k: 50, snapshotEvery: 2, features: [crearObjetos()], storage: new FileStorage(join(destino, "datos")), puede: () => false });
   assert.ok([...inst.features.allState()].some(([clave]) => clave === "objetos:ent-faq"), "the thing survives the schema check at boot (it used to be dropped with rx: null)");
 });
+
+/** A tiny .vrm: a GLB with only its JSON chunk and a VRM 0.x (or 1.0) `meta` carrying the given licence. */
+function vrmDePrueba(o: { v?: "0" | "1"; licencia?: string; url?: string; comercial?: boolean; redistribuir?: boolean; titulo?: string; autor?: string }): Buffer {
+  const v = o.v ?? "0";
+  const meta = v === "0"
+    ? { title: o.titulo ?? "Avatar sintético", author: o.autor ?? "Autora de Prueba", licenseName: o.licencia ?? "CC_BY", commercialUssageName: o.comercial === false ? "Disallow" : "Allow", otherLicenseUrl: o.url ?? "" }
+    : { name: o.titulo ?? "Avatar sintético", authors: [o.autor ?? "Autora de Prueba"], licenseUrl: "https://vrm.dev/licenses/1.0/", commercialUsage: o.comercial === false ? "personalNonProfit" : "corporation", allowRedistribution: o.redistribuir !== false, otherLicenseUrl: o.url ?? "https://creativecommons.org/licenses/by/4.0/" };
+  const json = { asset: { version: "2.0" }, accessors: [{ count: 3 }, { count: 3 }], meshes: [{ primitives: [{ attributes: { POSITION: 1 }, indices: 0 }] }], extensions: v === "0" ? { VRM: { meta, humanoid: { humanBones: [{ bone: "hips", node: 0 }] } } } : { VRMC_vrm: { meta, humanoid: { humanBones: { hips: { node: 0 } } } } } };
+  const texto = new TextEncoder().encode(JSON.stringify(json)), pad = (4 - (texto.length % 4)) % 4, cuerpo = new Uint8Array(texto.length + pad).fill(0x20);
+  cuerpo.set(texto);
+  const out = Buffer.alloc(20 + cuerpo.length);
+  out.writeUInt32LE(0x46546c67, 0); out.writeUInt32LE(2, 4); out.writeUInt32LE(out.length, 8); out.writeUInt32LE(cuerpo.length, 12); out.writeUInt32LE(0x4e4f534a, 16);
+  out.set(cuerpo, 20);
+  return out;
+}
+
+/** A world with one blueprint + one entity per file given (name → bytes, extension), every file in assets/. */
+function mundoConModelos(base: string, ficheros: { nombre: string; ext: string; bytes: Buffer }[]) {
+  const assetsDir = join(base, "assets");
+  mkdirSync(assetsDir, { recursive: true });
+  const dbPath = join(base, "db.sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec("CREATE TABLE config (key TEXT PRIMARY KEY, value TEXT)");
+  db.exec("CREATE TABLE blueprints (id TEXT PRIMARY KEY, data TEXT)");
+  db.exec("CREATE TABLE entities (id TEXT PRIMARY KEY, data TEXT)");
+  const shas: string[] = [];
+  ficheros.forEach((f, i) => {
+    const sha256 = createHash("sha256").update(f.bytes).digest("hex");
+    shas.push(sha256);
+    writeFileSync(join(assetsDir, `${sha256}.${f.ext}`), f.bytes);
+    db.prepare("INSERT INTO blueprints (id, data) VALUES (?, ?)").run(`bp-${i}`, JSON.stringify({ name: f.nombre, model: `asset://${sha256}.${f.ext}` }));
+    db.prepare("INSERT INTO entities (id, data) VALUES (?, ?)").run(`ent-${i}`, JSON.stringify({ id: `ent-${i}`, type: "app", blueprint: `bp-${i}`, position: [i, 0, 0] }));
+    if (f.ext === "vrm") db.prepare("INSERT INTO entities (id, data) VALUES (?, ?)").run(`ent-${i}-bis`, JSON.stringify({ id: `ent-${i}-bis`, type: "app", blueprint: `bp-${i}`, position: [i, 0, 5] })); // the same VRM placed twice
+  });
+  db.close();
+  return { dbPath, assetsDir, shas };
+}
+
+test("importer: a model over the .glb cap is copied and warned about, with its size and the cap", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-tamano-"));
+  const grande = Buffer.alloc(12 * 1024 * 1024 + 1, 7); // one byte over limits.json upload_max_glb (12 MB)
+  const justo = Buffer.alloc(1024, 9);
+  const { dbPath, assetsDir, shas } = mundoConModelos(base, [{ nombre: "grande", ext: "glb", bytes: grande }, { nombre: "pequeño", ext: "glb", bytes: justo }]);
+  const informe = importarMundoHyperfy({ dbPath, assetsDir, destino: join(base, "mundo") });
+  assert.equal(informe.objetos.importados, 2);
+  const avisos = informe.avisos ?? [];
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].tipo, "tamano");
+  assert.equal(avisos[0].archivo, `${shas[0]}.glb`);
+  assert.match(avisos[0].detalle, /12\.0 MB: pasa del tope de 12 MB para \.glb/);
+  assert.match(informeTexto(informe), /AVISO \(tamano\)/);
+});
+
+test("importer: a VRM that carries CC BY is copied with its credit; one that forbids redistribution is warned about and NOT copied", () => {
+  const base = mkdtempSync(join(tmpdir(), "imp-licencia-"));
+  const porBy = vrmDePrueba({ licencia: "CC_BY", titulo: "Heroína", autor: "Autora Uno" });
+  const porCero = vrmDePrueba({ licencia: "CC0", titulo: "Huevo", autor: "Autor Dos" });
+  const v1Prohibido = vrmDePrueba({ v: "1", redistribuir: false, titulo: "Prohibido 1.0" });
+  const v0Prohibido = vrmDePrueba({ licencia: "Redistribution_Prohibited", titulo: "Plantilla" });
+  const sinComercial = vrmDePrueba({ licencia: "CC_BY", comercial: false, titulo: "No comercial" });
+  const noEsVrm = Buffer.from("esto no es un vrm de verdad, solo bytes");
+  const { dbPath, assetsDir, shas } = mundoConModelos(base, [
+    { nombre: "by", ext: "vrm", bytes: porBy }, { nombre: "cero", ext: "vrm", bytes: porCero }, { nombre: "v1", ext: "vrm", bytes: v1Prohibido },
+    { nombre: "v0", ext: "vrm", bytes: v0Prohibido }, { nombre: "nc", ext: "vrm", bytes: sinComercial }, { nombre: "roto", ext: "vrm", bytes: noEsVrm },
+  ]);
+  const destino = join(base, "mundo");
+  const informe = importarMundoHyperfy({ dbPath, assetsDir, destino });
+  const copiado = (i: number) => existsSync(join(destino, "datos", "activos", `${shas[i]}.vrm`));
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(copiado), [true, true, false, false, false, false]);
+  assert.deepEqual((informe.creditos ?? []).map((c) => [c.archivo, c.licencia, c.autor, c.titulo]), [[`${shas[0]}.vrm`, "CC-BY", "Autora Uno", "Heroína"], [`${shas[1]}.vrm`, "CC0", "Autor Dos", "Huevo"]]);
+  const lic = (informe.avisos ?? []).filter((a) => a.tipo === "licencia");
+  assert.deepEqual(lic.map((a) => a.archivo), [2, 3, 4, 5].map((i) => `${shas[i]}.vrm`), "one warning per refused file, even when it is placed twice");
+  assert.match(lic[0].detalle, /allowRedistribution.*no se copia/);
+  assert.match(lic[1].detalle, /Redistribution_Prohibited.*no es CC0 ni CC BY.*no se copia/);
+  assert.match(lic[2].detalle, /no permite el uso comercial/);
+  assert.match(lic[3].detalle, /no se lee como VRM/);
+  // the things whose VRM did not travel are not in the world (no model, no object), and the report says it
+  assert.equal(informe.objetos.importados, 4); // by ×2 + cero ×2
+  assert.equal(informe.objetos.omitidos.filter((o) => o.id.startsWith("ent-")).length, 8); // 4 refused VRMs × 2 placements
+  const texto = informeTexto(informe);
+  assert.match(texto, /Crédito obligatorio \(CC BY\).*«Heroína», autor Autora Uno/);
+  assert.doesNotMatch(texto, /Crédito obligatorio.*Huevo/); // CC0 asks for none
+});
