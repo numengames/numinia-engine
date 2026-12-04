@@ -55,7 +55,7 @@ test("the bridge sees, walks to and uses the world's things: a person's dialogue
     await pedir("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prueba", version: "0" } });
     hijo.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
     const lista = (await pedir("tools/list")).result.tools as { name: string; description: string }[];
-    assert.deepEqual(lista.map((t) => t.name), ["leeme_ia", "mirar", "decir", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto"]);
+    assert.deepEqual(lista.map((t) => t.name), ["leeme_ia", "mirar", "decir", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto", "seguir", "parar"]);
     assert.match(lista.find((t) => t.name === "usar")!.description, /tecla E/);
     // 1. in the world; the server puts it beside Alma (2, −4; she is spoken to within 3 m): what a person at that spot can use
     let mira = await mirarHasta(/Eres «Hermes · IA»/);
