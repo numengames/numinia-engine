@@ -133,8 +133,8 @@ export const disparadores = defineFeature({
       announce: "silent",
     },
     accion: {
-      describe: "Solo para las funciones del servidor (alcance «server»): una acción de un receptor del cable, una por receptor y disparo. `accion` dice cuál; los demás campos van según la acción (objeto para muestra/oculta/mueve — en mueve, el id del movedor; x, y, z para teletransporta; mision y paso para da_paso; enlace para abre_enlace; sonido para suena). La función que hace esa acción la oye con api.listen y devuelve true.",
-      fields: { quien: QUIEN, disparador: ID, accion: { kind: "enum", values: ACCIONES }, objeto: NOMBRE, x: X, y: Y, z: X, mision: { kind: "text", maxBytes: 32 }, paso: { kind: "int", min: 0, max: 999, default: 0 }, enlace: { kind: "text", maxBytes: 200 }, sonido: { kind: "text", maxBytes: 32 } },
+      describe: "Solo para las funciones del servidor (alcance «server»): una acción de un receptor del cable, una por receptor y disparo. `accion` dice cuál; los demás campos van según la acción (objeto para muestra/oculta/mueve — en mueve, el id del movedor y, si se quiere, lado «a» o «b» al que llevarlo; x, y, z para teletransporta; mision y paso para da_paso; enlace para abre_enlace; sonido para suena). La función que hace esa acción la oye con api.listen y devuelve true.",
+      fields: { quien: QUIEN, disparador: ID, accion: { kind: "enum", values: ACCIONES }, objeto: NOMBRE, x: X, y: Y, z: X, mision: { kind: "text", maxBytes: 32 }, paso: { kind: "int", min: 0, max: 999, default: 0 }, enlace: { kind: "text", maxBytes: 200 }, sonido: { kind: "text", maxBytes: 32 }, lado: { kind: "text", maxBytes: 4, default: "" } },
       announce: "silent",
     },
     rechazado: { describe: "No disparó, y por qué (lejos, todavía no, ya se usó, no hay tal disparador). También lo usan editarReceptores, editarDisparador, crearDisparador y borrarDisparador cuando el cambio no se hace (sin permiso de construir, id inexistente o repetido, receptor mal escrito, mundo lleno).", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "error", importance: 1 } },

@@ -57,7 +57,7 @@ const manos = () => ctl(() => globalThis.__numinia.view.manos.estado());
 const paneles = () => ctl(() => globalThis.__numinia.view.vr.estadoPaneles());
 const cuadros = () => ctl(() => globalThis.__xrFrames ?? 0);
 const foto = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/manos-${n}.png` }); };
-const SPEED = 1.5; // SPEED 1.5 m/s since #24 (was 4): walking pace of the sim, used to size key/stick holds
+const SPEED = 1.5; // VR's own walking pace (packages/render/src/vr-paso.ts ANDAR_VR; the flat-screen house walk is 3 m/s since sim 4), used to size key/stick holds
 const ANDA_S = 3, ANDA_MIN = 0.2 * SPEED * (ANDA_S - 0.25); // pinch-walk ideal hold (s) and least forward metres (≈ 0.8)
 const ANDA_MAX_MS = 20000; // ...but on a slow page the pinch is held until that distance, up to this long (wall clock)
 /** Walk on the flat page with the keys. In VR the keys do nothing since #24 (the headset is the only source of

@@ -47,7 +47,7 @@ export function herramientaDe(m: MundoCable): HerramientaCable {
   const una = (accion: string, props: Record<string, unknown>, req: string[]) => variantes.push({ type: "object", additionalProperties: false, required: ["accion", ...req], properties: { accion: { type: "string", enum: [accion] }, ...props } });
   const objetos = unico(m.objetos), movedores = unico(m.movedores), misiones = unico(m.misiones), sonidos = unico(m.sonidos);
   if (objetos.length) { una("muestra", { objeto: { type: "string", enum: objetos } }, ["objeto"]); una("oculta", { objeto: { type: "string", enum: objetos } }, ["objeto"]); }
-  if (movedores.length) una("mueve", { objeto: { type: "string", enum: movedores } }, ["objeto"]);
+  if (movedores.length) una("mueve", { objeto: { type: "string", enum: movedores }, lado: { type: "string", enum: ["a", "b"], description: "optional: take the mover to this side; leave it out to alternate" } }, ["objeto"]);
   una("teletransporta", { x: { type: "number", minimum: -2000, maximum: 2000 }, y: { type: "number", minimum: -100, maximum: 500 }, z: { type: "number", minimum: -2000, maximum: 2000 } }, ["x", "z"]);
   if (misiones.length) una("da_paso", { mision: { type: "string", enum: misiones }, paso: { type: "integer", minimum: 0, maximum: 999 } }, ["mision", "paso"]);
   una("abre_enlace", { enlace: cadena(190, { pattern: "^https://[^\\s]+$" }) }, ["enlace"]);
@@ -84,7 +84,7 @@ export function turnoDeUsuario(m: MundoCable, texto: string): string {
 
 const CLAVES = new Set(["tipo", "nombre", "senal", "receptores", "cooldown", "un_solo_uso", "no_se_puede"]);
 const CLAVES_ACCION: Record<string, readonly string[]> = {
-  muestra: ["objeto"], oculta: ["objeto"], mueve: ["objeto"], teletransporta: ["x", "y", "z"], da_paso: ["mision", "paso"],
+  muestra: ["objeto"], oculta: ["objeto"], mueve: ["objeto", "lado"], teletransporta: ["x", "y", "z"], da_paso: ["mision", "paso"],
   abre_enlace: ["enlace"], suena: ["sonido"], vuelve_a_seguro: [],
 };
 

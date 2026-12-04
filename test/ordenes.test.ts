@@ -29,7 +29,7 @@ test("an unknown entity, or an unknown order type, moves nothing (no throw)", ()
 
 test("without orders the reference fingerprint (sim 3) is unchanged; a replay with ORDER_PONER repeated twice gives the same fingerprint", () => {
   assert.equal(ORDER_STRIDE, 6);
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x7e630965);
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce);
   const rec = referenceRecording(42, 500, 5);
   const orders = rec.ticks.map((_, t) => (t % 23 === 0 ? new Int32Array([t % 5, ORDER_PONER, fx(t % 50), fx(1), fx(-(t % 50)), 0]) : undefined));
   const withOrders = { ...rec, orders };

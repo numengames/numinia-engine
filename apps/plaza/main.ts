@@ -13,6 +13,7 @@ import { BARRIDO_MS, VigiaServidor } from "../../packages/client/src/vigia-servi
 import { acciones, expresionDeDados } from "./acciones-informe.ts"; // T1: dice, photo, drop, hand jump, VR body and speed leave a line in the session log
 import { tx, ligar, alCambiarIdioma, idiomaActivo } from "../../packages/feature/src/idioma.ts";
 import { montarAjustes, leerAjuste, ponerIdiomaMundo } from "./menu-ajustes.ts"; // N2: settings menu + capabilities
+import { empujeRitmo } from "../../packages/client/src/ritmo.ts"; // the person's «Pace» on a flat screen
 import { montarCiudad } from "./ciudad.ts"; // t_5cff4f06: the corner button back to the city (a world's own ciudadUrl)
 import mundoPlaza from "./mundo.ajustes.json";
 import { montarPulsaciones } from "./pulsaciones.ts"; // U26: a press you can see (and feel) on every button
@@ -676,8 +677,13 @@ function manoEnMandos(): boolean {
   return teclas.sujeta(keys, "adelante") || teclas.sujeta(keys, "izquierda") || teclas.sujeta(keys, "atras") || teclas.sujeta(keys, "derecha")
     || teclas.sujeta(keys, "saltar") || saltoPendiente || touch !== null || !!(pad && (pad[0] || pad[1])) || (view.vr.active && Math.hypot(...view.vr.axes()) > 0.2);
 }
+// RUN_EDGE close to 1: most of the stick's travel walks, only the very end runs
+// (was 0.9 — reached with barely half the throw, so there was no way to just walk).
+const RUN_EDGE = 0.97;
+/** This tick's run flag from the flat-screen pace (readAxes sets it, readButtons sends it). */
+let ritmoCorrer = false;
 function readAxes(): [number, number] {
-  andarCorrer = false;
+  andarCorrer = false; ritmoCorrer = false;
   if (andar.activo() && (condiciones.cerrada() || foto.activo())) andar.cancelar();
   if (andar.activo() && !rueda.abierta()) {
     const yo = session.entity >= 0 ? session.selfPosition(1) : null, e = yo ? andar.ejes(yo, manoEnMandos()) : null;
@@ -705,6 +711,12 @@ function readAxes(): [number, number] {
   if (pad && (pad[0] || pad[1])) { x = pad[0]; z = pad[1]; }
   [x, z] = haciaMundo(x, z, view.cam.yaw()); // N1: W walks where the camera looks
   if (view.ar.state === "placed") { const [ax, az] = view.ar.axes(); if (ax || az) { x = ax; z = az; } } // J8b: walk on the table
+  else if (!session.volando()) { // the person's «Pace» (controles.ritmo): a shorter push, or the run flag with one; flying keeps Shift's meaning
+    const corriendo = teclas.sujeta(keys, "correr") || !!(touch && Math.hypot(touch.dx, touch.dy) >= RUN_EDGE);
+    const { andar: an, correr: co } = session.ritmoMundo();
+    const e = empujeRitmo(x, z, String(leerAjuste("controles.ritmo") ?? "normal"), corriendo, an, co);
+    x = e.mx; z = e.mz; ritmoCorrer = e.correr;
+  }
   return [Math.round(x * STICK_MAX), Math.round(z * STICK_MAX)];
 }
 
@@ -730,13 +742,10 @@ function readButtons(): number {
   if (condiciones.cerrada()) { saltoPendiente = false; return 0; } // condiciones/c3
   if (foto.activo()) { saltoPendiente = false; return 0; } // N13
   if (view.vr.takeJump() || view.ar.takeJump() || saltoPendiente) { saltoPendiente = false; if (!rueda.abierta()) b |= BTN_JUMP; }
-  // RUN_EDGE close to 1: most of the stick's travel walks (human pace), only the very end runs
-  // (was 0.9 — reached with barely half the throw, so there was no way to just walk).
-  const RUN_EDGE = 0.97;
   if (andarCorrer) b |= BTN_RUN; // MIS-257: a long walk-by-itself runs (ir-andando.ts), the last stretch walks
   if (view.vr.active) { if (view.vr.correr()) b |= BTN_RUN; return b; } // in VR only the headset's stick runs: its edge (RUN_EDGE, packages/render/src/vr-paso.ts) or a speed above 100 %
-  const alBorde = touch && Math.hypot(touch.dx, touch.dy) >= RUN_EDGE;
-  if (teclas.sujeta(keys, "correr") || alBorde) b |= BTN_RUN;
+  if (ritmoCorrer) b |= BTN_RUN; // readAxes decided it this same tick: Shift, the touch stick's edge or a pace above the walk
+  else if (session.volando() || view.ar.state === "placed") { const alBorde = touch && Math.hypot(touch.dx, touch.dy) >= RUN_EDGE; if (teclas.sujeta(keys, "correr") || alBorde) b |= BTN_RUN; }
   b |= botonesDeVuelo({ has: (c: string) => (c === "Space" ? teclas.sujeta(keys, "saltar") : keys.has(c)) }, session.volando() && !rueda.abierta()); // H2: while flying a held Space climbs and a held Ctrl descends (on foot Space jumps once per press, above); the server decides who flies
   return b;
 }
@@ -910,6 +919,7 @@ view.loop((now) => {
   const dt = Math.min(250, now - last); last = now;
   if (session.welcome && session.welcome !== bienvenidaVista) { bienvenidaVista = session.welcome; view.cam.llegar(); } // P1: each arrival starts in the world's view, facing its heading
   acc += dt;
+  if (acc >= TICK_MS) view.vr.ritmoMundo = session.ritmoMundo(); // VR asks for its human pace in the world's own (vr-paso.ts)
   while (acc >= TICK_MS) { const [mx, mz] = readAxes(); session.tick(mx, mz, readButtons()); acc -= TICK_MS; }
   // v9: the determinism probe (a replay, ~60 ms on a PC, ~230 ms at 4x slower CPU) runs after the first frame, not before it
   if (session.welcome && !probe.done && (informe.primerCuadroMs || document.hidden)) runProbe();

@@ -79,13 +79,13 @@ function recorrido(ticks: number, botones: number, mov?: [number | null, number 
   return fxToFloat(z0 - getBody(s, e).z);
 }
 
-test("sim: the house walks 1.5 m/s and runs 4 m/s; the world's numbers change the step, nothing else", () => {
+test("sim: the house walks 3 m/s and runs 6 m/s (sim 4); the world's numbers change the step, nothing else", () => {
   const casa = [recorrido(TICK_HZ, 0), recorrido(TICK_HZ, BTN_RUN)];
-  assert.ok(Math.abs(casa[0] - 1.5) < 0.01 && Math.abs(casa[1] - 4) < 0.01, `casa ${casa}`);
+  assert.ok(Math.abs(casa[0] - 3) < 0.01 && Math.abs(casa[1] - 6) < 0.01, `casa ${casa}`);
   assert.deepEqual([recorrido(TICK_HZ, 0, [null, null]), recorrido(TICK_HZ, BTN_RUN, [null, null])], casa, "null = the house's");
-  const w = [recorrido(TICK_HZ, 0, [3, 6]), recorrido(TICK_HZ, BTN_RUN, [3, 6])];
-  assert.ok(Math.abs(w[0] - 3) < 0.01 && Math.abs(w[1] - 6) < 0.01, `mundo ${w}`);
-  assert.ok(Math.abs(recorrido(TICK_HZ, 0, [3, null]) - 3) < 0.01 && Math.abs(recorrido(TICK_HZ, BTN_RUN, [3, null]) - 4) < 0.01, "each number on its own");
+  const w = [recorrido(TICK_HZ, 0, [2, 4.5]), recorrido(TICK_HZ, BTN_RUN, [2, 4.5])];
+  assert.ok(Math.abs(w[0] - 2) < 0.01 && Math.abs(w[1] - 4.5) < 0.01, `mundo ${w}`);
+  assert.ok(Math.abs(recorrido(TICK_HZ, 0, [2, null]) - 2) < 0.01 && Math.abs(recorrido(TICK_HZ, BTN_RUN, [2, null]) - 6) < 0.01, "each number on its own");
 });
 
 test("sim: the pace is not part of the fingerprint — an untouched state replays the pinned reference", () => {
@@ -120,9 +120,9 @@ test("prediction: the page, given the world's pace by the environment state, end
 });
 
 test("prediction (control): when the page is NOT given the pace, the same server sim corrects it — the test above proves something", () => {
-  const { v, correcciones } = correrDosSegundos({ schema: ESQUEMA }, TARUGO);
+  const { v, correcciones } = correrDosSegundos({ schema: ESQUEMA }, { andar: 2, correr: 4.5, fov: 70 }); // a pace other than the house's
   assert.equal(v.movCorrer, 0, "the page has no pace");
-  assert.ok(correcciones > 0, `the page predicts 4 m/s, the server moves 6 m/s: corrections expected, got ${correcciones}`);
+  assert.ok(correcciones > 0, `the page predicts 6 m/s, the server moves 4.5 m/s: corrections expected, got ${correcciones}`);
 });
 
 // ---- one source of truth, and the wire step ----------------------------------------------------------------------------------------

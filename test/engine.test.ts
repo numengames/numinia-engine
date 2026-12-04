@@ -53,9 +53,10 @@ test("determinism: 10,000 ticks replay to identical fingerprints", () => {
 });
 
 test("determinism: the reference fingerprint is pinned (a change here is a sim format change: ADR)", () => {
-  // 7e630965 since J3 (human VR pace: walk 1.5 m/s, run 4 m/s, sim/wire format 3). Before J3: 93b192c8 (format 2, J2).
+  // a4cd99ce since sim format 4 (agile house pace: walk 3 m/s, run 6 m/s). Before: 7e630965 (format 3, J3: 1.5/4),
+  // 93b192c8 (format 2, J2).
   const h = replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n));
-  assert.equal(hex(h), "7e630965");
+  assert.equal(hex(h), "a4cd99ce");
 });
 
 test("determinism: input order does not matter", () => {

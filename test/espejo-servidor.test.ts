@@ -71,7 +71,7 @@ test("espejo: a world WITHOUT espejo.json is inert — nothing placed, the seam 
   assert.equal(huella(W.gente[0].s), huella(sin.s), "the rest of the world's shared state is the same");
   assert.equal(W.inst.sim.tick, sin.inst.sim.tick);
   assert.equal(stateHash(W.inst.sim), stateHash(sin.inst.sim), "the live simulation state hashes the same with and without the piece");
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x7e630965, "the pinned reference fingerprint is untouched");
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce, "the pinned reference fingerprint is untouched");
 });
 
 test("espejo: a broken espejo.json is not used at all and every issue is logged with its path", () => {

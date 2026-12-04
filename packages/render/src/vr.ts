@@ -22,7 +22,7 @@ import type { CondicionesVR } from "./condiciones-vr.ts"; // types only: the ent
 import { ID_BARRA, palancaPagina, palancasDelPanel, type EntradaMano, type LadoMano, type ModeloVR, type Zona } from "./condiciones-vr-geom.ts"; // pure numbers, no three.js
 import { empujaFuera } from "./vr-paredes.ts";
 import { crearRemo, REMO_RITMO } from "./remo.ts"; // MIS-229: rowing with the hands
-import { pasoVR, VELOCIDAD_MAX, VELOCIDAD_MIN } from "./vr-paso.ts"; // the stick's push and the run flag, speeds above 100 %
+import { pasoVR, VELOCIDAD_MAX, VELOCIDAD_MIN, ANDAR_MS, CORRER_MS } from "./vr-paso.ts"; // the stick's push and the run flag, speeds above 100 %
 import { completarSesionXR, textoDeFallo } from "./xr-compat.ts"; // old headset browsers lack XRSession.enabledFeatures (Chrome 105)
 import { calentarOcultos } from "./precompilar.ts"; // MIS-200: warm what only VR draws while it is still hidden
 import { crearEstable } from "./entrada-estable.ts"; // MIS-200: no VR drawing until the first calm frames
@@ -318,6 +318,7 @@ export function createVR(h: VRHooks) {
   const remo = crearRemo(), manosRemo: { lado: string; delante: number }[] = [];
   let rendimiento: RendimientoXR = { ...RENDIMIENTO_DEFECTO }; // MIS-200: «Rendimiento en gafas», applied on entering
   let giroDeg: number = SNAP_DEG, yawDeg = 0, velocidad = 1, alturaM = 0; // rediseño v2: the menu's VR settings
+  let ritmo = { andar: ANDAR_MS, correr: CORRER_MS }; // the world's pace (m/s), which the sim moves the push with: VR keeps its own human pace under it
   let moveX = 0, moveZ = 0, correrVR = false, turnLatched = false, strength = 0, navLatched = false;
   let ultimoFotograma = 0; // performance.now() of the last update(): axes() goes stale after INTENCION_CADUCA_MS
   // J2: A (right) or X (left) = jump, like Hyperfy2's A; a press waits here until the page's next tick takes it
@@ -549,7 +550,7 @@ export function createVR(h: VRHooks) {
     if (enPanel) { moveX = moveZ = 0; turned = false; } // c4: inside the bubble the sticks turn pages, they do not move or turn you (the server holds you too)
     const m = Math.hypot(moveX, moveZ);
     if (m > 1) { moveX /= m; moveZ /= m; }
-    { const p = pasoVR(moveX, moveZ, velocidad); moveX = p.mx; moveZ = p.mz; correrVR = p.correr; } // rediseño v2: the menu's «Velocidad» (1 = as shipped, up to 2: a smaller push with the run flag, vr-paso.ts)
+    { const p = pasoVR(moveX, moveZ, velocidad, ritmo.andar, ritmo.correr); moveX = p.mx; moveZ = p.mz; correrVR = p.correr; } // rediseño v2: the menu's «Velocidad» (1 = as shipped, up to 2: a smaller push with the run flag, vr-paso.ts)
     // vignette fades in fast while moving or turning, out slowly; a wall push forces it fully dark for an
     // instant regardless of the comfort setting (safety feedback, not a comfort option)
     const want = (m > 0 || turned ? 1 : 0) * comfort;
@@ -614,6 +615,9 @@ export function createVR(h: VRHooks) {
     set giroGrados(v: number) { giroDeg = (GIROS_DEG as readonly number[]).includes(v) ? v : SNAP_DEG; },
     get velocidad() { return velocidad; },
     set velocidad(v: number) { velocidad = Number.isFinite(v) ? Math.max(VELOCIDAD.min, Math.min(VELOCIDAD.max, v)) : 1; },
+    /** The world's walking and running pace in m/s (the page hands over the sim's own; vr-paso.ts asks for VR's pace in it). */
+    get ritmoMundo() { return ritmo; },
+    set ritmoMundo(v: { andar: number; correr: number }) { if (v.andar > 0 && v.correr > 0) ritmo = { andar: v.andar, correr: v.correr }; },
     get alturaM() { return alturaM; },
     set alturaM(v: number) { alturaM = Number.isFinite(v) ? Math.max(ALTURA_M.min, Math.min(ALTURA_M.max, v)) : 0; },
     /** Rediseño v2: the wrist watch and the menu panel (for the page's wiring and for checks). */
