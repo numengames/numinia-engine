@@ -99,7 +99,7 @@ test("sim: discoDelEstado reads only the entorno zone; past the radius there is 
   for (let t = 0; t < 30; t++) { quieto[0] = b; step(sin, quieto); }
   assert.equal(sin.tf.cols.y[b], 0, "endless flat floor");
 
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x7e630965, "reference fingerprint (sim 3) unchanged: `disco` is 0 unless a world says otherwise");
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce, "reference fingerprint (sim 3) unchanged: `disco` is 0 unless a world says otherwise");
 });
 
 function mundo(entorno: Record<string, unknown>, suelo: ConstructorParameters<typeof Instance>[0]["suelo"] = null) {

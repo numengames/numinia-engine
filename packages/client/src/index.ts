@@ -350,6 +350,10 @@ export class ClientSession {
     const a = Number(v?.movAndar), c = Number(v?.movCorrer);
     setMovimiento(this.local, Number.isFinite(a) && a > 0 ? a : null, Number.isFinite(c) && c > 0 ? c : null);
   }
+  /** The world's pace the prediction (and the server) moves with, m/s: the file's `movimiento` or the house's SPEED / RUN_SPEED. */
+  ritmoMundo(): { andar: number; correr: number } {
+    return { andar: fxToFloat(this.local.paso) * TICK_HZ, correr: fxToFloat(this.local.pasoCorrer) * TICK_HZ };
+  }
   /** The ground the simulation walks on where the world has relieve (`suelo`: mesh + boxes, `malla`: mesh alone), or null in a flat world. */
   sueloTerreno(): ReturnType<typeof crearSueloTerreno> | null { return this.suelo; }
 

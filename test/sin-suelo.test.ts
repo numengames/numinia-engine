@@ -57,7 +57,7 @@ test("sim: sinSueloDelEstado reads only the entorno zone's `suelo`; with no flat
   for (let t = 0; t < 30; t++) { quieto[0] = c; step(isla, quieto); }
   assert.equal(isla.tf.cols.y[c], fx(3)); assert.ok(onFloor(isla, c));
 
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x7e630965, "reference fingerprint (sim 3) unchanged: `piso` is 0 unless a world says otherwise");
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce, "reference fingerprint (sim 3) unchanged: `piso` is 0 unless a world says otherwise");
 });
 
 /** A feature that only puts a solid platform in the world (x −6…6, y 0…3, z −6…6): the island. */
@@ -90,7 +90,7 @@ function caerse(w: ReturnType<typeof mundo>) {
     w.t.send(encodeInput(++seq & 0xffff, mx, 0, 2), false); w.s.tick(mx / 127, 0, 2); w.pump(1);
     bajoServidor = Math.min(bajoServidor, pos(w.inst, e).y); bajoPagina = Math.min(bajoPagina, w.s.selfPosition(1).y);
   } };
-  avanzar(36, 127);   // 7.2 m at a run: over the edge (6 m)
+  avanzar(24, 127);   // 7.2 m at a run (6 m/s): over the edge (6 m)
   avanzar(140, 0);    // stick released, 7 s: a fall to the void at terminal speed and the return
   return { e, bajoServidor, bajoPagina };
 }
@@ -103,7 +103,7 @@ test("instance + page: with `suelo: ninguno` walking off the island is a real fa
   assert.ok(bajoPagina < -1, `the page predicts the same fall, lowest ${bajoPagina}`);
   assert.ok(bajoServidor > SUELO_MINIMO_SIN_SUELO - 20, `the void caught it near the default minimum (checked twice a second), lowest ${bajoServidor}`);
   const p = pos(w.inst, e);
-  assert.equal(p.y, 3, "back on the island, standing"); assert.ok(p.x <= 6 && p.x > 4, `last safe x, got ${p.x}`);
+  assert.equal(p.y, 3, "back on the island, standing"); assert.ok(p.x <= 6 && p.x > 3, `last safe x (kept every half second: up to 3 m back at a 6 m/s run), got ${p.x}`);
   assert.ok(w.log.some((l) => l.includes("[suelo] tick") && l.includes("orden(es)")), "the return went through the step (recorded)");
   assert.ok(w.s.features.log.some((l) => l.feature === "suelo" && l.event === "vuelta" && l.msg.motivo === "caida"));
 });

@@ -43,7 +43,7 @@ test("M6 h5: a 20° ramp is walkable, not a wall (climbed gradually, below the f
   setMesh(s, buildBvh(new Int32Array([...floor(0), ...ramp(2, 8, 8 * Math.tan(Math.PI * 20 / 180))])));
   const e = spawnAvatar(s, 0);
   setBody(s, e, { x: 0, y: 0, z: 0, vy: 0, air: 0, buf: 0 });
-  for (let i = 0; i < 90; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east onto the ramp, short of its top (x=10)
+  for (let i = 0; i < 45; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (3 m/s) onto the ramp, short of its top (x=10)
   const b = getBody(s, e);
   assert.ok(b.x > fx(4) && b.x < fx(10), `not on the ramp: x=${b.x / FX_ONE}`);
   assert.ok(b.y > fx(0.5), `did not rise with the ramp: x=${b.x / FX_ONE} y=${b.y / FX_ONE}`);
@@ -64,7 +64,7 @@ test("M6 h6: a diagonal walk against a mesh wall slides along it (only the tange
   const s = createSim(1, 3); setMesh(s, buildBvh(new Int32Array([...floor(0), ...wall(2, -10, 10)])));
   const e = spawnAvatar(s, 0);
   setBody(s, e, { x: 0, y: 0, z: 0, vy: 0, air: 0, buf: 0 });
-  for (let i = 0; i < 120; i++) step(s, new Int32Array([e, 127, 127, 0])); // diagonal into the wall, sliding +z
+  for (let i = 0; i < 60; i++) step(s, new Int32Array([e, 127, 127, 0])); // diagonal into the wall (3 m/s), sliding +z, short of its end
   const b = getBody(s, e);
   assert.ok(b.x < fx(2), `went through the wall while sliding: x=${b.x / FX_ONE}`);
   assert.ok(b.z > fx(3), `did not slide along the wall: z=${b.z / FX_ONE}`);
@@ -87,7 +87,7 @@ test("M6 h7: STEP_UP/SNAP_DOWN over a mesh (h3-4) still hold once walls exist in
   assert.ok(STEP_UP >= fx(0.25));
   const e = spawnAvatar(s, 0);
   setBody(s, e, { x: fx(-2), y: 0, z: 0, vy: 0, air: 0, buf: 0 });
-  for (let i = 0; i < 36; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east onto the step (it spans x -1..1), short of its far edge
+  for (let i = 0; i < 18; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (3 m/s) onto the step (it spans x -1..1), short of its far edge
   const b = getBody(s, e);
   assert.ok(b.x > fx(0.5) && b.y === fx(0.25), `did not climb the step with a wall elsewhere: x=${b.x / FX_ONE} y=${b.y / FX_ONE}`);
 });

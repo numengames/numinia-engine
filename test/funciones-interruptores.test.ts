@@ -77,7 +77,7 @@ test("f1: a world WITHOUT funciones.json behaves as today — gate off, no file 
   const c = carpeta({ condiciones: CONDICIONES() });
   const m = await abrir(c);
   try {
-    assert.equal(m.srv.fingerprint, "7e630965");
+    assert.equal(m.srv.fingerprint, "a4cd99ce");
     assert.ok(m.logs.some((l) => l.includes("[condiciones] puerta apagada")));
     const a = await llegar(m);
     assert.ok(await espera(() => a.f.actual().dardos !== undefined));

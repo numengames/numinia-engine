@@ -11,9 +11,13 @@ export { buildBvh, combinarMallas, rayBvh, barridoMalla, bvhFingerprint, quantiz
 export type { Bvh, Hit } from "./bvh.ts";
 
 export const TICK_HZ = 20;
-export const SPEED = fx(1.5);                // walking, metres per second (human pace; was 4 — too fast to ever just walk)
+// The house pace, for worlds whose file does not set one (entorno.json `movimiento`). Agile on a flat screen: the full
+// stick walks at 3 m/s and running doubles it (sim 4; was 1.5/4 in sim 3, 4/8 before). A slower walk is still there:
+// part of the stick, the person's «Pace» setting (packages/client/src/ritmo.ts), and VR keeps a human 1.5 m/s
+// (packages/render/src/vr-paso.ts), all asked for as a shorter push, so the server never sees a new speed.
+export const SPEED = fx(3);                  // walking, metres per second, at full stick
 export const STEP = fxDiv(SPEED, fx(TICK_HZ)); // metres per tick at full stick
-export const RUN_SPEED = fx(4);              // J2: running (Shift; touch/VR stick at its edge), like Hyperfy2 (was 8)
+export const RUN_SPEED = fx(6);              // running (Shift; touch/VR stick at its edge)
 export const RUN_STEP = fxDiv(RUN_SPEED, fx(TICK_HZ)); // exactly RUN_SPEED/SPEED x STEP
 export const BOUND = fx(2000);               // N1: half-size of the walkable world in metres (was 500; objects and quests already reached ±2000)
 export const Y_BOUND = fx(500);              // D-045: heights an order may name (Transform's y range)
