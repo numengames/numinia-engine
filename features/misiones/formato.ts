@@ -69,6 +69,7 @@ export const LIM = {
   id: 32, titulo: 80, descripcion: 300, textoPaso: 160, lugar: 60, nombre: 60, descripcionCosa: 140, linea: 400, opcion: 100,
   aviso: 40, textoMision: 200, pasos: 16, opciones: 4, nodos: 64, entradas: 16, recompensas: 8, requisitos: 16,
   grupo: 40, cosasEntrega: 8, antes: 80, // P3: a step's `antes` notice
+  tema: 40, // P17: a step's `tema` (what the student reviews when the question is missed)
   marcable: 40, marcados: 16, // P4: a label of the marking card (bytes); the most things a player may have marked at once (= most `cosas` of a `marca` step)
   lugares: 8, // P2: pnj@1 `posiciones`
   oficio: 40, marcas: 256, // U14 (4): a person's trade (pnj@1 `oficio`); each id list of the `marcas` event (≈ 25 short ids)
@@ -83,8 +84,9 @@ export type Estado = (typeof ESTADOS)[number];
  * quest moves past it when all are done); the grupo also names the counter the player sees («Piezas reunidas 1/3»).
  * U14 (5), optional too: `secuencia` = the id of a secuencia@1 played for that player when the step is done; `espera` =
  * seconds (1–60) before it can be done, counted from when it became the step to do (in a grupo: from the block's start).
- * P3, optional: `antes` (1–80 bytes) = the notice the player gets when they try this step while an earlier one is not done. */
-type PasoBase = { id: string; texto: string; grupo?: string; secuencia?: string; espera?: number; senala?: string; antes?: string };
+ * P3, optional: `antes` (1–80 bytes) = the notice the player gets when they try this step while an earlier one is not done.
+ * P17, optional: `tema` (1–40 bytes) = what a student reviews when the question this step answers is missed (the end card groups by it). */
+type PasoBase = { id: string; texto: string; grupo?: string; secuencia?: string; espera?: number; senala?: string; antes?: string; tema?: string };
 export type Paso = PasoBase & (
   | { tipo: "llega_a"; x: number; z: number; radio: number; lugar: string; y?: number } // y (optional, metres): the floor to reach it from
   | { tipo: "habla_con"; pnj: string }
@@ -124,11 +126,15 @@ export type Mision = {
  *  a counter too (a piece may add its own: `fotos_erroneas` from the photo step), and then the author gives its label in `etiquetas`. */
 export const CONTADORES_CONOCIDOS: Readonly<Record<string, string>> = {
   marcas: "Marcas hechas", marcas_erroneas: "Marcas erróneas", desmarcados: "Marcas retiradas", desmarcados_correctos: "Indicios correctos desmarcados", fotos_erroneas: "Fotos no relevantes",
+  preguntas: "Preguntas respondidas", aciertos_primera: "Acertadas a la primera", respuestas_erroneas: "Respuestas erróneas", // P17: counted by the dialogue questions (maquina.ts `juzgar`)
 };
+/** P17: the counters the questions of a quest keep (maquina.ts `cuenta`): the English label a world in another language gets (textoMision `cont_<name>`). */
+export const CONTADORES_DE_PREGUNTA = ["preguntas", "aciertos_primera", "respuestas_erroneas"] as const;
 /** The counters kept by the `marca` steps (maquina.ts `cuenta`): only a quest with such a step has them. */
 export const CONTADORES_DE_MARCA = ["marcas", "marcas_erroneas", "desmarcados", "desmarcados_correctos"] as const;
 export const TITULO_EVALUACION = "Evaluación";
 export const ETIQUETA_TIEMPO = "Tiempo de la misión";
+export const ETIQUETA_REPASO = "Para repasar", ETIQUETA_TODAS_PRIMERA = "Todas a la primera"; // P17: the card's line about the questions
 export const LIM_EVAL = { titulo: 80, etiqueta: 40, contadores: 12, tope: 9999, minutos: 999 } as const; // bytes / counts / points and weights / minutes
 /** `resta`: points taken for each unit of a counter (integers, no formulas). `tiempo`: from `referencia_min` minutes on, `resta_por_minuto` for each whole
  *  minute over. `muestra`: the rows of the card, in order (`"tiempo"` or a counter); `etiquetas`: the author's own wording of a row. All resolved
@@ -145,7 +151,8 @@ export const LIM_FASES = 8; // most named phases of a card
  * to do now (inside a grupo: one of the block's steps not done yet). */
 export type Condicion = { mision: string; estado: Estado; paso?: string; tiene?: string };
 export type Accion = { tipo: "dar_mision" | "avanzar_paso" | "entregar"; mision: string } | { tipo: "despedir" };
-export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion };
+/** P17: `neutra` (only ever `true`; absent = false) marks an option without `accion` in a question node that is NOT a wrong answer («can you repeat that?»). */
+export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion; neutra?: true };
 export type Nodo = { texto: string; opciones: Opcion[] };
 export type Apariencia = { modelo: string; escala: number };
 /** A deterministic conversation: which node opens (the first `entrada` whose `si` holds) and the nodes. A person's or, P3, a
@@ -276,7 +283,7 @@ function paso(v: unknown, path: string, is: Issue[]): Paso {
   const o = objeto(v, path, is) ?? {};
   const tipo = TIPOS_PASO.includes(o.tipo as TipoPaso) ? (o.tipo as TipoPaso) : (is.push({ path: en(path, "tipo"), message: `uno de: ${TIPOS_PASO.join(", ")}` }), "llega_a" as const);
   const base = { id: id(o.id, en(path, "id"), is), texto: texto(o.texto, en(path, "texto"), LIM.textoPaso, is) };
-  const permite = (...k: string[]) => campos(o, ["id", "tipo", "texto", ...k, "grupo", "secuencia", "espera", "senala", "antes"], path, is); // any step may have these
+  const permite = (...k: string[]) => campos(o, ["id", "tipo", "texto", ...k, "grupo", "secuencia", "espera", "senala", "antes", "tema"], path, is); // any step may have these
   let p: Paso;
   if (tipo === "llega_a") {
     permite("x", "z", "radio", "lugar", "y");
@@ -321,6 +328,10 @@ function paso(v: unknown, path: string, is: Issue[]): Paso {
   if (o.secuencia !== undefined) p.secuencia = id(o.secuencia, en(path, "secuencia"), is); // U14 (5): played for you when done
   if (o.espera !== undefined) p.espera = numero(o.espera, en(path, "espera"), 1, ESPERA_MAX, is); // U14 (5): seconds before it can be done
   if (o.antes !== undefined) p.antes = texto(o.antes, en(path, "antes"), LIM.antes, is); // P3: the notice for trying it too early
+  if (o.tema !== undefined) { // P17: what to review if the question this step answers is missed
+    if (typeof o.tema === "string" && o.tema.trim() && bytes(o.tema.trim()) <= LIM.tema) p.tema = o.tema.trim();
+    else is.push({ path: en(path, "tema"), message: `el tema de la pregunta: un texto corto de 1 a ${LIM.tema} bytes en UTF-8 (las letras con tilde cuentan 2), p. ej. \"Los ríos\"; es lo que el alumno repasa si falla. Acórtelo o quítelo (sin «tema» sale el texto del paso)` });
+  }
   return p;
 }
 /** hace: `accion` (one of ACCIONES_HACE); `modelo` (a library id) only with coloca; `disparador` (a cable id) only with the cable actions. */
@@ -467,6 +478,10 @@ function leerEvaluacion(v: unknown, is: Issue[], pasos: readonly Paso[] = [], id
   }
   for (const k of muestra) if (k !== "tiempo" && !Object.hasOwn(CONTADORES_CONOCIDOS, k) && !Object.hasOwn(etiquetas, k)) is.push({ path: en(en(p, "etiquetas"), k), message: `el motor no conoce el contador «${k}»: escriba cómo se llama en la tarjeta, p. ej. "${k}": "Fotos repetidas"` });
   if (idioma !== IDIOMA_MISIONES && muestra.includes("tiempo") && !Object.hasOwn(etiquetas, "tiempo")) etiquetas.tiempo = textoMision(idioma, "etiqueta_tiempo"); // evaluacion.ts would use the Spanish default
+  if (idioma !== IDIOMA_MISIONES) { // P17: the card's question line in the world's language (keys with a hyphen cannot clash with a counter)
+    etiquetas["repaso-titulo"] = textoMision(idioma, "para_repasar"); etiquetas["repaso-ninguno"] = textoMision(idioma, "todas_primera");
+  }
+  if (idioma !== IDIOMA_MISIONES) for (const k of CONTADORES_DE_PREGUNTA) if (muestra.includes(k) && !Object.hasOwn(etiquetas, k)) etiquetas[k] = textoMision(idioma, `cont_${k}`); // P17: CONTADORES_CONOCIDOS is Spanish
   const fases = leerFases(v.fases, en(p, "fases"), pasos, is);
   return is.length > n0 ? undefined : { titulo, base, minimo, resta, ...(tiempo ? { tiempo } : {}), muestra, etiquetas, ...(fases ? { fases } : {}) };
 }
@@ -637,11 +652,13 @@ function leerDialogo(v: unknown, path: string, is: Issue[], cosa = false): Dialo
     campos(n, ["texto", "opciones"], p, is);
     const opciones = lista(n.opciones, `${p}.opciones`, 0, LIM.opciones, is, true).map((x, i) => {
       const po = `${p}.opciones[${i}]`, oo = objeto(x, po, is) ?? {};
-      campos(oo, ["texto", "si", "ir", "accion"], po, is);
+      campos(oo, ["texto", "si", "ir", "accion", "neutra"], po, is);
       const op: Opcion = { texto: texto(oo.texto, `${po}.texto`, LIM.opcion, is), si: condiciones(oo.si, `${po}.si`, is) };
       if (oo.ir !== undefined) { op.ir = id(oo.ir, `${po}.ir`, is); if (op.ir && !(op.ir in nodosO)) is.push({ path: `${po}.ir`, message: `no hay ningún nodo «${op.ir}» (hay: ${nombresNodos.join(", ")})` }); }
       const ac = accion(oo.accion, `${po}.accion`, is, cosa);
       if (ac) op.accion = ac;
+      if (oo.neutra === true) op.neutra = true; // P17: not a wrong answer in a question node
+      else if (oo.neutra !== undefined && oo.neutra !== false) is.push({ path: `${po}.neutra`, message: "true (esta opción no cuenta como respuesta errónea en una pregunta: «¿puede repetirlo?») o quítelo" });
       return op;
     });
     nodos[k] = { texto: texto(n.texto, `${p}.texto`, LIM.linea, is), opciones };
@@ -926,6 +943,7 @@ export const TEXTOS_MISIONES: Readonly<Record<string, Readonly<Record<string, st
   en: {
     // house defaults of a loaded file
     titulo_evaluacion: "Evaluation", etiqueta_tiempo: "Quest time",
+    cont_preguntas: "Questions answered", cont_aciertos_primera: "Right first time", cont_respuestas_erroneas: "Wrong answers", para_repasar: "To review", todas_primera: "All right first time", // P17
     marcar: "Mark", desechar: "Discard", desmarcar: "Unmark", dejar: "Leave marked",
     // what the server tells a player (rechazado / aviso events)
     espera_1: "Not yet: 1 s left for «{texto}».", espera_n: "Not yet: {s} s left for «{texto}».",
@@ -941,6 +959,7 @@ export const TEXTOS_MISIONES: Readonly<Record<string, Readonly<Record<string, st
   },
   es: {
     titulo_evaluacion: "Evaluación", etiqueta_tiempo: "Tiempo de la misión",
+    cont_preguntas: "Preguntas respondidas", cont_aciertos_primera: "Acertadas a la primera", cont_respuestas_erroneas: "Respuestas erróneas", para_repasar: "Para repasar", todas_primera: "Todas a la primera", // P17
     marcar: "Marcar", desechar: "Desechar", desmarcar: "Desmarcar", dejar: "Dejar marcado",
     espera_1: "Todavía no: falta 1 s para «{texto}».", espera_n: "Todavía no: faltan {s} s para «{texto}».",
     mision_no_existe: "Esa misión ya no existe.", eso_no_toca: "Eso ahora no toca.", no_llevas: "No llevas lo que {nombre} espera.",

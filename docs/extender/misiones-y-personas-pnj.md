@@ -615,7 +615,7 @@ añada mañana ya funciona. `muestra` es la lista de filas, en orden (`"tiempo"`
 `tiempo`) y cada contador de `resta`. Lo que resta puntos tiene que estar en `muestra` (el formato lo exige: la nota no esconde nada).
 Cada fila lleva una etiqueta en castellano, de usted: la de la casa (`tiempo` «Tiempo de la misión», `marcas` «Marcas hechas»,
 `marcas_erroneas` «Marcas erróneas», `desmarcados` «Marcas retiradas», `desmarcados_correctos` «Indicios correctos desmarcados»,
-`fotos_erroneas` «Fotos no relevantes») o la que el autor ponga en `etiquetas` (hasta 40 bytes; obligada para un contador que el
+`fotos_erroneas` «Fotos no relevantes»; los de las preguntas, P17, más abajo) o la que el autor ponga en `etiquetas` (hasta 40 bytes; obligada para un contador que el
 motor no conoce). Los contadores de las marcas (`marcas`, `marcas_erroneas`, `desmarcados`, `desmarcados_correctos`) solo los hay en
 una misión con un paso `marca`; el formato rechaza pedirlos si no lo tiene.
 
@@ -654,9 +654,73 @@ puntos y no entran en el resumen de una línea.
 En la página, la tarjeta (`#evaluacion`, `apps/plaza/misiones.ts`) se abre sola al terminar la misión sin quitar el teclado (nunca
 en VR), se cierra con «Cerrar» o Escape y se vuelve a abrir con «Ver evaluación» en la lista de misiones hechas del libro (J). Para
 agentes y páginas: `misiones.evaluacion(id)` (o `misiones.libro()[i].evaluacion`) devuelve
-`{ titulo, puntos, base, minimo, resumen, filas: [{ tipo: "tiempo"|"fase"|"contador", clave, etiqueta, texto, valor, resta }] }`, o
+`{ titulo, puntos, base, minimo, resumen, filas: [{ tipo: "tiempo"|"fase"|"contador"|"repaso", clave, etiqueta, texto, valor, resta }] }`, o
 `null` mientras la misión no esté hecha o no lleve `evaluacion`. Queda fuera: el informe para el instructor (la misma tarjeta, de
 todos los alumnos).
+
+**Preguntas: aciertos y fallos (P17).** Una conversación que hace una pregunta (una opción buena y varias malas) cuenta, por
+intento de la misión, cuántas respuestas fueron buenas y cuántas malas, y la tarjeta del final le dice al alumno qué repasar. No hay
+campos nuevos para escribir la pregunta: el servidor la reconoce por cómo está escrita. Lo que ve el alumno es **solo lo suyo**:
+no hay informe con nombres para el profesor (queda pendiente de revisión legal).
+
+*Qué es una pregunta.* Un nodo es una pregunta de la misión M para quien lo lee si, entre las opciones que **ve** (`si` cumplidas),
+hay una `avanzar_paso` de M que ahora cumpliría un paso pendiente de M, **y** hay al menos una opción con la que equivocarse (sin
+`accion` y no neutra). Un nodo que solo ofrece la opción buena («Aquí tiene el informe») o solo despedirse no es una pregunta y no
+cuenta nada: un mundo sin preguntas guarda lo mismo de siempre. Entonces:
+- elegir la `avanzar_paso` **y que el paso se cumpla** = respuesta buena (si el paso espera o no toca, no cuenta);
+- elegir una opción **sin `accion`** = respuesta mala, salvo que lleve `"neutra": true` (para «¿puede repetirlo?», «déjeme pensar»);
+- `despedir` y las opciones con otra acción (`dar_mision`, `entregar`) no cuentan nunca como malas.
+Un nodo compartido por dos misiones se juzga por separado para cada una (una mala lo es para las dos; la buena de una no cuenta
+para la otra). Lo decide el servidor (`juzgar` en `features/misiones/maquina.ts`, función pura); la página solo lo enseña.
+
+*Contadores* (en `cuenta` del progreso y en `libro()[i].cuenta`, como los de P4 y P10; solo aparecen cuando se usan y un intento
+nuevo de la misión los pone a cero): `preguntas` (preguntas acertadas), `aciertos_primera` (acertadas sin fallar antes en ese
+intento) y `respuestas_erroneas` (cada opción mala elegida, aunque sea la misma otra vez). Se pueden poner en `evaluacion.muestra` y
+en `evaluacion.resta` como cualquier contador, con su etiqueta de la casa («Preguntas respondidas», «Acertadas a la primera»,
+«Respuestas erróneas»). El evento `mision` los trae como `preguntas`, `aciertos`, `falladas` (plugs: misiones **v13**).
+
+*Qué repasar.* Cada paso de pregunta puede llevar `tema` (texto de 1 a 40 bytes UTF-8, opcional): la materia que repasa el alumno
+si falla. Al completar la misión, la tarjeta suma los fallos por `tema` (un paso sin `tema` cuenta con su propio `texto`), pone
+primero la más fallada (a igualdad, la que sale antes en el fichero de la misión) y enseña como mucho **3**. Es una fila más de la
+tarjeta, `tipo: "repaso"`: «Para repasar: Los ríos (2), La luna (1)» o, si no hubo fallos, «Todas a la primera»; entra en el
+`resumen` de una línea (hasta 320 bytes) que oyen agentes y lectores de pantalla. Solo sale en misiones que hicieron alguna pregunta.
+
+*Límite de lo que se guarda (4 KB por jugador).* La lista de pasos con fallos de los intentos en curso (`fallos`: id de paso →
+fallos, tope 99 por paso) guarda como mucho **24 pasos en total**, sumando todas las misiones activas; pasados 24, los fallos nuevos
+siguen sumando en `respuestas_erroneas` pero ese paso ya no sale en «Para repasar». La tarjeta guarda además sus 3 materias
+(`repasar`). Lo que P17 añade a un progreso lleno son unos 1,3 KB como mucho (más ≈ 1 KB de la lista de pasos con fallos); si aun así
+el progreso no cupiera en el almacén, `recortar` quita primero la lista de fallos de los intentos en curso y luego las materias de
+las tarjetas (nunca los contadores ni el libro).
+
+```json
+{
+  "formato": "mision@1", "id": "examen", "titulo": "El examen", "descripcion": "Tres preguntas.",
+  "pasos": [
+    { "id": "rios",  "tipo": "habla_con", "texto": "Pregunta de los ríos",  "pnj": "profe", "tema": "Los ríos" },
+    { "id": "mares", "tipo": "habla_con", "texto": "Pregunta de los mares", "pnj": "profe", "tema": "Los ríos" },
+    { "id": "luna",  "tipo": "habla_con", "texto": "Pregunta de la luna",   "pnj": "profe" }
+  ],
+  "evaluacion": {
+    "titulo": "Evaluación", "base": 100,
+    "resta": { "respuestas_erroneas": 5 },
+    "muestra": ["preguntas", "aciertos_primera", "respuestas_erroneas"]
+  }
+}
+```
+
+y, en el `dialogo` del profesor, el nodo de la primera pregunta (el de las otras, igual con su `entradas` por paso):
+
+```json
+"rios": { "texto": "¿Qué río cruza la ciudad?", "opciones": [
+  { "texto": "El Ebro",            "accion": { "tipo": "avanzar_paso", "mision": "examen" }, "ir": "bien" },
+  { "texto": "El Nilo",            "ir": "mal" },
+  { "texto": "El Danubio",         "ir": "mal" },
+  { "texto": "¿Puede repetirlo?",  "neutra": true, "ir": "rios" } ] }
+```
+
+Errores del formato: un `tema` que no es un texto de 1 a 40 bytes (`pasos[0].tema`) y una `neutra` que no es `true` o `false`
+(`dialogo.nodos.rios.opciones[3].neutra`) se rechazan diciendo cómo arreglarlos.
+
 **Una cosa que se ve usada para ti (`apariencia.usada`, U14 (6)).** `"apariencia": { "modelo": "<sha256 del cofre
 cerrado>", "escala": 1, "usada": { "modelo": "<sha256 del cofre abierto>", "escala": 1 } }`: cómo se ve la cosa para **quien
 ya hizo el paso que la usa** (`usa` o `coge`) en una misión que lleva o que terminó. Los demás la siguen viendo como antes,

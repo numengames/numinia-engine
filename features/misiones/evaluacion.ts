@@ -4,18 +4,21 @@
 // reconnection and a restart) plus the counters of the quest (maquina.ts `cuenta`, any counter by name; a missing one is 0) — and
 // saves it there. The rows of the card (`filas`) and the one-line summary agents and screen readers get (`resumen`) come from it.
 //   puntos = base − Σ (counter × weight) − (whole minutes over the reference time × weight per minute), kept between `minimo` and `base`.
-import { corta, CONTADORES_CONOCIDOS, ETIQUETA_TIEMPO } from "./formato.ts";
+import { corta, CONTADORES_CONOCIDOS, ETIQUETA_REPASO, ETIQUETA_TIEMPO, ETIQUETA_TODAS_PRIMERA } from "./formato.ts";
 import type { Evaluacion, Mision } from "./formato.ts";
 
 /** What is saved when a quest with `evaluacion` is completed. `ms` = time from accepting to finishing (absent when the accept time
  *  was not kept: a quest taken before the world had an `evaluacion`); `fases` = ms of each block, in order (empty when not known);
  *  `cont` = the counters the card shows (name → value); `puntos` = the score. */
-export type Resultado = { ms?: number; fases: number[]; cont: Record<string, number>; puntos: number };
+export type Resultado = { ms?: number; fases: number[]; cont: Record<string, number>; puntos: number; repasar?: Repaso[] };
+/** P17: a topic the student missed and how many wrong answers it took (`repasar` of a `Resultado`: absent = the quest asked no questions; empty = all right first time). */
+export type Repaso = { tema: string; n: number };
+export const REPASO_MAX = 3; // topics kept on the card, most missed first
 export const MS_MAX = 360_000_000; // 100 hours: more than that is a quest left open, not a time worth keeping
 export const TOPE_CONTADOR = 9999;
 /** One row of the card: `valor` = seconds (tiempo, fase) or the count; `texto` = the value as the card writes it («14 min 05 s», «2»);
  *  `resta` = the points that row took (0 for a phase). */
-export type Fila = { tipo: "tiempo" | "fase" | "contador"; clave: string; etiqueta: string; valor: number; texto: string; resta: number };
+export type Fila = { tipo: "tiempo" | "fase" | "contador" | "repaso"; clave: string; etiqueta: string; valor: number; texto: string; resta: number };
 
 /** The blocks of a quest: consecutive steps with the same `grupo` are one, any other step is a block of its own (the same rule as maquina.ts finBloque). */
 export function bloques(m: Mision): { desde: number; hasta: number }[] {
@@ -53,7 +56,7 @@ export function restaTiempo(ev: Evaluacion, tiempoMs: number): number {
 
 /** The result for a completed quest (`fases` = ms of each named phase when the card has them — from accepting to the close of the first, then each from the close of the one before — otherwise of each block). `t0` = when it was accepted, `tb` = when each block closed (one per block, the last one is the finish);
  *  `ahora` = the finish when `tb` is not complete (older progress). `cuenta` = the quest's counters. */
-export function calcular(m: Mision, ev: Evaluacion, cuenta: Readonly<Record<string, number | undefined>>, t0: number | undefined, tb: readonly number[], ahora: number): Resultado {
+export function calcular(m: Mision, ev: Evaluacion, cuenta: Readonly<Record<string, number | undefined>>, t0: number | undefined, tb: readonly number[], ahora: number, fallos?: Readonly<Record<string, number>>): Resultado {
   const cont: Record<string, number> = {};
   for (const k of ev.muestra) if (k !== "tiempo") cont[k] = num(cuenta, k);
   let total: number | undefined, fases: number[] = [];
@@ -67,7 +70,21 @@ export function calcular(m: Mision, ev: Evaluacion, cuenta: Readonly<Record<stri
   }
   let resta = total === undefined ? 0 : restaTiempo(ev, total);
   for (const [k, peso] of Object.entries(ev.resta)) resta += num(cuenta, k) * peso;
-  return { ...(total !== undefined ? { ms: total } : {}), fases, cont, puntos: Math.max(ev.minimo, Math.min(ev.base, ev.base - resta)) };
+  const preguntas = num(cuenta, "preguntas") > 0 || num(cuenta, "respuestas_erroneas") > 0;
+  return { ...(total !== undefined ? { ms: total } : {}), fases, cont, puntos: Math.max(ev.minimo, Math.min(ev.base, ev.base - resta)), ...(preguntas ? { repasar: temasAFallar(m, fallos ?? {}) } : {}) };
+}
+
+/** P17: the topics to review: the wrong answers of each question step grouped by its `tema` (a step without one stands for its own `texto`), most missed
+ *  first, ties in the order of the quest file, at most `REPASO_MAX`. A step the quest no longer has (the file changed) is ignored. */
+export function temasAFallar(m: Mision, fallos: Readonly<Record<string, number>>): Repaso[] {
+  const por: Repaso[] = [];
+  for (const s of m.pasos) {
+    const n = Object.hasOwn(fallos, s.id) ? fallos[s.id] : 0;
+    if (!(n >= 1)) continue;
+    const tema = corta(s.tema ?? s.texto, 40), t = por.find((x) => x.tema === tema);
+    if (t) t.n += n; else por.push({ tema, n });
+  }
+  return por.map((x) => ({ tema: x.tema, n: Math.min(TOPE_CONTADOR, x.n) })).sort((a, b) => b.n - a.n).slice(0, REPASO_MAX); // sort is stable: ties keep the file order
 }
 
 const dos = (n: number): string => String(n).padStart(2, "0");
@@ -98,8 +115,13 @@ export function filas(m: Mision, ev: Evaluacion, r: Resultado): Fila[] {
     const v = Object.hasOwn(r.cont, k) ? r.cont[k] : 0;
     out.push({ tipo: "contador", clave: k, etiqueta: Object.hasOwn(ev.etiquetas, k) ? ev.etiquetas[k] : Object.hasOwn(CONTADORES_CONOCIDOS, k) ? CONTADORES_CONOCIDOS[k] : k, valor: v, texto: String(v), resta: v * (Object.hasOwn(ev.resta, k) ? ev.resta[k] : 0) });
   }
+  if (r.repasar) { // P17: one line for what to review (or that nothing needs it); its words are the world's language (formato.ts puts them in `etiquetas`)
+    const et = (k: string, def: string) => (Object.hasOwn(ev.etiquetas, k) ? ev.etiquetas[k] : def);
+    if (r.repasar.length) out.push({ tipo: "repaso", clave: "repaso", etiqueta: et("repaso-titulo", ETIQUETA_REPASO), valor: r.repasar.reduce((t, x) => t + x.n, 0), texto: r.repasar.map((x) => `${x.tema} (${x.n})`).join(", "), resta: 0 });
+    else out.push({ tipo: "repaso", clave: "repaso", etiqueta: et("repaso-ninguno", ETIQUETA_TODAS_PRIMERA), valor: 0, texto: "", resta: 0 });
+  }
   return out;
 }
 
-/** One line for agents and screen readers: every row but the phases («Tiempo de la misión: 14 min 05 s; Fotos no relevantes: 2»). */
-export const resumen = (rs: readonly Fila[]): string => corta(rs.filter((f) => f.tipo !== "fase").map((f) => `${f.etiqueta}: ${f.texto}`).join("; "), 200);
+/** One line for agents and screen readers (P17: up to 320 bytes, the topics to review come last and must fit): every row but the phases («Tiempo de la misión: 14 min 05 s; Fotos no relevantes: 2»). */
+export const resumen = (rs: readonly Fila[]): string => corta(rs.filter((f) => f.tipo !== "fase").map((f) => (f.texto ? `${f.etiqueta}: ${f.texto}` : f.etiqueta)).join("; "), 320);

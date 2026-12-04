@@ -72,7 +72,7 @@ export type Cuenta = { marcas: number; marcas_erroneas: number; desmarcados: num
 export type PoseDeFoto = { x: number; y: number; z: number; fx: number; fy: number; fz: number; fov: number; aspecto: number };
 /** P13: one row of a quest's end card — the time of the whole quest (`tiempo`), of one block (`fase`) or a counter. `texto` = the value as it is written
  *  («14 min 05 s», «2»); `valor` = seconds or times; `resta` = the points that row took. */
-export type FilaEvaluacion = { tipo: "tiempo" | "fase" | "contador"; clave: string; etiqueta: string; texto: string; valor: number; resta: number };
+export type FilaEvaluacion = { tipo: "tiempo" | "fase" | "contador" | "repaso"; clave: string; etiqueta: string; texto: string; valor: number; resta: number };
 /** P13: the end card of a completed quest that has `evaluacion`: `puntos` out of `base` (never below `minimo`), the rows in the author's order and the same in one line. */
 export type EvaluacionVista = { titulo: string; puntos: number; base: number; minimo: number; resumen: string; filas: FilaEvaluacion[] };
 export type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
@@ -221,7 +221,9 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     const c: Cuenta = { marcas: Number(m.marcas) || 0, marcas_erroneas: Number(m.erroneas) || 0, desmarcados: Number(m.desmarcados) || 0 };
     const fotos = Number(m.fotos) || 0; // P10: only once a photo missed (the zeros of a quest that photographs come with its steps)
     if (fotos) c.fotos_erroneas = fotos;
-    return c.marcas || c.marcas_erroneas || c.desmarcados || fotos ? { cuenta: c } : {};
+    const q = Number(m.preguntas) || 0, qa = Number(m.aciertos) || 0, qf = Number(m.falladas) || 0; // P17: the questions answered (the three come together)
+    if (q || qf) { c.preguntas = q; c.aciertos_primera = qa; c.respuestas_erroneas = qf; }
+    return c.marcas || c.marcas_erroneas || c.desmarcados || fotos || q || qf ? { cuenta: c } : {};
   };
   // P4: what this player marked as evidence, in order (the server says; a thing's number is its place + 1). Each one wears a yellow
   // numbered plate over it on this page alone. Drawn again when the list changes (a number moves up when an earlier one is unmarked)

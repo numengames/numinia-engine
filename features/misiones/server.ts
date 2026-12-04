@@ -12,7 +12,7 @@ import type { Plan, Ronda } from "./ronda.ts";
 import { leerCatalogo } from "../inventario/objeto.ts"; // Y3: the objeto@1 a `coge` step may hand over
 import type { ObjetoAventura } from "../inventario/objeto.ts";
 import { filas as filasEvaluacion, resumen as resumenEvaluacion } from "./evaluacion.ts";
-import { abandonar, aceptar, asentar, bloqueados, callan, cogePendiente, cuentaDe, desmarcar, evaluacionDe, evaluar, enTexto, esperaLlegada, HECHAS_MAX, leerProgreso, marcablesAhora, marcados as marcadosDe, marcar, marcas, lugarDe, nodoInicial, nuevoProgreso, objetivo, opcionesDe, pasoHecho, primerPendiente, registrar, seguir } from "./maquina.ts";
+import { abandonar, aceptar, asentar, bloqueados, callan, cogePendiente, contarFallos, cuentaDe, desmarcar, evaluacionDe, evaluar, enTexto, esperaLlegada, HECHAS_MAX, juzgar, leerProgreso, marcablesAhora, marcados as marcadosDe, marcar, marcas, lugarDe, nodoInicial, nuevoProgreso, objetivo, opcionesDe, pasoHecho, primerPendiente, registrar, seguir } from "./maquina.ts";
 import type { Hecho, Progreso } from "./maquina.ts";
 import { esperando, faltaEspera, pendiente, proximaEspera } from "./maquina.ts"; // U14 (5): steps that wait
 import { fotografiar, pasosFoto } from "./maquina.ts"; // P10: the step `foto`
@@ -222,10 +222,11 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
   /** P4: a quest's counters as the `mision` event carries them. */
   const cuentaWire = (p: Progreso, id: string) => { const c = cuentaDe(p, id); return { marcas: c.marcas, erroneas: c.marcas_erroneas, desmarcados: c.desmarcados }; };
   const fotosWire = (p: Progreso, id: string) => ({ fotos: cuentaDe(p, id).fotos_erroneas ?? 0 }); // P10
+  const preguntasWire = (p: Progreso, id: string) => { const c = cuentaDe(p, id); return c.preguntas || c.respuestas_erroneas ? { preguntas: c.preguntas ?? 0, aciertos: c.aciertos_primera ?? 0, falladas: c.respuestas_erroneas ?? 0 } : {}; }; // P17: only once a question was answered
   const enviarMision = (to: number, p: Progreso, m: Mision, t: number) => {
     const act = p.activas[m.id], hecha = !act, ahora = hecha ? m.pasos.length : Math.min(primerPendiente(m, act), m.pasos.length - 1);
     const señala = m.pistas !== false; // P3: a quest with pistas:false sends its steps without a place (nothing to point at, nothing to read off the wire)
-    M!.emit("mision", { id: m.id, titulo: m.titulo, descripcion: m.descripcion, estado: hecha ? "hecha" : "activa", paso: ahora, pasos: m.pasos.length, seguida: p.seguida === m.id, recompensa: recompensa(m), pistas: señala, ...(m.pasos.some((s) => s.tipo === "marca") ? cuentaWire(p, m.id) : {}), ...(m.pasos.some((s) => s.tipo === "foto") ? fotosWire(p, m.id) : {}) }, { to }); // P4: the counters only for a quest that marks; P10: and the photos only for one that photographs
+    M!.emit("mision", { id: m.id, titulo: m.titulo, descripcion: m.descripcion, estado: hecha ? "hecha" : "activa", paso: ahora, pasos: m.pasos.length, seguida: p.seguida === m.id, recompensa: recompensa(m), pistas: señala, ...(m.pasos.some((s) => s.tipo === "marca") ? cuentaWire(p, m.id) : {}), ...(m.pasos.some((s) => s.tipo === "foto") ? fotosWire(p, m.id) : {}), ...preguntasWire(p, m.id) }, { to }); // P4: the counters only for a quest that marks; P10: and the photos only for one that photographs; P17: and the questions once one was answered
     m.pasos.forEach((s, n) => {
       const ob = señala ? objetivo(s, A, p) : { ...objetivo(s, A, p), x: 0, z: 0, nombre: "" }, espera = !hecha && pendiente(m, act, n) ? Math.ceil(faltaEspera(m, act, n, t) / 1000) : 0;
       M!.emit("paso", { mision: m.id, n, texto: s.texto, tipo: s.tipo, hecho: hecha || pasoHecho(m, act, n), x: ob.x, z: ob.z, donde: corta(ob.nombre, LIM.lugar), que: ob.que, grupo: s.grupo ?? "", espera, accion: s.tipo === "hace" ? s.accion : "", senala: s.senala ?? "" }, { to });
@@ -237,7 +238,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     if (!ev || !r || p.activas[m.id]) return;
     const fs = filasEvaluacion(m, ev, r);
     M!.emit("evaluacion", { mision: m.id, titulo: corta(ev.titulo, LIM.titulo), puntos: r.puntos, base: ev.base, minimo: ev.minimo, filas: Math.min(32, fs.length), resumen: resumenEvaluacion(fs) }, { to });
-    fs.slice(0, 32).forEach((f, n) => M!.emit("evaluacionFila", { mision: m.id, n, tipo: f.tipo, clave: corta(f.clave, 32), etiqueta: corta(f.etiqueta, 80), texto: corta(f.texto, 40), valor: Math.min(360000, f.valor), resta: Math.min(99999, f.resta) }, { to }));
+    fs.slice(0, 32).forEach((f, n) => M!.emit("evaluacionFila", { mision: m.id, n, tipo: f.tipo, clave: corta(f.clave, 32), etiqueta: corta(f.etiqueta, 80), texto: corta(f.texto, 160), valor: Math.min(360000, f.valor), resta: Math.min(99999, f.resta) }, { to }));
   };
   const conMarcables = () => [...A.cosas.values()].some((c) => c.marcable);
   const enviarLibro = (e: number, solo = false) => {
@@ -353,13 +354,14 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
     P?.emit("dialogo", { pnj: n.id, nombre: n.nombre, texto: decir(e, n, nodo), o1: vistas[0]?.texto ?? "", o2: vistas[1]?.texto ?? "", o3: vistas[2]?.texto ?? "", o4: vistas[3]?.texto ?? "" }, { to: e });
   };
   const cerrar = (e: number, n: Hablante) => { abiertos.delete(e); soltarRonda(e, n.id); P?.emit("fin", { pnj: n.id, nombre: n.nombre }, { to: e }); };
-  const hacer = (e: number, n: Hablante, ac: Exclude<Accion, { tipo: "despedir" }>): { ok: true } | { ok: false; motivo: string } => {
+  const hacer = (e: number, n: Hablante, ac: Exclude<Accion, { tipo: "despedir" }>, pregunta = false): { ok: true } | { ok: false; motivo: string } => {
     const m = A.misiones.get(ac.mision);
     if (!m) return { ok: false, motivo: tx("mision_no_existe") };
     const p = prog(e);
     if (ac.tipo === "dar_mision") return tomar(e, p, m);
-    const x: Suceso = !esPersona(n) ? { tipo: "usa", cosa: n.id, mision: m.id, ahora: ahora() } // P3: a thing's option counts the `usa` step that names it
-      : ac.tipo === "avanzar_paso" ? { tipo: "avanzar", pnj: n.id, mision: m.id, ahora: ahora() } : { tipo: "entregar", pnj: n.id, mision: m.id, ahora: ahora() };
+    const pr = pregunta ? { pregunta: true as const } : {}; // P17: the right answer of a question: `registrar` counts it only if the step completes
+    const x: Suceso = !esPersona(n) ? { tipo: "usa", cosa: n.id, mision: m.id, ahora: ahora(), ...pr } // P3: a thing's option counts the `usa` step that names it
+      : ac.tipo === "avanzar_paso" ? { tipo: "avanzar", pnj: n.id, mision: m.id, ahora: ahora(), ...pr } : { tipo: "entregar", pnj: n.id, mision: m.id, ahora: ahora() };
     asentarYa(e, p, true);
     const h = registrar(p, A, x);
     if (!h.length) {
@@ -417,8 +419,16 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
         if (op.marca !== "cerrar") { const r = alternar(e, n, op.marca); if (!r.ok) { cerrar(e, n); return rechazarP(e, r.motivo); } }
         return cerrar(e, n);
       }
+      let pregunta = false;
+      if (!op.accion || op.accion.tipo === "avanzar_paso") { // P17: is this node a question of some quest, and was the answer wrong (counted now) or right (counted when its step completes)?
+        const p = prog(e);
+        asentarYa(e, p, true); // a finished grupo moves on first: the question is read against the step pending now
+        const juicios = juzgar(p, A, esPersona(n) ? { pnj: n.id } : { cosa: n.id }, d.vistas, op);
+        if (contarFallos(p, juicios)) { guardar(e, p); enviarLibro(e); }
+        pregunta = juicios.some((j) => j.veredicto === "acierto");
+      }
       if (op.accion && op.accion.tipo !== "despedir") {
-        const r = hacer(e, n, op.accion);
+        const r = hacer(e, n, op.accion, pregunta);
         if (!r.ok) return rechazarP(e, r.motivo); // the conversation stays where it was
       }
       if (op.accion?.tipo === "despedir" || !op.ir) return cerrar(e, n);
