@@ -4,13 +4,20 @@
 // and an agent (window.__numinia.constructor) share one state; `escuchar` tells the page when it changes.
 import { clientPart } from "../../packages/feature/src/index.ts";
 import type { ClientApi, Msg, PlacedObject } from "../../packages/feature/src/index.ts";
-import { objetos, LIMITES, EXTENSIONES, TIPOS, colisionDe } from "./feature.ts";
+import { objetos, LIMITES, EXTENSIONES, TIPOS, colisionDe, GIRA_VPM_MAX } from "./feature.ts";
 import type { Tipo, Colision } from "./feature.ts";
 
 /** U10: which kind of thing a file extension makes (glb → modelo, png → imagen, mp4 → video, mp3 → sonido), or null. */
 export const tipoDe = (ext: string): Tipo | null => TIPOS.find((t) => EXTENSIONES[t].includes(ext.toLowerCase())) ?? null;
 import biblioteca from "./biblioteca.json" with { type: "json" };
 import { tx } from "../../packages/feature/src/idioma.ts";
+
+/** The spin the state asks for, as the part of a drawing that carries it; nothing when it does not turn (a speed of 0 or unreadable).
+ * Same rule as packages/render/src/giro.ts `giroDe` (a feature never imports render; a test keeps the two equal). */
+export const giraDe = (eje: "x" | "y" | "z", vpm: unknown): { gira?: { eje: "x" | "y" | "z"; vpm: number } } => {
+  const n = Number(vpm);
+  return Number.isFinite(n) && n !== 0 ? { gira: { eje, vpm: Math.max(-GIRA_VPM_MAX, Math.min(GIRA_VPM_MAX, n)) } } : {};
+};
 
 export const aDibujo = (v: Msg): PlacedObject => ({
   model: String(v.modelo), x: Number(v.x), y: Number(v.y), z: Number(v.z), rx: Number(v.rx), ry: Number(v.ry), rz: Number(v.rz),
@@ -20,6 +27,7 @@ export const aDibujo = (v: Msg): PlacedObject => ({
   ...(v.grupo === "musica" || v.grupo === "efectos" || v.grupo === "ambiente" ? { bus: v.grupo as "musica" | "efectos" | "ambiente" } : {}), // H5
   ...(v.fijado === true || v.decorado === true ? { sala: true } : {}), // N22: the room loads first
   ...(v.fijado === true ? { fijo: true } : {}), // t_e41c0a12: pinned things never move: the renderer merges them by material
+  ...(v.giraEje === "x" || v.giraEje === "y" || v.giraEje === "z" ? giraDe(v.giraEje, v.giraVpm) : {}), // it turns by itself (client only)
 });
 
 /** M22: the builder's tools. "" = only select (click), like Hyperfy2 before choosing one. */

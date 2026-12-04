@@ -125,6 +125,7 @@ PR que añaden piezas no chocan).
 - [Condiciones de entrada (condiciones/c1-c2): las normas del mundo y la puerta del servidor](extender/condiciones-de-entrada.md)
 - [Báculo del Director (v1) e interruptores de pieza](extender/baculo-del-director.md)
 - [Asiento (v1): sentarse de verdad](extender/asiento.md)
+- [Giro continuo de un objeto: `giraEje` + `giraVpm`, solo en la página](extender/giro-de-objetos.md)
 - [Vuelo (v1): volar con permiso](extender/vuelo.md)
 - [Burbujas de voz (v1): voz solo entre los de la mesa](extender/burbujas-de-voz.md)
 - [Espejo (v1): cosas de fuera dentro del mundo](extender/espejo.md)
