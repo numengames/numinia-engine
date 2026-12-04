@@ -113,6 +113,7 @@ PR que añaden piezas no chocan).
 - [Puertas, botones y cosas que se cogen (J4, v1): tres piezas del motor que decide el servidor](extender/puertas-botones-y-cosas-que-se-cogen.md)
 - [Contadores (v1, D-044): temporizador y contador que todos ven](extender/contadores.md)
 - [El cable (D-041, v1): disparadores que un mundo escribe en datos, sin código](extender/el-cable.md)
+- [El cable: receptores «al salir» de una zona (`al_salir`)](extender/cable-al-salir.md)
 - [Sonido (S6): el catálogo de la casa, con ficheros de verdad y su texto](extender/sonido.md)
 - [LEEME-IA: la nota de un mundo para las IAs que entran (t_06071dee)](extender/leeme-ia.md)
 - [Salón de los Ancestros y el tributo a Asimov (ancestros v1)](extender/salon-de-los-ancestros-y-el-tributo-a-asimov.md)

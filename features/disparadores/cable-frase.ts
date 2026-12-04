@@ -12,7 +12,7 @@ export const IDIOMAS: readonly Idioma[] = ["es", "en"];
 export const FRASES: Record<Idioma, Record<ClaveFrase, string>> = { es: FRASES_ES, en: FRASES_EN };
 
 /** The part of a trigger the sentence needs (the page's, the server's and a file line's `Disparador` all fit). */
-export type DisparadorFrase = { nombre?: unknown; tipo?: unknown; senal?: unknown; cooldown?: unknown; unSoloUso?: unknown; receptores?: unknown };
+export type DisparadorFrase = { nombre?: unknown; tipo?: unknown; senal?: unknown; cooldown?: unknown; unSoloUso?: unknown; receptores?: unknown; alSalir?: unknown };
 
 /** «es-ES», «EN», undefined… → a language we have; anything else is Spanish. */
 export const idiomaDe = (x: unknown): Idioma => {
@@ -56,6 +56,9 @@ export function fraseDeCable(disparador: DisparadorFrase | null | undefined, idi
     ? llenar(t["frase.completa"], { cuando, acciones: unir(t, receptores.map((r) => accion(t, r))) })
     : llenar(t["frase.sinAcciones"], { cuando });
   const extras: string[] = [principal];
+  // a zone's `al_salir`: what runs when its last person walks out (read from the state as `alSalir`)
+  const alSalir = tipo === "zona" && Array.isArray(disparador.alSalir) ? disparador.alSalir : [];
+  if (alSalir.length) extras.push(llenar(t["extra.alSalir"], { acciones: unir(t, alSalir.map((r) => accion(t, r))) }));
   const espera = Math.round(Number(disparador.cooldown));
   if (Number.isFinite(espera) && espera > 0) extras.push(llenar(t["extra.espera"], { segundos: String(espera) }));
   if (disparador.unSoloUso === true) extras.push(t["extra.unSoloUso"]);
