@@ -19,7 +19,7 @@ steps after this one (senses and catalog verbs, the brain and its puente, gestur
 
 - **Does not:** Run code a model writes, keep the key anywhere but its environment, build when the world says no (api.puede), remember people beyond 5 minutes of conversation in memory.
 - **Depends on:** core, schema, ecs, sim, net, feature, client, instance (rule: `tools/layers.json`)
-- **Tested by:** `test/agente.test.ts`, `test/cerebro.test.ts`, `test/puerta.test.ts`, `test/mcp-mundo.test.ts`, `test/mcp-recetas.test.ts`, `test/puente-org.test.ts`, `test/puente-sin-node.test.ts`
+- **Tested by:** `test/agente.test.ts`, `test/cerebro.test.ts`, `test/puerta.test.ts`, `test/mcp-mundo.test.ts`, `test/mcp-anotaciones.test.ts`, `test/mcp-recetas.test.ts`, `test/puente-org.test.ts`, `test/puente-sin-node.test.ts`
 - **Main API:** `Cuerpo` (`irA`, `seguir`, `parar`, `decir`, `gesto`, `hacer`, `cercanos`, `cosas`, `sentidos`, `alOir`, `paso`), `Guion`, `Mente`, `Obra` (the build verbs, shared), `cerebroClaude`, `cerebroEco`, `Topes`, `validarHabitante`, `leerHabitantes`; outside agents: `llave.ts` (`nuevaPareja`, `firmarBillete`, `clavePublica`), `mcp.ts` (`ServidorMcp`), `mcp-mundo.ts` (`PuenteMundo`), `pase-org.ts` (`pedirPaseToken`, `pedirPaseFirmado`), `pase-org-clave.ts` (`pedirPaseHttp`, Node), `puente-neutral.ts` (the bridge for hosts without Node)
 
 ## Outside agents: one door (numinia-archive ADR-080; backlog M26, first slice)

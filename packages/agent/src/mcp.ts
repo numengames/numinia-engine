@@ -2,7 +2,7 @@
 // 2.0 over newline-delimited JSON (stdin → requests, stdout → answers; logs only to stderr). Methods: resources/list + resources/read
 // (only when the server was given resources), prompts/list + prompts/get (only when it was given recipes), initialize (echoes
 // a protocol version we speak, capabilities {tools: {}}, serverInfo, instructions), notifications/initialized, ping,
-// tools/list, tools/call. A tool that fails answers a result with isError: true and a short text — it never crashes
+// tools/list (each tool with its `annotations` when it has them), tools/call. A tool that fails answers a result with isError: true and a short text — it never crashes
 // the server; an unknown tool or bad arguments are JSON-RPC errors (-32602), an unknown method -32601.
 import type { Readable, Writable } from "node:stream";
 
@@ -12,10 +12,13 @@ export const LINEA_MAX = 1 << 20; // bytes of one request line
 type Esquema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties?: boolean };
 /** A readable thing the server offers besides tools (MCP `resources`): a text with a stable uri. */
 export type RecursoMcp = { uri: string; name: string; description: string; mimeType: string; leer: () => Promise<string> | string };
+/** MCP tool annotations (spec 2025-03-26+): hints a client uses to decide what needs a person's click. They are hints, never a guard:
+ * the world's server still checks every action. */
+export type AnotacionesMcp = { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
 /** A ready recipe the server offers besides tools (MCP `prompts`): a named text an AI can ask for and follow, with no arguments. */
 export type RecetaMcp = { name: string; description: string; texto: () => string };
 export type HerramientaMcp = {
-  name: string; description: string; inputSchema: Esquema;
+  name: string; description: string; inputSchema: Esquema; annotations?: AnotacionesMcp;
   ejecutar: (args: Record<string, unknown>) => Promise<string> | string; // throw = an isError result with the message
 };
 
@@ -71,7 +74,7 @@ export class ServidorMcp {
         return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}), ...(this.recetas ? { prompts: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
       }
       case "ping": return ok({});
-      case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, ...(annotations ? { annotations } : {}) })) });
       case "resources/list": return this.recursos ? ok({ resources: this.recursos().map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType })) }) : error(p.id, -32601, "este servidor no ofrece recursos");
       case "resources/read": {
         const r = this.recursos?.().find((x) => x.uri === params.uri);
