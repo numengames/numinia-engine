@@ -62,34 +62,97 @@ export function onFloor(s: SimState, e: number): boolean {
   return s.mo.cols.vy[e] === 0 && y === (hasGeometry(s) ? groundHeight(s.tf.cols.x[e], s.tf.cols.z[e], s, y) : 0);
 }
 
-/** Height of the ground under (x, z), Q16.16. A flat plaza, plus (U10) the tops of solid things you stand above
- * when `s` is given: the highest top not more than STEP_UP over your feet `y`; plus (M6) the world mesh when `s` has
- * one: a ray straight down from STEP_UP over the feet (so a step up to STEP_UP counts as ground) to the bottom of
- * the world — only when the hit triangle is walkable (h6: a wall or a ceiling under your feet is not floor, even if
- * the ray reaches it first). Without solids and without a mesh nothing is looked at (the reference fingerprint never
- * sees them). */
+/** Height of the ground under the body standing at (x, z), Q16.16. A flat plaza, plus (U10) the tops of solid things
+ * the body's footprint (the square BODY_RADIUS around (x, z), the same square that collides) stands over: the highest
+ * top not more than STEP_UP over your feet `y`; plus (M6) the world mesh when `s` has one: a ray straight down from
+ * STEP_UP over the feet (so a step up to STEP_UP counts as ground) to the bottom of the world — only when the hit
+ * triangle is walkable (h6: a wall or a ceiling under your feet is not floor, even if the ray reaches it first) — and
+ * one more from each corner of the footprint, which only counts a FLAT triangle (a stair tread, a landing; never a
+ * slope, so a body on a hill stands on the hill under its centre). Ground under the whole footprint, not its centre
+ * point, is what lets a body climb stairs whose treads are shallower than it is wide: its front stands on the next
+ * step before it touches the one after. Without solids and without a mesh nothing is looked at (the reference
+ * fingerprint never sees them). */
 export function groundHeight(x: number, z: number, s?: SimState, y = 0): number {
   if (!s) return 0;
   let g = s.piso; // 0 (the flat plaza) unless a terrain mesh replaced it (N5: hills and a pond bed lie under y = 0)
   if (s.disco > 0 && fueraDelDisco(s.disco, x, z)) g = PISO_SIN_SUELO; // a disc world: past its edge the flat floor is gone (solids and the mesh still count)
+  const lim = y + STEP_UP;
   const grid = solidGrid(s);
   if (grid) {
-    const k0 = cellOf(x), k1 = cellOf(z);
-    for (let p = grid.starts[cellKey(k0, k1)]; p < grid.starts[cellKey(k0, k1) + 1]; p++) {
-      const o = grid.boxes[p], b = s.solids;
-      if (x < b[o] || x > b[o + 3] || z < b[o + 2] || z > b[o + 5]) continue;
-      const top = b[o + 4];
-      if (top > g && top <= y + STEP_UP) g = top;
+    const b = s.solids;
+    const cx0 = cellOf(x - BODY_RADIUS), cx1 = cellOf(x + BODY_RADIUS), cz0 = cellOf(z - BODY_RADIUS), cz1 = cellOf(z + BODY_RADIUS);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const k = cellKey(cx, cz);
+        for (let p = grid.starts[k]; p < grid.starts[k + 1]; p++) {
+          const o = grid.boxes[p];
+          if (x + BODY_RADIUS <= b[o] || x - BODY_RADIUS >= b[o + 3] || z + BODY_RADIUS <= b[o + 2] || z - BODY_RADIUS >= b[o + 5]) continue;
+          const top = b[o + 4];
+          if (top > g && top <= lim) g = top;
+        }
+      }
     }
   }
   const m = s.mesh;
   if (m) {
-    const top = y + STEP_UP;
-    const h = rayBvh(m, x, top, z, 0, -FX_ONE, 0, top + MESH_FLOOR);
-    if (h && h.y > g && triNormal(m, h.tri).ny >= MAX_SLOPE_COS) g = h.y;
+    const h = rayBvh(m, x, lim, z, 0, -FX_ONE, 0, lim + MESH_FLOOR);
+    let plano = true; // the flat plaza and the boxes are level
+    if (h && h.y > g) { const ny = triNormal(m, h.tri).ny; if (ny >= MAX_SLOPE_COS) { g = h.y; plano = ny >= FLAT_COS; } }
+    const centro = g;
+    // the footprint's corners, only when the centre stands on something level (a tread, a floor; never a hill or a
+    // ramp, which keep the feet on the ground under the centre) and only for a step above it, so the ray stops there
+    for (let k = 0; plano && k < 4; k++) {
+      const c = rayBvh(m, k & 1 ? x + BODY_RADIUS : x - BODY_RADIUS, lim, k & 2 ? z + BODY_RADIUS : z - BODY_RADIUS, 0, -FX_ONE, 0, lim - centro - ESCALON_MIN);
+      if (c && c.y > g && triNormal(m, c.tri).ny >= FLAT_COS) g = c.y;
+    }
   }
   return g;
 }
+/** A triangle at least this level (cos 3° in Q16.16) is a tread or a floor: the footprint's corners stand on it. */
+export const FLAT_COS = 65446;
+/** A corner's floor counts only this far (12 cm) or more above the centre's: a stair step, never the unevenness of the
+ * ground (a kink of the terrain next to a flat patch stays under it, so hills keep the feet on the ground under the
+ * centre). Stairs with lower risers never needed it: a body only stalls when the step its front touches is more than
+ * STEP_UP over its feet, two risers of 0.2 m or more. */
+const ESCALON_MIN = fx(0.12);
+/** The underside of the lowest thing over the head of a body at (x, y, z) that a rise of `subida` (Q16.16) could reach,
+ * or null: the bottoms of the solid boxes over the footprint at or above the head, and the mesh straight up from the
+ * middle of the body at the centre and each corner of the footprint (from the middle, so a head already touching a
+ * ceiling still finds it). Only with geometry; never part of the fingerprint's flat-plaza path. */
+function techo(s: SimState, x: number, y: number, z: number, subida: number): number | null {
+  const cabeza = y + BODY_HEIGHT;
+  let c: number | null = null;
+  const grid = solidGrid(s);
+  if (grid) {
+    const b = s.solids;
+    const cx0 = cellOf(x - BODY_RADIUS), cx1 = cellOf(x + BODY_RADIUS), cz0 = cellOf(z - BODY_RADIUS), cz1 = cellOf(z + BODY_RADIUS);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const k = cellKey(cx, cz);
+        for (let p = grid.starts[k]; p < grid.starts[k + 1]; p++) {
+          const o = grid.boxes[p];
+          if (x + BODY_RADIUS <= b[o] || x - BODY_RADIUS >= b[o + 3] || z + BODY_RADIUS <= b[o + 2] || z - BODY_RADIUS >= b[o + 5]) continue;
+          const bajo = b[o + 1];
+          if (bajo >= cabeza && bajo < cabeza + subida && (c === null || bajo < c)) c = bajo;
+        }
+      }
+    }
+  }
+  const m = s.mesh;
+  if (m) {
+    const medio = y + (BODY_HEIGHT >> 1), alcance = cabeza + subida - medio;
+    for (let k = 0; k < 5; k++) {
+      const px = k === 0 ? x : k & 1 ? x + BODY_RADIUS : x - BODY_RADIUS, pz = k === 0 ? z : k & 2 ? z + BODY_RADIUS : z - BODY_RADIUS;
+      const h = rayBvh(m, px, medio, pz, 0, FX_ONE, 0, alcance);
+      if (h && h.y >= cabeza - FX_STEP_TECHO && (c === null || h.y < c)) c = h.y < cabeza ? cabeza : h.y;
+    }
+  }
+  return c;
+}
+/** A mesh ceiling found this little under the head (1/64 m, the mesh's own grain) still counts as the ceiling the head touches. */
+const FX_STEP_TECHO = 1024;
+/** Halvings that bring a blocked move up to the obstacle (2⁻⁶ of the move: under 5 mm at the fastest pace a world may set). */
+const CONTACTO_PASOS = 6;
 /** How far under the feet a world mesh is still ground (the `Transform` floor, 500 m). */
 const MESH_FLOOR = fx(500);
 /** M6 h6: a triangle whose up-facing normal is below this (Rapier's default character-controller slope limit, 50°)
@@ -418,17 +481,29 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
     // (an exact integer shift: ~0.4 s to all but stop); it slides along the same walls the stick does.
     const nx = fxClamp(X[e] + fxMul(mx, st) + IX[e], -BOUND, BOUND), nz = fxClamp(Z[e] + fxMul(mz, st) + IZ[e], -BOUND, BOUND);
     if (!geo || !blocked(s, nx, Y[e], nz)) { X[e] = nx; Z[e] = nz; }
-    else if (!blocked(s, nx, Y[e], Z[e])) X[e] = nx;   // U10/M6 h6: slide along a wall or a too-steep triangle
-    else if (!blocked(s, X[e], Y[e], nz)) Z[e] = nz;
+    else if (nx !== X[e] && !blocked(s, nx, Y[e], Z[e])) X[e] = nx;   // U10/M6 h6: slide along a wall or a too-steep triangle
+    else if (nz !== Z[e] && !blocked(s, X[e], Y[e], nz)) Z[e] = nz;
+    else { // straight into it: go as far as it lets you (no gap left in front of a wall; the front reaches the next step)
+      const x0 = X[e], z0 = Z[e], dx = nx - x0, dz = nz - z0;
+      let libre = 0, tope = FX_ONE;
+      for (let k = 0; k < CONTACTO_PASOS; k++) {
+        const mitad = (libre + tope) >> 1;
+        if (blocked(s, x0 + fxMul(dx, mitad), Y[e], z0 + fxMul(dz, mitad))) tope = mitad; else libre = mitad;
+      }
+      X[e] = x0 + fxMul(dx, libre); Z[e] = z0 + fxMul(dz, libre);
+    }
     IX[e] -= IX[e] >> 3; IZ[e] -= IZ[e] >> 3;
     // vertical: H2 historia 4 — flying has no gravity; SALTAR climbs, BAJAR (additive button) descends, both at
-    // walk/run speed, Hyperfy-style. Otherwise J2 as before: jump from the ground, or the one jump in the air,
-    // then gravity, then the ground stops the fall (frozen: gravity still runs, so someone caught in the air falls).
+    // walk/run speed, Hyperfy-style; a ceiling stops the climb and the floor the descent. Otherwise J2 as before: jump
+    // from the ground, or the one jump in the air, then gravity, then a ceiling stops the rise and the ground the fall
+    // (frozen: gravity still runs, so someone caught in the air falls).
     if (MODO[e] === MODO_VOLANDO) {
       const vst = buttons & BTN_RUN ? s.pasoCorrer : s.paso;
       let y = Y[e];
       if (buttons & BTN_JUMP) y += vst;
       if (buttons & BTN_BAJAR) y -= vst;
+      if (geo && y > Y[e]) { const c = techo(s, X[e], Y[e], Z[e], y - Y[e]); if (c !== null && y + BODY_HEIGHT > c) y = c - BODY_HEIGHT; }
+      if (geo && y < Y[e]) { const g = groundHeight(X[e], Z[e], s, Y[e]); if (y < g) y = g > Y[e] ? Y[e] : g; }
       Y[e] = fxClamp(y, -Y_BOUND, Y_BOUND); VY[e] = 0; AIR[e] = 0; BUF[e] = 0;
       continue;
     }
@@ -441,8 +516,13 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
       if (y <= ground) { vy = JUMP_V; buf = 0; }
       else if (air === 0) { vy = JUMP_V; air = 1; buf = 0; }
     }
-    const vy1 = vy - GRAVITY < -FALL_MAX ? -FALL_MAX : vy - GRAVITY;
+    let vy1 = vy - GRAVITY < -FALL_MAX ? -FALL_MAX : vy - GRAVITY;
+    const antes = y;
     y += (vy + vy1) >> 1; // the exact parabola for constant gravity: mean of the speeds before and after
+    if (geo && y > antes) { // rising: the head stops at a ceiling and the fall starts there (never through it, onto its top)
+      const c = techo(s, X[e], antes, Z[e], y - antes);
+      if (c !== null && y + BODY_HEIGHT > c) { y = c - BODY_HEIGHT < antes ? antes : c - BODY_HEIGHT; if (vy1 > 0) vy1 = 0; }
+    }
     vy = vy1;
     if (y <= ground) { y = ground; vy = 0; air = 0; }
     Y[e] = y; VY[e] = vy; AIR[e] = air; BUF[e] = buf;
