@@ -11,6 +11,7 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationHumanoidTracks } from "@pix
 import type { VRMAnimation } from "@pixiv/three-vrm-animation";
 import { TRIANGULOS_MAX } from "./avatares-politica.ts";
 import { promedioColor } from "./cuerpo-vr.ts";
+import { materialAvatar } from "./avatar-material.ts";
 
 /** U13: one mesh's "aa" (mouth open) morph target, kept aside before `sinFormas` drops every shape — the other 15
  * (visemes for e/i/o/u and the blink) stay dropped; only this one may come back, and only while needed. */
@@ -68,8 +69,7 @@ function aLambert(escena: THREE.Object3D): void {
     const cambiar = (viejo: THREE.Material) => {
       let nuevo = hechos.get(viejo);
       if (!nuevo) {
-        const b = viejo as THREE.MeshBasicMaterial;
-        nuevo = new THREE.MeshLambertMaterial({ map: b.map ?? null, color: b.color ?? 0xffffff, transparent: b.transparent, opacity: b.opacity, alphaTest: b.alphaTest, side: b.side, name: b.name });
+        nuevo = materialAvatar(viejo);
         hechos.set(viejo, nuevo);
         viejo.dispose();
       }
