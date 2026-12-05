@@ -202,7 +202,7 @@ test("S12: `llamadas` and `esperar_llamada` are in the bridge's list with plain-
   const m = await mundoCompleto();
   try {
     const nombres = m.puente.herramientas().map((h) => h.name);
-    assert.deepEqual(nombres.slice(-3), ["llamadas", "esperar_llamada", "gesto"]);
+    assert.deepEqual(nombres.slice(-5, -2), ["llamadas", "esperar_llamada", "gesto"]);
     const e = m.herr("esperar_llamada");
     assert.deepEqual(e.inputSchema.properties.segundos, { type: "integer", minimum: 1, maximum: 25, description: e.inputSchema.properties.segundos.description });
     assert.deepEqual(e.inputSchema.required, []);

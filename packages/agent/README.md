@@ -19,7 +19,7 @@ steps after this one (senses and catalog verbs, the brain and its puente, gestur
 
 - **Does not:** Run code a model writes, keep the key anywhere but its environment, build when the world says no (api.puede), remember people beyond 5 minutes of conversation in memory.
 - **Depends on:** core, schema, ecs, sim, net, feature, client, instance (rule: `tools/layers.json`)
-- **Tested by:** `test/agente.test.ts`, `test/cerebro.test.ts`, `test/puerta.test.ts`, `test/mcp-mundo.test.ts`, `test/mcp-anotaciones.test.ts`, `test/mcp-estructurado.test.ts`, `test/puente-org.test.ts`, `test/puente-sin-node.test.ts`
+- **Tested by:** `test/agente.test.ts`, `test/cerebro.test.ts`, `test/puerta.test.ts`, `test/mcp-mundo.test.ts`, `test/mcp-seguir.test.ts`, `test/mcp-anotaciones.test.ts`, `test/mcp-estructurado.test.ts`, `test/puente-org.test.ts`, `test/puente-sin-node.test.ts`
 - **Main API:** `Cuerpo` (`irA`, `seguir`, `parar`, `decir`, `gesto`, `hacer`, `cercanos`, `cosas`, `sentidos`, `alOir`, `paso`), `Guion`, `Mente`, `Obra` (the build verbs, shared), `cerebroClaude`, `cerebroEco`, `Topes`, `validarHabitante`, `leerHabitantes`; outside agents: `llave.ts` (`nuevaPareja`, `firmarBillete`, `clavePublica`), `mcp.ts` (`ServidorMcp`), `mcp-esquemas.ts` (the `outputSchema` of `mirar` and `oir`), `mcp-mundo.ts` (`PuenteMundo`), `pase-org.ts` (`pedirPaseToken`, `pedirPaseFirmado`), `pase-org-clave.ts` (`pedirPaseHttp`, Node), `puente-neutral.ts` (the bridge for hosts without Node)
 
 ## Outside agents: one door (numinia-archive ADR-080; backlog M26, first slice)
@@ -94,7 +94,7 @@ mcp_servers:
    feature `llamar` (else they say so) and both tell the world the brain is **attentive**: intent `ia.atenta`, at most one
    every 5 s, and the AI's public card shows `atenta: true` for 90 s after the last one. `gesto` {tipo: saludar|asentir|pensar|señalar} plays a move of the world's `gestos` feature (everyone within 30 m sees it;
    only `saludar` has a clip of its own, the others use the nearest one and stop by themselves — table in `gesto-ia.ts`),
-   and `mirar` adds «En tu burbuja: …» (who is inside the AI's bubble, from the `burbuja` events). People's text comes back only inside `<material fiable="no">`. Limits: 40 m from its
+   and `mirar` adds «En tu burbuja: …» (who is inside the AI's bubble, from the `burbuja` events). `seguir` {persona, distancia? 1–5 m, default 2} keeps company with a person (the body walks after them like anyone's, staying that far, until `parar` or `ir_a`; somebody it cannot see within 20 m is refused with a hint to `mirar`); `parar` stands still. People's text comes back only inside `<material fiable="no">`. Limits: 40 m from its
    body, 12 changes per 10 s; the server checks everything again. Logs go to stderr; stdout is only the protocol.
 
 Try it without Hermes: pipe JSON-RPC lines into the bridge, e.g.
