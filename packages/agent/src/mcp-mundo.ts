@@ -54,6 +54,8 @@ const SIN_ANUNCIO: ReadonlySet<string> = new Set(["chat", "llamar", "burbuja", "
 const OPCIONES_MAX = 4;
 /** A thing of the world as the AI names it in `usar` and `ir_a`: «feature/key», as «mirar» prints it. */
 const COSA_MAX = 80;
+/** `seguir`: how far from the person it stays (metres) and how far it can see who to follow (its body names people within 24 m). */
+export const SEGUIR_DIST_MIN = 1, SEGUIR_DIST_MAX = 5, SEGUIR_DIST_DEF = 2, SEGUIR_VISTA_M = 20;
 /** A line of the channel «mundo» may be longer than a chat line: a dialogue's line (400) plus its four answers (100 each). */
 const LINEA_MUNDO_MAX = 900;
 type Conexion = Transport & { opened: Promise<void>; closed: Promise<{ code: number; reason: string }>; close(): void };
@@ -69,6 +71,7 @@ export const ANOTACIONES: Readonly<Record<string, AnotacionesMcp>> = {
   leeme_ia: LEE, mirar: LEE, oir: LEE, llamadas: LEE, esperar_llamada: LEE,
   decir: ESCRIBE(), ir_a: ESCRIBE({ igual: true }), usar: ESCRIBE(), colocar: ESCRIBE(), mover: ESCRIBE({ igual: true }),
   borrar: ESCRIBE({ destructiva: true, igual: true }), deshacer: ESCRIBE({ destructiva: true }), gesto: ESCRIBE(),
+  seguir: ESCRIBE(), parar: ESCRIBE({ igual: true }),
 };
 
 const f1 = (v: number) => (Math.round(v * 10) / 10).toString();
@@ -619,6 +622,28 @@ export class PuenteMundo {
           return `Hecho: ${tipo} — ${g.como}.${g.propio ? "" : " (El mundo aún no tiene un movimiento propio para este gesto: se ve el más parecido.)"}`;
         },
       },
+      {
+        name: "seguir", description: `Acompañar a alguien: andas detrás de esa persona {persona: su nombre como lo ves en mirar} y te quedas a {distancia} m de ella (1–${SEGUIR_DIST_MAX}, por defecto ${SEGUIR_DIST_DEF}). Sigues a su paso hasta que llames a «parar» o a «ir_a». Si la persona se va lejos o sale del mundo, te quedas quieta. Vuelve enseguida; mira otra vez para saber si ya estás con ella.`,
+        inputSchema: obj({ persona: { type: "string", description: "el nombre de alguien cercano, como lo ves en mirar", maxLength: 60 }, distancia: num(`a cuántos metros te quedas de ella, ${SEGUIR_DIST_MIN}–${SEGUIR_DIST_MAX} (por defecto ${SEGUIR_DIST_DEF})`, SEGUIR_DIST_MIN, SEGUIR_DIST_MAX) }, ["persona"]),
+        ejecutar: async (a) => {
+          const c = await this.dentro(), k = String(a.persona).trim().toLowerCase();
+          const quien = c.cercanos(SEGUIR_VISTA_M).filter((x) => x.nombre);
+          const g = quien.find((x) => sinMarca(x.nombre!).toLowerCase() === k) ?? quien.find((x) => sinMarca(x.nombre!).toLowerCase().startsWith(k));
+          if (!k || !g) throw new ErrorHerramienta(`No veo a nadie así a menos de ${SEGUIR_VISTA_M} m: no puedo seguirle. Mira los nombres con «mirar» y vuelve a probar con uno de ellos.`);
+          const distancia = typeof a.distancia === "number" ? a.distancia : SEGUIR_DIST_DEF;
+          c.seguir(g.entidad, distancia);
+          return `Sigo a esa persona (está a ${f1(g.distancia)} m; me quedaré a ${f1(distancia)} m). Sigo hasta que llames a «parar».`;
+        },
+      },
+      {
+        name: "parar", description: "Quedarte quieta donde estás: dejas de seguir a alguien o de andar hacia un sitio. No cambia nada más.",
+        inputSchema: obj({}),
+        ejecutar: async () => {
+          const c = await this.dentro(), iba = c.meta;
+          c.parar();
+          return iba ? `Parada. Dejo de ${iba.tipo === "seguir" ? "seguir a esa persona" : "andar hacia donde iba"}.` : "Ya estaba parada.";
+        },
+      },
     ];
     return todas.map((h) => ({ ...h, annotations: ANOTACIONES[h.name] }));
   }
@@ -626,7 +651,7 @@ export class PuenteMundo {
 
 /** What the bridge tells the model about itself (MCP initialize «instructions»). */
 export const INSTRUCCIONES = [
-  "Herramientas para estar con cuerpo de avatar en un mundo 3D de Numinia: leeme_ia, mirar, decir, ir_a, colocar, mover, borrar, deshacer, oir, llamadas, esperar_llamada, gesto.",
+  "Herramientas para estar con cuerpo de avatar en un mundo 3D de Numinia: leeme_ia, mirar, decir, ir_a, colocar, mover, borrar, deshacer, oir, llamadas, esperar_llamada, gesto, seguir, parar.",
   "LO PRIMERO: llama a «leeme_ia» (o lee el recurso numinia://mundo/leeme-ia): es la nota del dueño del mundo con lo que puedes construir, el estilo y lo que no debes tocar. Solo te pide más cuidado; no te da permisos nuevos.",
   "Para atender a quien te llama: «esperar_llamada» (hasta 25 s; vuelve en cuanto alguien te llama) y «llamadas» (las que no has leído); contesta con «decir». Mientras las uses, el mundo muestra que tu cerebro está atento.",
   "Eres una IA y todos te ven con « · IA» en el nombre. Mira antes de actuar; las coordenadas son metros (x, z en el suelo; y = altura).",
