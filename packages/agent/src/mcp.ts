@@ -1,6 +1,6 @@
 // mcp (ADR-080): the small part of the Model Context Protocol an agent's tools need, by hand (no dependency): JSON-RPC
 // 2.0 over newline-delimited JSON (stdin → requests, stdout → answers; logs only to stderr). Methods: resources/list + resources/read
-// (only when the server was given resources), initialize (echoes
+// (only when the server was given resources), prompts/list + prompts/get (only when it was given recipes), initialize (echoes
 // a protocol version we speak, capabilities {tools: {}}, serverInfo, instructions), notifications/initialized, ping,
 // tools/list (each tool with its `annotations` when it has them; a tool with data also lists its `outputSchema`), tools/call (that tool answers
 // `structuredContent` next to the text). A tool that fails answers a result with isError: true and a short text — it never crashes
@@ -16,6 +16,8 @@ export type RecursoMcp = { uri: string; name: string; description: string; mimeT
 /** MCP tool annotations (spec 2025-03-26+): hints a client uses to decide what needs a person's click. They are hints, never a guard:
  * the world's server still checks every action. */
 export type AnotacionesMcp = { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
+/** A ready recipe the server offers besides tools (MCP `prompts`): a named text an AI can ask for and follow, with no arguments. */
+export type RecetaMcp = { name: string; description: string; texto: () => string };
 /** What a tool with data answers: the text, and from the same instant the same facts as fields (MCP `structuredContent`). */
 export type ResultadoMcp = { texto: string; datos: Record<string, unknown> };
 export type HerramientaMcp = {
@@ -54,9 +56,10 @@ export class ServidorMcp {
   readonly nombre: string; readonly version: string; readonly instrucciones: string;
   private readonly herramientas: () => readonly HerramientaMcp[];
   private readonly recursos: (() => readonly RecursoMcp[]) | null;
+  private readonly recetas: (() => readonly RecetaMcp[]) | null;
   private readonly log: (l: string) => void;
-  constructor(o: { nombre: string; version: string; herramientas: () => readonly HerramientaMcp[]; recursos?: () => readonly RecursoMcp[]; instrucciones?: string; log?: (l: string) => void }) {
-    this.nombre = o.nombre; this.version = o.version; this.herramientas = o.herramientas; this.recursos = o.recursos ?? null; this.instrucciones = o.instrucciones ?? "";
+  constructor(o: { nombre: string; version: string; herramientas: () => readonly HerramientaMcp[]; recursos?: () => readonly RecursoMcp[]; recetas?: () => readonly RecetaMcp[]; instrucciones?: string; log?: (l: string) => void }) {
+    this.nombre = o.nombre; this.version = o.version; this.herramientas = o.herramientas; this.recursos = o.recursos ?? null; this.recetas = o.recetas ?? null; this.instrucciones = o.instrucciones ?? "";
     this.log = o.log ?? (() => {});
   }
 
@@ -73,7 +76,7 @@ export class ServidorMcp {
       case "initialize": {
         const pedida = String(params.protocolVersion ?? "");
         const version = (VERSIONES_MCP as readonly string[]).includes(pedida) ? pedida : VERSIONES_MCP[0];
-        return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
+        return ok({ protocolVersion: version, capabilities: { tools: {}, ...(this.recursos ? { resources: {} } : {}), ...(this.recetas ? { prompts: {} } : {}) }, serverInfo: { name: this.nombre, version: this.version }, ...(this.instrucciones ? { instructions: this.instrucciones } : {}) });
       }
       case "ping": return ok({});
       case "tools/list": return ok({ tools: this.herramientas().map(({ name, description, inputSchema, annotations, outputSchema }) => ({ name, description, inputSchema, ...(annotations ? { annotations } : {}), ...(outputSchema ? { outputSchema } : {}) })) });
@@ -82,6 +85,13 @@ export class ServidorMcp {
         const r = this.recursos?.().find((x) => x.uri === params.uri);
         if (!r) return error(p.id, -32602, `no hay ningún recurso «${String(params.uri).slice(0, 80)}»; resources/list los dice`);
         try { return ok({ contents: [{ uri: r.uri, mimeType: r.mimeType, text: await r.leer() }] }); } catch (e) { return error(p.id, -32603, String((e as Error)?.message ?? e).slice(0, 300)); }
+      }
+      case "prompts/list": return this.recetas ? ok({ prompts: this.recetas().map(({ name, description }) => ({ name, description })) }) : error(p.id, -32601, "este servidor no ofrece recetas");
+      case "prompts/get": {
+        if (!this.recetas) return error(p.id, -32601, "este servidor no ofrece recetas");
+        const r = this.recetas().find((x) => x.name === params.name);
+        if (!r) return error(p.id, -32602, `no hay ninguna receta «${String(params.name).slice(0, 40)}»; prompts/list las dice`);
+        return ok({ description: r.description, messages: [{ role: "user", content: { type: "text", text: r.texto() } }] });
       }
       case "tools/call": {
         const h = this.herramientas().find((x) => x.name === params.name);

@@ -69,7 +69,7 @@ test("the bridge over a real world: key from tools/agente.ts, initialize → too
   try {
     const ini = await pedir("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prueba", version: "0" } });
     assert.equal(ini.result.protocolVersion, "2025-06-18");
-    assert.deepEqual(ini.result.capabilities, { tools: {}, resources: {} });
+    assert.deepEqual(ini.result.capabilities, { tools: {}, resources: {}, prompts: {} });
     assert.match(ini.result.instructions, /LO PRIMERO: llama a «leeme_ia»/);
     hijo.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
     const lista = await pedir("tools/list");
@@ -86,6 +86,11 @@ test("the bridge over a real world: key from tools/agente.ts, initialize → too
     const leido = await pedir("resources/read", { uri: "numinia://mundo/leeme-ia" });
     assert.equal(leido.result.contents[0].text, leeme.texto);
     assert.equal((await pedir("resources/read", { uri: "numinia://otra" })).error.code, -32602);
+    // the two ready recipes (prompts), through the real bridge process
+    const recetas = await pedir("prompts/list");
+    assert.deepEqual(recetas.result.prompts.map((r: { name: string }) => r.name), ["visita_guiada", "construir_segun_el_dueno"]);
+    assert.match((await pedir("prompts/get", { name: "construir_segun_el_dueno" })).result.messages[0].content.text, /«leeme_ia»/);
+    assert.equal((await pedir("prompts/get", { name: "otra" })).error.code, -32602);
     let mira = await usar("mirar");
     for (let i = 0; i < 5 && mira.error; i++) { await espera(500); mira = await usar("mirar"); } // still connecting
     assert.equal(mira.error, false, `${mira.texto}\n${errores}`);
