@@ -87,6 +87,11 @@ test("GLB check: the house block passes; every broken variant is refused with it
   assert.equal(comprobarFichero("png", BLOQUE).ok, false);
   assert.equal(comprobarFichero("vrm", BLOQUE).ok, false);
   assert.equal(comprobarFichero("exe", BLOQUE).ok, false);
+  // a name inherited from Object is not a kind of file (it never reaches a magic check by the back door)
+  for (const t of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    const r = comprobarFichero(t, BLOQUE);
+    assert.ok(!r.ok && r.issues[0].path === "tipo", `${t}: ${JSON.stringify(r)}`);
+  }
 });
 
 test("limits.json publishes the upload caps the code enforces (upload_max_<kind>, upload_total_max)", () => {

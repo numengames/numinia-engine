@@ -52,7 +52,7 @@ export function leerMeta(ruta = META): Record<string, Meta> {
   return JSON.parse(readFileSync(ruta, "utf8")) as Record<string, Meta>;
 }
 
-const celda = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+const celda = (s: string) => s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /** The markdown a given scan + metadata produce (deterministic). */
 export function generar(lecturas: Lectura[], meta: Record<string, Meta>): string {
