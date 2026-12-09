@@ -95,7 +95,7 @@ export function comprobarFichero(tipo: string, b: Uint8Array): Result<{ tipo: st
     if (tipo === "vrm" && !ext.VRM && !ext.VRMC_vrm) return fail("vrm.extensions", "es un .glb sin la extensión VRM: no es un avatar VRM");
   } else {
     const magia = MAGIA_DE.get(tipo);
-    if (!magia || !magia(b)) return fail("magic", `los primeros bytes no son los de un .${tipo}: ¿es otro tipo de fichero con la extensión cambiada?`);
+    if (typeof magia !== "function" || !magia(b)) return fail("magic", `los primeros bytes no son los de un .${tipo}: ¿es otro tipo de fichero con la extensión cambiada?`);
   }
   return { ok: true, value: { tipo, bytes: b.length } };
 }
