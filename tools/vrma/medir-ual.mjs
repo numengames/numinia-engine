@@ -1,13 +1,13 @@
 // Measures every clip of a Quaternius Universal Animation Library .glb (CC0) with plain forward kinematics (no browser, no GPU):
 // the ground speed of the planted foot (what the loop is made to travel at), cadence, hip and head bounce, arm swing, and whether
 // both feet ever leave the ground (a flight phase). Used to pick the walk clip (docs/extender/andar.md).
-// Run: node tools/vrma/medir-ual.mjs <file.glb> [regex of clip names, default all] [--json]
+// Run: node tools/vrma/medir-ual.mjs <file.glb> [part of the clip names, «a|b» for either; default all] [--json]
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const [, , ruta, filtro = ".", ...resto] = process.argv;
-if (!ruta) { console.error("usage: node tools/vrma/medir-ual.mjs <file.glb> [regex] [--json]"); process.exit(2); }
+if (!ruta) { console.error("usage: node tools/vrma/medir-ual.mjs <file.glb> [name part] [--json]"); process.exit(2); }
 const comoJson = resto.includes("--json");
 
 // the images are not needed to pose a skeleton (and node has no image decoder): drop them from the file before parsing
@@ -34,7 +34,7 @@ const hips = cual("pelvis", "Hips", "hips"), cab = cual("Head", "head"), pies = 
 const bolas = [huesos["ball_l"] ?? pies[0], huesos["ball_r"] ?? pies[1]];
 gltf.scene.updateMatrixWorld(true);
 const v = new THREE.Vector3(), rango = (a) => Math.max(...a) - Math.min(...a);
-const re = new RegExp(filtro, "i");
+const re = { test: (nombre) => filtro === "." || filtro.toLowerCase().split("|").some((p) => nombre.toLowerCase().includes(p)) }; // plain text, «a|b» = either
 const salida = [];
 for (const clip of gltf.animations) {
   if (!re.test(clip.name)) continue;

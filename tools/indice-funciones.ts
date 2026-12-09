@@ -20,7 +20,7 @@ export function primeraFrase(t: string, max = 160): string {
   for (const s of una.match(/.+?(?:\.(?=\s|$)|$)/g) ?? [una]) { f = f ? `${f} ${s.trim()}` : s.trim(); if (f.length >= 50) break; }
   return f.length <= max ? f : `${f.slice(0, max - 1).trimEnd()}…`;
 }
-const celda = (t: string) => t.replace(/\|/g, "\\|");
+const celda = (t: string) => t.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 
 /** The extender page of a piece: docs/extender/<id>.md, else the first page that names `features/<id>/` in its opening lines. */
 export function docDe(raiz: string, carpeta: string): string {

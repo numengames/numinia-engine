@@ -83,7 +83,7 @@ const MAGIAS: Record<string, (b: Uint8Array) => boolean> = {
 /** Do these bytes look like a file of this kind? Models are read whole (comprobarGlb; a .vrm must also carry its
  * VRM extension); the rest by their first bytes. Never throws. */
 export function comprobarFichero(tipo: string, b: Uint8Array): Result<{ tipo: string; bytes: number }> {
-  if (!TIPOS[tipo]) return fail("tipo", `.${tipo} no es un tipo admitido (${Object.keys(TIPOS).join(", ")})`);
+  if (!Object.prototype.hasOwnProperty.call(TIPOS, tipo)) return fail("tipo", `.${tipo} no es un tipo admitido (${Object.keys(TIPOS).join(", ")})`);
   if (b.length === 0) return fail("bytes", "el fichero está vacío");
   if (b.length > topeBytes(tipo)) return fail("bytes", `pasa de ${TOPES_MB[tipo]} MB, el tope para .${tipo}`);
   if (tipo === "trazo") {
@@ -94,7 +94,7 @@ export function comprobarFichero(tipo: string, b: Uint8Array): Result<{ tipo: st
     if (!g.ok) return { ok: false, issues: g.issues };
     const ext = (g.value.json.extensions ?? {}) as Record<string, unknown>;
     if (tipo === "vrm" && !ext.VRM && !ext.VRMC_vrm) return fail("vrm.extensions", "es un .glb sin la extensión VRM: no es un avatar VRM");
-  } else if (!MAGIAS[tipo](b)) {
+  } else if (!Object.prototype.hasOwnProperty.call(MAGIAS, tipo) || !MAGIAS[tipo](b)) {
     return fail("magic", `los primeros bytes no son los de un .${tipo}: ¿es otro tipo de fichero con la extensión cambiada?`);
   }
   return { ok: true, value: { tipo, bytes: b.length } };

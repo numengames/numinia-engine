@@ -110,7 +110,7 @@ try {
   // ---- phone ----
   const m = await abrir({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, SP);
   await abrirPanel(m, true);
-  await m.locator("#cable-decir-texto").fill(FRASE.replace("círculo", "círculo"));
+  await m.locator("#cable-decir-texto").fill(FRASE);
   await m.locator("#cable-decir-boton").tap().catch(async () => { await m.locator("#cable-decir-boton").click(); });
   await m.waitForSelector("#cable-decir-propuesta:not([hidden])", { timeout: 15000 }).catch(() => {});
   const med = await m.evaluate(() => { const r = document.getElementById("cable-decir")?.getBoundingClientRect(); const bs = [...document.querySelectorAll("#cable-decir button")].filter((b) => b.offsetParent).map((b) => { const q = b.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height)]; }); return { ancho: Math.round(r?.width ?? 0), scrollW: document.documentElement.scrollWidth, botones: bs }; });
