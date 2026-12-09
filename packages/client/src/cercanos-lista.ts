@@ -26,6 +26,8 @@ export type Fila = {
   texto: string;
   /** The entity of a person or an AI (marker id `p<entity>`); null for anything else. */
   quien: number | null;
+  /** The marker's own detail (what the map shows when it is chosen: an AI's card says «Es una IA…»); empty when it has none. */
+  detalle: string;
   acciones: AccionFila[];
 };
 
@@ -55,7 +57,7 @@ export function filasCercanas(ms: readonly Marcador[], yo: { x: number; z: numbe
     const tipoNombre = reg.tipo(m.tipo).nombre;
     const quien = quienDeMarcador(m);
     return {
-      id: m.id, nombre: m.nombre, tipo: m.tipo, tipoNombre, d, lado: l, quien,
+      id: m.id, nombre: m.nombre, tipo: m.tipo, tipoNombre, d, lado: l, quien, detalle: typeof m.detalle === "string" ? m.detalle : "",
       texto: `${m.nombre} (${tipoNombre}), ${d < AQUI_M ? l : `${distancia(d)}, ${l}`}`,
       acciones: quien !== null ? ["saludar", "destino"] : ["destino"],
     };
@@ -65,5 +67,5 @@ export function filasCercanas(ms: readonly Marcador[], yo: { x: number; z: numbe
 /** What the list says, as one string: the same string = nothing is rewritten (phones stay cool). The destination's id is part
  * of it because the «Marcar destino» buttons say whether they are pressed. */
 export function firmaFilas(f: readonly Fila[], destino: string | null = null): string {
-  return `${destino ?? ""}\n${f.map((x) => `${x.id}|${x.texto}|${x.acciones.join(",")}`).join("\n")}`;
+  return `${destino ?? ""}\n${f.map((x) => `${x.id}|${x.texto}|${x.detalle}|${x.acciones.join(",")}`).join("\n")}`;
 }

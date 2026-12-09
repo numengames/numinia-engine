@@ -79,7 +79,7 @@ A world saved by the first version kept the code in clear under `c:<id>`. On loa
 ## Words
 Refusals come from `features/cerradura/textos.ts:textoCerradura` (English and Spanish, the world's `idioma`; omitted = Spanish;
 unknown = English), same convention as `contadores/textos.ts`. `crearCerradura({ idioma })` takes the language;
-`features/mundo.ts` does not pass it yet, so every world reads Spanish today.
+`conMundo(…, { idioma })` (called by `packages/server/src/main.ts` with the `idioma` of the world's `aventura/ficha.json`, English when absent) hands it to the lock and to the counters. A caller that gives no language keeps the house parts (Spanish).
 
 ## Events and state
 - `abierta {id, evento}` only to who opened it (announce «Se abre.», sound `exito`; English in `packages/feature/src/avisos-en.ts`).

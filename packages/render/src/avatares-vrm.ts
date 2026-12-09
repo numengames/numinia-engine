@@ -495,7 +495,14 @@ export function ajustarPies(c: Copia, aj: Ajuste, o: { raizY: number; superficie
         const su = h.getNormalizedBoneNode(`${nombre}UpperLeg` as "leftUpperLeg"), inf = h.getNormalizedBoneNode(`${nombre}LowerLeg` as "leftLowerLeg"), pi = h.getNormalizedBoneNode(`${nombre}Foot` as "leftFoot"), cad = h.getNormalizedBoneNode("hips");
         if (!su || !inf || !pi || !cad) continue;
         _arriba.set(0, 1, 0).applyQuaternion(_qh.copy(cad.quaternion).invert());
-        if (bajarCadera({ superior: su, inferior: inf, pie: pi }, _arriba, Math.min(falta, o.max), e)) aj.pies[lado] += Math.min(falta, o.max);
+        const yAntes = (pi.updateWorldMatrix(true, false), _pp.setFromMatrixPosition(pi.matrixWorld).y);
+        const pedido = Math.min(falta, o.max);
+        if (bajarCadera({ superior: su, inferior: inf, pie: pi }, _arriba, pedido, e)) {
+          aj.pies[lado] += pedido;
+          // a short leg's knee stops at its limit before the ankle is where it was asked: what it did not bring up (the sole would stay in the tread's edge) the body does
+          su.updateWorldMatrix(true, true);
+          cuerpo += Math.max(0, falta - Math.max(0, _pp.setFromMatrixPosition(pi.matrixWorld).y - yAntes));
+        } else cuerpo += falta;
       } else if (falta > 0) cuerpo += falta;
     }
     cambio = true;

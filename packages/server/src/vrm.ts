@@ -1,6 +1,7 @@
 // vrm (J1): read a VRM (or any GLB) without three.js — its version, licence fields, triangles — and say whether the
 // house library may take it. Used by tools/avatares-catalogo.ts and the tests; uploads of avatars (H10) can reuse it.
 // Validation returns Result with error paths; it never throws.
+import { explicarJson } from "../../core/src/index.ts";
 import type { Issue, Result } from "../../core/src/index.ts";
 
 /** Same number as the page refuses at runtime (packages/render/src/avatares-politica.ts TRIANGULOS_MAX). */
@@ -21,8 +22,9 @@ export function leerGlb(bytes: Uint8Array): Result<Json> {
   if (dv.getUint32(0, true) !== 0x46546c67) return { ok: false, issues: [{ path: "glb.magic", message: "no empieza por «glTF»: no es un .glb/.vrm binario" }] };
   const len = dv.getUint32(12, true), type = dv.getUint32(16, true);
   if (type !== 0x4e4f534a || 20 + len > bytes.length) return { ok: false, issues: [{ path: "glb.json", message: "el primer trozo no es el JSON del glTF" }] };
-  try { return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as Json }; }
-  catch (e) { issues.push({ path: "glb.json", message: `JSON roto: ${(e as Error).message}` }); return { ok: false, issues }; }
+  const texto = new TextDecoder().decode(bytes.subarray(20, 20 + len));
+  try { return { ok: true, value: JSON.parse(texto) as Json }; }
+  catch (e) { issues.push({ path: "glb.json", message: `JSON roto: ${explicarJson(texto, e)}` }); return { ok: false, issues }; }
 }
 
 export function infoVrm(bytes: Uint8Array): Result<InfoVrm> {
@@ -78,6 +80,17 @@ export function licenciaDeVrm(info: InfoVrm): LicenciaMundo | null {
   return null;
 }
 
+/** AVL1: may this uploaded .vrm stay on the server? The same file checks the page runs before it uploads, now also on the
+ * server (a page can be skipped: the PUT is what stores the file). A VRM, at most `max` triangles, whose own licence says CC0
+ * or CC BY (a world may carry both: it lists the CC BY ones with their credit in entorno/avatares.json) and that allows commercial
+ * use (and, in VRM 1.0, redistribution). Every problem says how to fix it. Never throws. */
+export function revisarVrmSubido(info: InfoVrm, max = TRIANGULOS_MAX_VRM): Issue[] {
+  const propia = licenciaDeVrm(info);
+  const out = revisarAvatarDelMundo(info, propia ?? "CC0", max).filter((i) => i.path !== "meta.license");
+  if (!propia) out.push({ path: "meta.license", message: `licencia «${info.licencia.nombre || info.licencia.url || "ninguna"}» dentro del fichero: solo se aceptan avatares CC0 o CC BY. Pon en los metadatos del VRM (VRM 0.x: licenseName «CC0»; VRM 1.0: otherLicenseUrl con la escritura de Creative Commons) la licencia real, o elige un avatar CC0` });
+  return out;
+}
+
 /** May a world carry this avatar? A VRM, at most `max` triangles, whose own licence is CC0 or CC BY and is the one the
  * world declares (a CC BY file cannot be listed as CC0: that would be relicensing it), and that allows commercial use. */
 export function revisarAvatarDelMundo(info: InfoVrm, declarada: LicenciaMundo, max = TRIANGULOS_MAX_VRM): Issue[] {
@@ -90,4 +103,22 @@ export function revisarAvatarDelMundo(info: InfoVrm, declarada: LicenciaMundo, m
   if (!info.licencia.comercial) out.push({ path: info.version === "1" ? "meta.commercialUsage" : "meta.commercialUssageName", message: "el propio fichero no permite el uso comercial" });
   if (info.version === "1" && info.licencia.redistribuir !== true) out.push({ path: "meta.allowRedistribution", message: "el propio fichero no permite redistribuirlo (allowRedistribution)" });
   return out;
+}
+
+/** AVL2/AVL3: the reason given for a loose CC BY file as one's own avatar. The server sends the Spanish text in its refusal
+ * event; the page (apps/plaza/avatar.ts) shows the same sentence BEFORE uploading, in the person's language: the English one. */
+export const MOTIVO_CC_BY_PROPIO = "ese avatar es CC BY y el mundo no lo lista: tu avatar propio tiene que ser CC0 (o que el mundo lo añada en avatares.json)";
+export const MOTIVO_CC_BY_PROPIO_EN = "that avatar is CC BY and the world does not list it: your own avatar has to be CC0 (or the world adds it in avatares.json)";
+
+/** AVL2: may this uploaded .vrm be somebody's OWN avatar (`avatar.elegir`, tipo «subido»)? A person's own avatar stays CC0 (the
+ * page asks the same). The one exception is a file the WORLD lists in entorno/avatares.json (`delMundo`: the world checked it at
+ * start and shows its credit beside it), which may be CC BY. A CC BY file that is merely uploaded is not that: nobody shows its
+ * credit when you walk by. Returns null = fine, or why not (short, it travels in an event of at most 160 bytes). Never throws. */
+export function motivoAvatarPropio(info: Result<InfoVrm>, delMundo: boolean): string | null {
+  if (delMundo) return null;
+  const corto = (t: string) => { const c = [...t]; while (new TextEncoder().encode(c.join("")).length > 150) c.pop(); return c.join(""); };
+  if (!info.ok) return corto(`no se puede leer ese avatar: ${info.issues[0]?.message ?? "fichero roto"}`);
+  if (licenciaDeVrm(info.value) === "CC-BY") return MOTIVO_CC_BY_PROPIO;
+  const problemas = revisarAvatar(info.value);
+  return problemas.length ? corto(`ese avatar no vale como tuyo: ${problemas[0].message}`) : null;
 }

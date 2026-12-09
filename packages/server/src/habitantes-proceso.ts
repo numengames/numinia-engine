@@ -79,6 +79,7 @@ export function entornoDelHijo(env: Env, plan: { aventura: string; url: string }
   hijo.STATS_MS = env.MOTOR_HABITANTES_STATS_MS ?? "300000"; // the child's own «[habitantes] dentro N de M» line: every 5 min, like the unit
   hijo.MOTOR_URL = plan.url;
   hijo.AVENTURA_DIR = plan.aventura;
+  if (env.MOTOR_MUNDO) hijo.HABITANTES_ESTADO = join(env.MOTOR_MUNDO, "estado"); // IA5: where the daily turns are counted (the world's folder, never zipped)
   hijo.MOTOR_AGENTES_SECRET = secreto;
   return hijo;
 }

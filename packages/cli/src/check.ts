@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { explicarJson } from "../../core/src/index.ts";
 
 export type CheckIssue = { path: string; message: string };
 export type CheckResult = { schema: "numinia-engine/check@1"; folder: string; files: number; manifests: number; assets: number; issues: CheckIssue[] };
@@ -63,7 +64,8 @@ export function checkFolder(folder: string, cwd = process.cwd()): CheckResult {
   let manifests = 0;
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     let j: unknown;
-    try { j = JSON.parse(readFileSync(f, "utf8")); } catch (e) { bad(f, `invalid JSON: ${(e as Error).message}`); continue; }
+    const texto = readFileSync(f, "utf8");
+    try { j = JSON.parse(texto); } catch (e) { bad(f, `invalid JSON: ${explicarJson(texto, e)}`); continue; }
     const schema = (j as { schema?: unknown } | null)?.schema;
     if (schema === undefined) continue; // plain data: parsing is all we ask
     if (typeof schema !== "string" || !/^numinia-engine\/[a-z0-9-]+@\d+$/.test(schema)) { bad(f, `"schema" must look like numinia-engine/<name>@<version>, got ${JSON.stringify(schema)}`); continue; }

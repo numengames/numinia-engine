@@ -1,6 +1,6 @@
 // e2e leg (pesca v2): fishing in a real browser. Tab A waits for the spot's card («lugar: Estanque de la plaza»), walks
 // onto the boardwalk the lazy 3D chunk built (view.pesca.sitio().pantalan), the prompt says «E: pescar», E casts: the HUD
-// appears, the chunk draws one angler; the server bites inside 3-12 s (phase «picada»); A holds F to hook and then plays
+// appears, the chunk draws one angler; the server bites inside 3-12 s (phase «picada»); A holds E to hook and then plays
 // the one-button fight from the page (rest past 70 % tension, reel again under 45 %) until it ends; a fish of the table lands
 // in the basket (estado().ultimo, cesta.peces ≥ 1), «Has pescado» is announced, the HUD shows «¡Pescado!» with the fish,
 // its size and «En tu cesta: 1», and the fish is drawn in A's hand (contar().enMano) — in tab B too (another guest 10 m
@@ -117,13 +117,13 @@ try {
       if (document.querySelector(".bolsa-mas")) w.chip = true;
     }, 50);
   });
-  // 4. hook with F, then the one-button fight from the page, watching the bars as a person would
-  await a.keyboard.down("KeyF");
+  // 4. hook with E (keymap v1: «usar» = reel in; F is «watch a screen full screen»), then the one-button fight from the page, watching the bars as a person would
+  await a.keyboard.down("KeyE");
   await esperar(a, () => globalThis.__numinia.pesca.estado().fase === "pelea", null, 3000);
   out.pelea = await estado(a);
-  out.hudPelea = await ctl(a, () => ({ barras: !document.querySelector("#pesca-hud .barras").hidden, pulsado: document.getElementById("pesca-recoger").getAttribute("aria-pressed") }));
+  out.hudPelea = await ctl(a, () => ({ barras: !document.querySelector("#pesca-hud .barras").hidden, pulsado: document.getElementById("pesca-recoger").getAttribute("aria-pressed"), pista: document.querySelector("#pesca-hud .pista").textContent }));
   out.boya = await ctl(a, () => { const c = globalThis.__numinia.view.pesca.contar(); return { visible: c.boya, escala: c.boyaEscala }; }); // the gauge on my float, at the waterline
-  await a.keyboard.up("KeyF");
+  await a.keyboard.up("KeyE");
   // the fight runs in the page (60 ms polling); the photo is taken meanwhile so the fish does not slip while the shot is made
   const peleando = ctl(a, () => new Promise((res) => {
     const P = globalThis.__numinia.pesca, t = Date.now();
@@ -188,7 +188,7 @@ try {
   await fotoSiempre(a, "inventario-panel");
   const fila = out.panelInventario.find((x) => x.texto.includes(capturadoA ?? "?"));
   const inventarioOk = out.inventario.some((o) => o.tipo === "captura" && o.nombre === capturadoA && o.icono === "fish" && o.n >= 1 && !o.portado) && out.inventarioB === 0
-    && !!fila && fila.icono && !fila.boton && /pez · (común|rara|legendaria)/.test(fila.texto) && out.tituloInventario.some((t) => /Bolsa galáctica/.test(t))
+    && !!fila && fila.icono && !fila.boton && /pez · (común|rara|legendaria)/.test(fila.texto) && out.tituloInventario.some((t) => /^Bolsa/.test(t))
     && out.guardado.enMano && out.guardado.oculto && out.guardado.pulso && out.guardado.chip && out.guardado.hudGuardados === "1";
   out.v3 = { inventarioOk, nota: out.panel.nota };
   const peces = ["Carpa", "Trucha", "Lucio"];
@@ -196,9 +196,9 @@ try {
   const enMano = out.enMano.enMano.includes(yoA) && out.enManoB.enMano.includes(yoA) && out.enManoB.capturas.some((c) => c[0] === yoA && c[1] === out.despues.ultimo?.pez);
   const panel = out.panel.visible && /pescado/.test(out.panel.clase) && out.panel.titulo === "¡Pescado!" && out.panel.pez.startsWith(`🐟 ${out.despues.ultimo?.pez} · `) && /A tu Inventario/.test(out.panel.nota) && /guardado/.test(out.panel.clase);
   out.v2 = { enMano, panel, bLanzado: out.b.eventos.includes("lanzado") && out.b.eventos.includes("fin"), manoVaciaB: out.manoVaciaB };
-  ok = sitio.role === "lugar" && sitio.name === "Estanque de la plaza" && /^E: pescar$/.test(out.prompt) && out.hud.visible && /Esperando/.test(out.hud.texto) && out.hud.boton === "Recoger"
+  ok = sitio.role === "lugar" && sitio.name === "Estanque de la plaza" && /^E:? ?pescar$/.test(out.prompt) && out.hud.visible && /Esperando/.test(out.hud.texto) && out.hud.boton === "Recoger"
     && out.dibujo.cargado && out.dibujo.pescadores === 1 && out.dibujo.sitios === 1 && out.flotadores === 1
-    && out.esperaS >= 2.5 && out.esperaS <= 13 && enPicada.fase === "picada" && out.pelea.fase === "pelea" && peces.includes(out.pelea.pez) && out.hudPelea.barras && out.hudPelea.pulsado === "true" && out.boya.visible === true && out.boya.escala >= 0.8
+    && out.esperaS >= 2.5 && out.esperaS <= 13 && enPicada.fase === "picada" && out.pelea.fase === "pelea" && peces.includes(out.pelea.pez) && out.hudPelea.barras && out.hudPelea.pulsado === "true" && /^(Mantén E para recoger|Hold E to reel in) · Q /.test(out.hudPelea.pista) && out.boya.visible === true && out.boya.escala >= 0.8
     && !!out.despues.ultimo && peces.includes(out.despues.ultimo.pez) && out.despues.cesta.peces >= 1 && /^Has pescado: /.test(out.despues.aviso) && out.hudDespues === true
     && out.anuncio.some((t) => t.startsWith("captura: Has pescado: ")) && out.b.fase === "nada" && !out.b.eventos.some((e) => ["picada", "pelea", "tension", "captura"].includes(e)) && errors.length === 0
     && enMano && panel && out.v2.bLanzado && out.manoVaciaB

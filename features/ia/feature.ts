@@ -17,6 +17,10 @@ export const RESPONDE_BYTES = 160;
 /** `0x12…ab` is 9 bytes; room for a little more. */
 export const CARTERA_BYTES = 12;
 
+/** Bytes of the AI's name (the server's list is short; the mark « · IA» included) and of each language of its card's summary. */
+export const ALIAS_BYTES = 96;
+export const RESUMEN_BYTES = 320;
+
 const CAMPOS = {
   estado: { kind: "enum", values: ESTADOS, default: "activa" },
   comunidad: { kind: "text", maxBytes: RESPONDE_BYTES, default: "" },
@@ -26,6 +30,11 @@ const CAMPOS = {
   atenta: { kind: "bool", default: false },
   tamano: { kind: "enum", values: TAMANOS, default: "desconocido" }, // t_5096d6f4: the SIZE of the model behind it (never its name): the eyes and the card read it
   pensando: { kind: "bool", default: false }, // t_466efdb8: someone called it and it has not answered yet: the page draws a «thinking» orb over it and in the chat
+  // P4b (D11): its own card. `alias` = the name it has in the world (the server's, with the « · IA» mark): the card's name, data only. `resumen` / `resumenEn` = what the card says
+  // about it, composed by the server from closed words only (ficha.ts): that it is an AI, the model's class, what it can do. Appended at the end: the layout before them is unchanged.
+  alias: { kind: "text", maxBytes: ALIAS_BYTES, default: "" },
+  resumen: { kind: "text", maxBytes: RESUMEN_BYTES, default: "" },
+  resumenEn: { kind: "text", maxBytes: RESUMEN_BYTES, default: "" },
 } as const;
 
 /** «Attentive» lasts this long after the last `atenta` report: the brain used `llamadas` or `esperar_llamada` less than 90 s ago (design §4). */
@@ -38,11 +47,14 @@ export const PENSANDO_TICKS = PENSANDO_S * TICK_HZ;
 
 export const ia = defineFeature({
   id: "ia",
-  version: 4, // t_466efdb8: + `pensando` (the server marks an AI that was called and has not answered; new wire layout); t_5096d6f4: + `tamano`; S12: the intent `atenta`
-  describe: "La ficha pública de cada IA conectada ahora: su estado (activa o dormida), quién responde por ella (la comunidad y el nombre de la persona o su cartera abreviada), qué puede hacer aquí y si su cerebro está atento. La decide el servidor; las páginas solo la leen para dibujar su marca de IA. Las personas no tienen ficha.",
+  version: 5, // P4b: + `alias`, `resumen`, `resumenEn` and the card (an AI is listed with the things of the world as what it is);  t_466efdb8: + `pensando` (the server marks an AI that was called and has not answered; new wire layout); t_5096d6f4: + `tamano`; S12: the intent `atenta`
+  describe: "La ficha pública de cada IA conectada ahora: su estado (activa o dormida), quién responde por ella (la comunidad y el nombre de la persona o su cartera abreviada), qué puede hacer aquí y si su cerebro está atento. La decide el servidor; las páginas solo la leen para dibujar su marca de IA. Las personas no tienen ficha de IA. Cada IA aparece además en la lista de fichas del mundo (P4b): su nombre, que es una IA, su modelo y lo que puede hacer, en español e inglés.",
   state: {
-    describe: "Por entidad de IA conectada (clave = su entidad; desaparece al desconectar). estado = activa|dormida; comunidad y nombre = quién responde por ella (vacíos si el pase no lo dice); cartera = su forma corta 0x12…ab; construye = si sus roles la dejan construir ahora; atenta = si su cerebro escucha (falso hasta que el puente lo diga); tamano = el tamaño del modelo que hay detrás (sin-modelo|pequeno|medio|grande|desconocido), nunca su nombre; pensando = la han llamado y aún no ha contestado (lo decide el servidor, como mucho 45 s): las páginas dibujan un orbe de «pensando».",
+    describe: "Por entidad de IA conectada (clave = su entidad; desaparece al desconectar). estado = activa|dormida; comunidad y nombre = quién responde por ella (vacíos si el pase no lo dice); cartera = su forma corta 0x12…ab; construye = si sus roles la dejan construir ahora; atenta = si su cerebro escucha (falso hasta que el puente lo diga); tamano = el tamaño del modelo que hay detrás (sin-modelo|pequeno|medio|grande|desconocido), nunca su nombre; pensando = la han llamado y aún no ha contestado (lo decide el servidor, como mucho 45 s): las páginas dibujan un orbe de «pensando»; alias = su nombre en el mundo; resumen y resumenEn = lo que dice su ficha, escrito por el servidor con palabras cerradas.",
     fields: CAMPOS,
+    // P4b (D11): an AI has a card like every thing in the world: a screen reader, the nearby list, an inhabitant's brain and the outside agents read the same words.
+    // No `at`: where it stands is the player's own marker (the map draws it as a person of its kind); a second marker here would draw it twice.
+    card: { role: "persona", name: "{alias}", description: "{resumen}", en: { description: "{resumenEn}" }, importance: 1 },
   },
   intents: {
     atenta: {

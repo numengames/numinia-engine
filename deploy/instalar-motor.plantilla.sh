@@ -296,7 +296,9 @@ Wants=$SERVICE.service
 User=$HAB_USER
 Group=$HAB_USER
 WorkingDirectory=$PREFIX/app
-Environment=MOTOR_URL=ws://127.0.0.1:$PORT NODE_ENV=production STATS_MS=300000 AVENTURA_DIR=$STATE/aventura
+Environment=MOTOR_URL=ws://127.0.0.1:$PORT NODE_ENV=production STATS_MS=300000 AVENTURA_DIR=$STATE/aventura HABITANTES_ESTADO=/var/lib/numinia-habitantes
+# the daily turns of an AI with a budget (habitante@1 cerebro.topeDiario) are counted here: a restart does not give them back
+StateDirectory=numinia-habitantes
 # the inhabitants are the ones of the world's OWN adventure (the same folder the engine reads)
 EnvironmentFile=$PREFIX/agentes.env
 EnvironmentFile=-$PREFIX/cerebro.env

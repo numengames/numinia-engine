@@ -62,6 +62,7 @@
   "FOTOS": { "what": "Folder where a measurement saves its photos.", "default": "per script", "where": "tool", "secret": false },
   "FOTO_PNG": { "what": "VR photo check: path to write the photo's PNG (to look at it).", "default": "unset", "where": "test", "secret": false },
   "HABITANTES_COPIAS": { "what": "How many copies of each inhabitant the service runs (1–200).", "default": "1", "where": "server", "secret": false },
+  "HABITANTES_ESTADO": { "what": "Folder where the inhabitants' service keeps the AI neighbours' daily turn counts (`habitantes-turnos.json`), so a restart does not give the budget back.", "default": "unset (counted in memory only)", "where": "server", "secret": false },
   "HID_SALIDA": { "what": "Timer wake-up check: path of a file where the JSON counts are also written.", "default": "unset (nothing written)", "where": "test", "secret": false },
   "HOME": { "what": "Home folder of the user running a browser check; the resolver looks for the downloaded test browsers under its .cache/ms-playwright.", "default": "the operating system's home folder", "where": "test", "secret": false },
   "HOST": { "what": "Address the engine server listens on.", "default": "127.0.0.1", "where": "server", "secret": false },
@@ -144,6 +145,7 @@
   "VENTANA": { "what": "Milliseconds of the sampling window of a measurement.", "default": "per script (6000–9000)", "where": "tool", "secret": false },
   "VERBOSO": { "what": "Walking-gait measurement: when set, prints the foot contact time of each clip.", "default": "unset (quiet)", "where": "tool", "secret": false },
   "VISTA": { "what": "Touch-builder check: viewport as WIDTHxHEIGHT (`360x740` for the small phone).", "default": "420x800", "where": "test", "secret": false },
+  "VOZ_MS": { "what": "AI speech check: length in milliseconds of the fake speech the stand-in voice program produces (one frame per 20 ms).", "default": "800", "where": "test", "secret": false },
   "VR": { "what": "Per-device meter: `0` skips the VR part.", "default": "on", "where": "test", "secret": false },
   "WORLD": { "what": "Whole-load check: path of the world folder to serve.", "default": "a template world of the dev PC", "where": "test", "secret": false },
   "WWW_DIR": { "what": "Folder of the built page the engine serves itself on its one port.", "default": "none (page not served)", "where": "server", "secret": false }

@@ -17,4 +17,4 @@ y aplica los mismos límites. La página no cambia: ya sabe reproducir esas tram
 - **Ritmo y topes**: una trama cada 20 ms (50 por segundo, por debajo de `VOZ_TRAMAS_S` = 60 del servidor), sin ráfagas aunque un temporizador
   llegue tarde; como mucho 20 s de voz por llamada (`HABLAR_MAX_S`; lo que sobra no se dice y se avisa). Una frase cada vez: un nuevo `hablar` (o
   `parar()` del puente, o perder la conexión) corta la anterior, que contesta «la cortaron».
-- No oye a nadie (voz a texto): fuera de esta pieza. Pruebas: `test/mcp-hablar.test.ts`, `test/mcp-hablar-cmd.test.ts`.
+- No oye a nadie (voz a texto): fuera de esta pieza. Pruebas: `test/mcp-hablar.test.ts`, `test/mcp-hablar-cmd.test.ts`. En un navegador real (IA7): `node tools/e2e-piernas/ia-habla.mjs` — una página junto a la IA recibe la línea de chat y las tramas de voz, otra a 45 m no recibe ninguna trama (y solo la línea si es de «zona»).

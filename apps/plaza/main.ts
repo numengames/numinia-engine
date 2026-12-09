@@ -28,6 +28,7 @@ import { montarPulsaciones } from "./pulsaciones.ts"; // U26: a press you can se
 import { crearTienda, type CachesLike } from "./manifiesto.ts";
 import { carga, estadoCarga, piezasPendientes, sueloPendiente, TOPE_CARGA_MS } from "./carga.ts"; // MVL3 step 1: fades out the 2D "Cargando" screen once the first frame is drawn
 import { ClientSession, serverUrl, tomarPaseDeLaDireccion } from "../../packages/client/src/index.ts";
+import { crearRafagaTicks } from "../../packages/client/src/rafaga-ticks.ts"; // E2E3: a stall's catch-up never sends more ticks than the server's input queue holds
 import { createView, leerAparato, leerBateria, medidorDeCuadros, haciaMundo } from "../../packages/render/src/index.ts";
 import { montarMedidor } from "./medidor-ui.ts"; // MIS-200 t_ee19c84b: the live frame meter (`?medidor`, `__numinia.medidorVivo`)
 import { IMAGEN_PX } from "../../packages/render/src/calidad.ts"; // the picture size of each tier: the loading bar adds up the copy the page asks for
@@ -670,6 +671,15 @@ const botonFicha = document.getElementById("hud-personaje-abrir") as HTMLButtonE
 }
 let nombreDelMundo = estado?.nombre ?? "";
 ajustesMundo.alCambiar((a) => { if (a.nombre) { nombreDelMundo = a.nombre; document.title = a.nombre; } }); // H7: the owner renames the world → every tab
+// IA8 (M-11 groundwork): `?veria` opens a read-only panel that shows what an AI near you perceives (the bridge's `mirar`/`oir`, rebuilt from this page's own state). Off: nothing is loaded.
+if (params.has("veria")) void import("./ver-ia.ts").then((m) => m.montarVerIA({
+  ias: () => iaPagina.lista().map((x) => x.quien), escuchar: (fn) => session.features.tap(fn), anunciar: (t) => anunciar(t), idioma: () => document.documentElement.lang,
+  fuente: () => { const p = session.selfPosition(1); return {
+    mundo: location.host, ficha: nombreDelMundo || null, yo: { id: session.entity, x: p.x, y: p.y, z: p.z }, figuras: session.remotePositions().map((r) => ({ id: r.id, x: r.x, y: r.y, z: r.z })),
+    nombre: (q) => (q === session.entity ? session.who?.nombre ?? null : chatDePagina.nombres.get(q) ?? null), ia: (q) => iaPagina.de(q), cosas: session.features.cards(),
+    alcanzables: (x, z, y) => session.features.reachable(x, z, y), objetos: session.features.stateOf("objetos"), idModelo: (sha) => constructor.biblioteca.find((b) => b.modelo === sha)?.id ?? "subido",
+  }; },
+}).abrir(params.get("veria") === "abierto")).catch((e) => console.warn(`[veria] ${String(e)}`));
 const miAvatar = () => avatarQueLlevas(catalogoAvatares?.modelos, avatarUI?.eleccion("yo"), session.entity);
 const ficha = montarFicha({ session, view, desde: () => informe.bienvenidaMs, otros, avatar: miAvatar, mundo: () => nombreDelMundo,
   ...(catalogoAvatares?.modelos.length ? { cambiarAvatar: () => avatarUI?.abrir() } : {}) }, botonFicha);
@@ -966,6 +976,7 @@ const TICK_MS = 1000 / TICK_HZ;
 let lastActive = 0, lastSig = "", cost: { calls: number; triangles: number; cpuMs?: number } = { calls: 0, triangles: 0 };
 const signature = () => { const s = session.entity >= 0 ? session.selfPosition(0) : null; let h = s ? s.x + s.z + s.y * 7 : 0; for (const r of session.remotePositions()) h += r.x * 3 + r.z + r.y * 5; return h.toFixed(2); };
 let last = performance.now(), acc = 0, frames = 0, fps = 0, fpsT = last;
+const rafaga = crearRafagaTicks(TICK_MS, last); // E2E3: at most RAFAGA_MAX_TICKS client ticks back to back, by the wall clock
 setInterval(() => session.ping(), 1000);
 // t_9cb3f636: the heartbeat. A background tab says so (its timers run slowly there), and says «I am back» the moment it is shown.
 setInterval(() => session.latido(document.hidden), LATIDO_MS);
@@ -1005,8 +1016,9 @@ view.loop((now) => {
   const dt = Math.min(250, now - last); last = now;
   if (session.welcome && session.welcome !== bienvenidaVista) { bienvenidaVista = session.welcome; view.cam.llegar(); } // P1: each arrival starts in the world's view, facing its heading
   acc += dt;
+  rafaga.rellenar(performance.now());
   if (acc >= TICK_MS) view.vr.ritmoMundo = session.ritmoMundo(); // VR asks for its human pace in the world's own (vr-paso.ts)
-  while (acc >= TICK_MS) { const [mx, mz] = readAxes(); mandoSostenido = mx !== 0 || mz !== 0; rumboImpulso.ejes(mx, mz); session.tick(mx, mz, readButtons()); acc -= TICK_MS; }
+  while (acc >= TICK_MS) { if (rafaga.tomar()) { const [mx, mz] = readAxes(); mandoSostenido = mx !== 0 || mz !== 0; rumboImpulso.ejes(mx, mz); session.tick(mx, mz, readButtons()); } acc -= TICK_MS; } // E2E3: never more than RAFAGA_MAX_TICKS back to back (a stall's catch-up overflowed the server's input queue)
   // v9: the determinism probe (a replay, ~60 ms on a PC, ~230 ms at 4x slower CPU) runs after the first frame, not before it
   if (session.welcome && !probe.done && (informe.primerCuadroMs || document.hidden)) runProbe();
   if (session.welcome && !informe.bienvenidaMs) { informe.bienvenidaMs = Math.round(performance.now()); carga.etapa("bienvenida"); }
@@ -1094,11 +1106,15 @@ const ciudad = montarCiudad({ mundo: mundoPlaza, boton: document.getElementById(
 // VR: a computer or a phone without a headset never downloads them. `__numinia.menuVR` / `.constructorVR` appear when it lands ----
 void view.vrSupported().then(async (ok) => {
   if (!ok) return;
-  const [{ montarMenuVR }, { montarConstructorVR }, { montarCondicionesXR }, { montarPintarVR }] = await Promise.all([import("./xr-menu.ts"), import("./constructor-xr.ts"), import("./condiciones-xr.ts"), import("./pintar-vr.ts")]);
+  const [{ montarMenuVR }, { montarConstructorVR }, { montarCondicionesXR }, { montarPintarVR }, { montarEscribirVR }] = await Promise.all([import("./xr-menu.ts"), import("./constructor-xr.ts"), import("./condiciones-xr.ts"), import("./pintar-vr.ts"), import("./escribir-vr.ts")]);
   const n = (globalThis as unknown as { __numinia: Record<string, unknown> }).__numinia;
+  // J3c: typing in VR — the chat box as the system keyboard, or dictation; offered by what the browser can do, never by its name
+  const cajaTexto = document.getElementById("chat-texto") as HTMLInputElement | null;
+  const escribirVR = montarEscribirVR({ caja: cajaChat, input: cajaTexto, cajaEl: cajaTexto, enFoco: () => document.activeElement, decir: (t) => chatDePagina.decir(t, "cerca"), nota: (t) => { try { view.vr.nota(t); } catch { /* VR off */ } }, inmersivo: () => view.vr.active,
+    env: () => { const w = window as unknown as { SpeechRecognition?: never; webkitSpeechRecognition?: never }; return { virtualKeyboard: (navigator as unknown as { virtualKeyboard?: unknown }).virtualKeyboard, cajaEnfocable: !!cajaTexto, SpeechRecognition: w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null, idioma: () => document.documentElement.lang }; } });
   const constructorVR = montarConstructorVR(constructor, view); // M22b-3: the same builder, picked and moved with a VR controller's ray
   const pintarVR = montarPintarVR({ pintar, view, puede: () => constructor.estado.puede, deshacer: () => constructor.deshacer() }); // J18b story 4: the controller's trigger paints (lazy chunk with the other VR modules)
-  const menuVR = montarMenuVR({ vr: view.vr, n: () => n, ciudadUrl: ciudad.url, puedeConstruir: () => constructor.estado.puede, construirVR: constructorVR, pintarVR,
+  const menuVR = montarMenuVR({ vr: view.vr, n: () => n, ciudadUrl: ciudad.url, puedeConstruir: () => constructor.estado.puede, construirVR: constructorVR, pintarVR, escribir: escribirVR,
     nombre: () => session.who?.nombre ?? "Invitado",
     obra: { hueco: (id) => constructor.huecos().find((h) => h.id === id) ?? null, imagenes: () => constructor.imagenes(), poner: soltar.rellenarYa },
     // the same line «Tú» shows on the computer (avatar · world · how long), never the guest's raw id
@@ -1106,7 +1122,7 @@ void view.vrSupported().then(async (ok) => {
     retrato: () => { const id = miAvatar()?.id ?? idAvatarDe(avatarUI?.eleccion("yo"), estado?.avatar); return id ? `/retratos/${id}-cuerpo.webp` : null; } });
   elegirObraVR = menuVR.elegirObra;
   condicionesXR = montarCondicionesXR({ condiciones, vr: view.vr as never, mundo: () => nombreDelMundo, soportado: () => vrDisponible }); // condiciones/c4
-  Object.assign(n, { menuVR, constructorVR, pintarVR });
+  Object.assign(n, { menuVR, constructorVR, pintarVR, escribirVR });
 });
 
 // ---- U11 + ux2-barra: the bar, top right — one thing, one place, one key. Left to right: Micrófono (Q) · Gente (L) ·

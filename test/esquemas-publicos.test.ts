@@ -16,6 +16,7 @@ import { validarAgente, validarFicha, AVATARES_CASA, PRESENCIAS, AVISOS_MISION, 
 import { leerObjeto } from "../features/inventario/objeto.ts";
 import { crearLibro, TIPOS as TIPOS_EVENTO } from "../packages/server/src/eventos.ts";
 import { nuevaPareja } from "../packages/agent/src/llave.ts";
+import { NOMBRES_VERBOS } from "../packages/agent/src/verbos.ts";
 import { SOUNDS } from "../packages/feature/src/index.ts";
 import { validarEntorno, ESQUEMA as ESQUEMA_ENTORNO, RUTAS, VUELOS, TEMAS, APARICION_RADIO_MIN, APARICION_RADIO_MAX, APARICION_XZ_MAX, APARICION_GIRO_MAX, SUELO_MIN, SUELO_MAX } from "../features/entorno/esquema.ts";
 import { CAMPOS, PRESETS, SUELOS, SUELO_FORMAS, CIELOS, TONOS, CAMARA_INICIOS, CAMARA_MAX_MIN, CAMARA_MAX_MAX, CAMINOS_MAX, DISCO_RADIO_MIN, DISCO_RADIO_MAX, MOV_ANDAR_MIN, MOV_ANDAR_MAX, MOV_CORRER_MIN, MOV_CORRER_MAX, MOV_FOV_MIN, MOV_FOV_MAX } from "../features/entorno/feature.ts";
@@ -280,6 +281,8 @@ const CASOS: Record<string, Caso[]> = {
     { nombre: "daily cap 1.5", cambia: (d) => { d.cerebro.tope = 1.5; }, ruta: "cerebro.tope" },
     { nombre: "model id with a space", cambia: (d) => { d.cerebro.modelo = "a b"; }, ruta: "cerebro.modelo" },
     { nombre: "knowledge path climbs out", cambia: (d) => { d.cerebro.saber = "../secreto.md"; }, ruta: "cerebro.saber" },
+    { nombre: "verbs: a name that is not a verb", cambia: (d) => { d.verbos = ["explotar"]; }, ruta: "verbos", rel: "esquema-dentro" },
+    { nombre: "verbs: one repeated", cambia: (d) => { d.verbos = ["gesto", "gesto"]; }, ruta: "verbos" },
     { nombre: "empty walk", cambia: (d) => { d.ruta = []; }, ruta: "ruta" },
     { nombre: "walk point out of range", cambia: (d) => { d.ruta[0].x = 61; }, ruta: "ruta", rel: "esquema-dentro" },
     { nombre: "pause 121", cambia: (d) => { d.pausa = 121; }, ruta: "pausa" },
@@ -654,6 +657,15 @@ test("a field the engine does not know is kept by ficha@1, agente@1, entorno@1, 
   for (const f of ["habitante@1", "mision@1", "pnj@1", "cosa@1", "secuencia@1", "naturaleza@1", "espacio-base@1"]) { const d = structuredClone(BASES[f]); d.futuro_campo = 1; assert.ok(!motor[f](d).ok && !conEsquema(f, d).ok, f); }
 });
 
+test("habitante@1 `verbos` (P4b): a file that narrows its verbs is valid for the engine and for the public schema", () => {
+  for (const verbos of [[], ["gesto", "ir_a"], ["gesto", "usar", "colocar"]]) {
+    const d = structuredClone(BASES["habitante@1"]); d.escalon = 4; d.verbos = verbos;
+    d.cerebro = d.cerebro ?? { persona: "A neighbour who answers with a model." };
+    assert.ok(motor["habitante@1"](d).ok, `engine, verbos ${JSON.stringify(verbos)}`);
+    assert.ok(conEsquema("habitante@1", d).ok, `schema, verbos ${JSON.stringify(verbos)}`);
+  }
+});
+
 test("a file that is not an object at all is refused by the engine and by the schema of every format of entorno/ and of the two small ones", () => {
   for (const f of ["entorno@1", "naturaleza@1", "espacio-base@1", "confianza@1", "condiciones@1"]) {
     for (const raiz of ["texto", 3, null, ...(f === "confianza@1" ? [] : [[]])]) { // a bare list is a valid confianza@1 for the engine
@@ -719,6 +731,7 @@ test("the closed lists a schema copies are the engine's own (a new value there f
   assert.equal(prop("secuencia@1", "properties", "pistas", "maxItems"), LIM_SECUENCIA.pistas);
   assert.deepEqual(prop("habitante@1", "properties", "escalon", "enum"), [...ESCALONES]);
   assert.deepEqual(prop("habitante@1", "properties", "saludo", "properties", "gesto", "enum"), [...GESTOS]);
+  assert.deepEqual(prop("habitante@1", "properties", "verbos", "items", "enum"), [...NOMBRES_VERBOS]);
   assert.ok(prop("habitante@1", "properties", "cerebro", "properties", "saber", "pattern").startsWith(`^${SABER_CARPETA}/`));
   assert.deepEqual(prop("ficha@1", "properties", "avatar", "enum"), [...AVATARES_CASA]);
   assert.equal(prop("ficha@1", "properties", "aforo", "maximum"), AFORO_MAX);
@@ -794,6 +807,8 @@ const NO_SE_ESCRIBE: Record<string, string> = {
   "informe-importacion-hyp@1": "a report the importer writes",
   "informe-importacion-hyperfy@1": "a report the importer writes",
   "numinia-recibo@1": "a receipt the page prints",
+  "habitantes-turnos@1": "the counter of model turns an AI neighbour has used today, written by the inhabitants' service on disk (tope-diario.ts)",
+  "enjambre-ia@1": "the JSON report of the swarm recipe (tools/enjambre-ia.ts), printed for a person or an agent to read",
 };
 function* fuentes(dir: string): Generator<string> {
   for (const n of readdirSync(dir).sort()) {

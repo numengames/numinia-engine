@@ -41,6 +41,30 @@ las páginas (estado compartido `a:<entidad>` de `inventario`, vista `lleva(enti
 o irse, se quita. Si este servidor no tiene el modelo (`api.activo`), el arma se lleva pero no se dibuja. Un bien de
 `bienes` en la mano espera mientras haya un arma en ella.
 
+**La reliquia como ficha (Y2, parte 2).** Una reliquia que la persona lleva (`equipar`) es una cosa con ficha V1 para los
+demás: entrada `r:<entidad>:<id>` del estado compartido de `inventario` (rol `objeto`, nombre, y una línea bilingüe
+«Relic / Reliquia · Competencia · propiedad · risk / riesgo: Factor»), que leen las personas cercanas, los lectores de
+pantalla y los agentes (`cards()`; en la página, `inventario.reliquiasALaVista()`). El arma en la mano lleva la misma
+línea. Ponla en `objeto@1` con `"visible": false` y solo la ve su dueño (por defecto, a la vista); se quita al guardarla
+o al irse. En el panel, la ficha del objeto lista descripción, Competencia, propiedad y Factor de Riesgo con su
+consecuencia, y se lee con teclado (Enter en el hueco, Tab a la ficha, Tab al botón); `inventario.fichaDe(id)` la da como
+una frase. Todo el texto sale de `features/inventario/ficha.ts`.
+
+**Mover objetos en la Bolsa (Y2, parte 3).** Cada objeto fuera de las manos tiene su hueco (`objeto.hueco`, 0 a 41; campo
+añadido al final, Inventario v6) y lo decide el servidor: un objeto nuevo toma el primer hueco libre, uno guardado vuelve a
+su hueco si sigue libre (si no, al primero libre), y una Bolsa guardada antes de los huecos se lee en el orden de siempre. La
+orden es la intención `mover { id, hueco }` (hueco desde 0): un hueco libre lo recibe, uno ocupado se cambia con el otro, lo
+que llevas en las manos solo va a un hueco libre (si está ocupado, `rechazado`), y un hueco que no existe se rechaza diciendo
+el rango. Cuatro caminos hacen lo mismo y la página nunca decide: arrastrar con el ratón; con el dedo (mantén ~0,3 s y
+arrastra; un dedo que se mueve antes solo desplaza el panel, y el tiempo lo miden las marcas de los eventos, no un
+temporizador); con el teclado (Enter elige el hueco, Enter otra vez coge el objeto, las flechas eligen hueco, Enter lo
+suelta ahí, Escape lo deja donde estaba; lo mismo con el botón «Mover» de la ficha); y un agente con el verbo `ordenar`
+(la intención de la función sigue siendo `mover`, `spoken: "mover un objeto a otro hueco"`; el verbo del agente no se llama
+`mover` porque ese es el del constructor; en la página, `inventario.mover(id, hueco)`). Cada paso se dice en voz alta por
+el aviso del panel (`#avisos`). La parte pura de la página (adónde se puede soltar, qué se pide, qué se dice) está en
+`apps/plaza/bolsa-mover.ts`. Prueba: `test/inventario-mover.test.ts` y `tools/e2e-piernas/bolsa-mover.mjs` (ratón, dedo y
+teclado en una página; la otra comprueba que no ve nada de la Bolsa).
+
 **El Graboso (Y1).** Un mundo cuyo `objetos/` define una reliquia `clase: "graboso"` da el botón, la tecla K y la fila
 «Grabar» del reloj VR solo a quien la lleva; un mundo que no la define deja el Graboso a todos, como antes.
 

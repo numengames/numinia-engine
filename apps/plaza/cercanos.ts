@@ -79,6 +79,7 @@ export function montarCercanos(o: OpcionesCercanos) {
   }
   function rotular(li: HTMLLIElement, f: Fila, destinoId: string | null): void {
     (li.firstChild as HTMLElement).textContent = f.texto;
+    const det = li.querySelector(".detalle") as HTMLElement; det.textContent = f.detalle; det.hidden = f.detalle === ""; // the marker's own words (an AI's card), read right after the row
     for (const b of botones(li)) {
       if (b.dataset.accion === "saludar") { const t = tx(`Wave at ${f.nombre}`, `Saludar a ${f.nombre}`); b.textContent = tx("Wave", "Saludar"); b.setAttribute("aria-label", t); b.title = t; }
       else {
@@ -89,7 +90,8 @@ export function montarCercanos(o: OpcionesCercanos) {
   }
   function fila(f: Fila): HTMLLIElement {
     const li = document.createElement("li"); li.dataset.id = f.id;
-    li.append(document.createElement("span"));
+    const det = document.createElement("span"); det.className = "detalle"; det.hidden = true;
+    li.append(document.createElement("span"), det);
     for (const a of f.acciones) {
       const b = document.createElement("button"); b.type = "button"; b.dataset.accion = a; b.tabIndex = abierto ? 0 : -1;
       b.addEventListener("click", () => { void pulsar(a, li.dataset.id!); });

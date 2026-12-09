@@ -107,7 +107,7 @@ export function montarPesca(o: { pesca: Pesca; view: Vista; session: Sesion; hud
   // the hint under the buttons follows what you have in your hands: touch, a gamepad, or the keyboard
   const hayMando = () => { try { return [...(navigator.getGamepads?.() ?? [])].some((g) => !!g?.connected); } catch { return false; } };
   const pistaDe = () => tactil ? tx("Hold «Reel in» to pull; let go to rest the line", "Mantén «Recoger» para tirar; suelta para que descanse el sedal")
-    : hayMando() ? tx("Hold A (or RT) to reel in · B lets go of the rod", "Mantén A (o RT) para recoger · B suelta la caña") : tx("Hold F to reel in · X lets go of the rod", "Mantén F para recoger · X suelta la caña");
+    : hayMando() ? tx("Hold A (or RT) to reel in · B lets go of the rod", "Mantén A (o RT) para recoger · B suelta la caña") : tx(`Hold ${teclas.etiqueta("usar")} to reel in · ${teclas.etiqueta("soltar")} lets go of the rod`, `Mantén ${teclas.etiqueta("usar")} para recoger · ${teclas.etiqueta("soltar")} suelta la caña`);
   addEventListener("gamepadconnected", () => pintar()); addEventListener("gamepaddisconnected", () => pintar());
   let fase: Estado["fase"] = "nada", arrancada: Estado["arrancada"] = "no", manteniendo = false, resultadoHasta = 0, temporizador: ReturnType<typeof setTimeout> | null = null;
   const mostrarResultado = (clase: "pescado" | "escapado", t: string, p: string, n: string, guardado = false, color = "") => {

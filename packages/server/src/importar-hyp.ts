@@ -14,6 +14,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { explicarJson } from "../../core/src/index.ts";
 import type { Issue } from "../../core/src/index.ts";
 import { comprobarFichero, TIPOS } from "../../net/src/ficheros.ts";
 import { APP_ACTIVOS_MAX, APP_ACTIVOS_MB, APP_CLAVE, APP_ESQUEMA, APP_ID, LICENCIA_DESCONOCIDA, leerApp, licenciaAdmitida, motivoLicencia, validarApp } from "./apps.ts";
@@ -37,7 +38,8 @@ export function leerHyp(b: Uint8Array): { ok: true; hyp: Hyp } | { ok: false; is
   const n = dv.getUint32(0, true);
   if (n < 2 || n > HYP_CABECERA_MAX || 4 + n > b.length) return mal("hyp.cabecera", `la cabecera dice ${n} bytes y el fichero tiene ${b.length}: no es un .hyp, o está cortado`);
   let h: unknown;
-  try { h = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(4, 4 + n))); } catch (e) { return mal("hyp.cabecera", `la cabecera no es JSON válido: ${(e as Error).message}`); }
+  let cabeceraTexto = "";
+  try { cabeceraTexto = new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(4, 4 + n)); h = JSON.parse(cabeceraTexto); } catch (e) { return mal("hyp.cabecera", `la cabecera no es JSON válido: ${cabeceraTexto ? explicarJson(cabeceraTexto, e) : `${(e as Error).message}; pista: la cabecera no es texto UTF-8: el fichero está dañado o no es un .hyp`}`); }
   const o = h as { blueprint?: unknown; assets?: unknown };
   if (typeof o !== "object" || o === null || typeof o.blueprint !== "object" || o.blueprint === null || Array.isArray(o.blueprint)) return mal("hyp.blueprint", "falta el blueprint: la cabecera es { blueprint, assets }");
   if (!Array.isArray(o.assets)) return mal("hyp.assets", "falta la lista de assets de la cabecera");

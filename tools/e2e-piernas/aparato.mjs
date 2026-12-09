@@ -17,7 +17,7 @@ const ENGINE = process.env.BROWSER ?? "chromium";
 const browser = await (ENGINE === "firefox" ? firefox.launch({ firefoxUserPrefs: { "webgl.force-enabled": true } }) : chromium.launch({ executablePath: CHROME, args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] }));
 const errors = [];
 const con = (extra) => { const u = new URL(BASE); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.toString(); };
-const listo = () => globalThis.__numinia?.probe?.done && globalThis.__numinia.session.entity >= 0 && (globalThis.__numinia.carga?.estado ?? "listo") === "listo";
+const listo = () => globalThis.__numinia?.probe?.done && globalThis.__numinia.session.entity >= 0 && (() => { const c = document.getElementById("carga"); return !c || c.hidden; })();
 const open = async (ctx, url) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));

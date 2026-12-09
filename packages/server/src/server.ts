@@ -23,7 +23,7 @@ import { CIERRE_LENTO, CIERRE_LLENO, CIERRE_REEMPLAZO, CIERRE_ROLES, CIERRE_SILE
 import type { Transport } from "../../net/src/index.ts";
 import type { HttpReply, ServerPart } from "../../feature/src/index.ts";
 import type { Libro } from "./eventos.ts";
-import { buildMetrics, ByteWindow, CosteTick, cierresVacios, motivoDeCierre, OPENMETRICS, PROM_TEXT, quiereOpenMetrics, TickWindow, toPrometheus } from "./metrics.ts";
+import { buildMetrics, ByteWindow, CosteTick, cierresVacios, motivoDeCierre, OPENMETRICS, PROM_TEXT, quiereOpenMetrics, TasaWindow, TickWindow, toPrometheus } from "./metrics.ts";
 import { entorno, Runtime } from "./runtime.ts";
 import { crearAvisoSolidos } from "./solidos-aviso.ts";
 import { KEEP_DAYS, Sesiones } from "./sesiones.ts";
@@ -31,6 +31,7 @@ import { FileStorage } from "./datos.ts";
 import { Activos, BIBLIOTECA } from "./activos.ts";
 import { archivoHashes, CacheHashes, construirManifiesto, type Cosa } from "./manifiesto.ts";
 import { avataresDelMundo } from "./avatares-mundo.ts";
+import { infoVrm, motivoAvatarPropio } from "./vrm.ts";
 import { leerMundo } from "./mundo.ts";
 import { Subidas, BARRIDO_TRAZOS_MS } from "./subidas.ts";
 import { VozQA, CARPETA_VOZ } from "./voz-qa.ts"; // QA: the tester's voice, kept in pieces in the world's sessions folder (QA mode only)
@@ -310,7 +311,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const recibos = crearRecibos(secret, dominios[0]?.trim() || "local");
   if (recibos) log(`[bienes] los recibos de este mundo los firma ${recibos.emisor}`); else log("[bienes] sin MOTOR_SECRET este mundo no da bienes digitales (no tiene con qué firmar sus recibos)");
   const leerActivo = (h: string, ext: string): Uint8Array | null => { const ruta = activos.buscar(h, ext); if (!ruta) return null; try { return readFileSync(ruta); } catch { return null; } }; // M6 h8: /a/<sha256>.<ext>'s own bytes, for the world's collision mesh
-  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: SNAPSHOT_EVERY, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => { if (o.qa !== true && "qa" in r) { const { qa: _marca, ...sinMarca } = r; r = sinMarca; } sesiones.informe(e, r); }, storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, reemplazar: (e) => { const ws = sockets.get(e); if (!ws) return; try { ws.close(CIERRE_REEMPLAZO, "reemplazada"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, bufferMax: o.bufferMax, atascoMs: o.atascoMs, lento: (e) => { const ws = sockets.get(e); if (!ws) return; cortadosPorLento.add(e); try { ws.close(CIERRE_LENTO, "lento"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, activo: (h, ext) => activos.buscar(h, ext) !== null, medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); BP1: `lento` ends a socket that never drains (its close frame cannot leave either: terminated after a second, counted as «lento»); M6 h8: malla things build the world's mesh
+  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: SNAPSHOT_EVERY, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => { if (o.qa !== true && "qa" in r) { const { qa: _marca, ...sinMarca } = r; r = sinMarca; } sesiones.informe(e, r); }, storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, reemplazar: (e) => { const ws = sockets.get(e); if (!ws) return; try { ws.close(CIERRE_REEMPLAZO, "reemplazada"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, bufferMax: o.bufferMax, atascoMs: o.atascoMs, lento: (e) => { const ws = sockets.get(e); if (!ws) return; cortadosPorLento.add(e); try { ws.close(CIERRE_LENTO, "lento"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, activo: (h, ext) => activos.buscar(h, ext) !== null, avatarPropio: (h, ext) => ext !== "vrm" ? null : motivoAvatarPropio(infoVrm(leerActivo(h, ext) ?? new Uint8Array(0)), avataresMundo.some((a) => a.sha256 === h)), medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); BP1: `lento` ends a socket that never drains (its close frame cannot leave either: terminated after a second, counted as «lento»); M6 h8: malla things build the world's mesh
   // QA LOCAL (symposium-2026, no PR): MOTOR_QA_TRAZA=<fichero.jsonl> apunta cada segundo dónde está cada persona y qué función usa
   if (process.env.MOTOR_QA_TRAZA) {
     const qa = process.env.MOTOR_QA_TRAZA, ult = new Map<number, number[]>();
@@ -382,7 +383,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     reiniciar: o.reiniciar ?? (() => log("[mundo] mundo cambiado: reinicia el servidor para usarlo")),
   });
 
-  const ticks = new TickWindow(200), lags = new TickWindow(200), responses = new TickWindow(200), bytes = new ByteWindow(11);
+  const ticks = new TickWindow(200), lags = new TickWindow(200), responses = new TickWindow(200), bytes = new ByteWindow(11), descartes = new TasaWindow(11);
   const runtime = new Runtime(), env = entorno();
   const coste = new CosteTick(FASES_TICK, 200); // B2: where each tick's time goes (phases, features)
   const counts = { aceptadas: 0, cerradas: 0, rechazadasLlenas: 0, rechazadasIp: 0 };
@@ -398,6 +399,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     lags, responses, runtime: runtime.window(), entorno: env, counts, cierres, bytesTotal: bytesOut, tickSumMs,
     coste, erroresDe: inst.features.erroresDe, piezasStats: inst.features.stats, snapshotsSaltados: inst.snapshotsSaltados,
     solidos: { total: inst.solidosTotales, perdidos: inst.solidosPerdidos, tope: SOLIDS_MAX },
+    entradasDescartadas: inst.entradasDescartadas, entradasPorSegundo: descartes.perSecond(),
   });
 
   const json = (res: ServerResponse, code: number, body: unknown) => {
@@ -559,7 +561,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     n++;
     timer = setTimeout(loop, Math.max(0, start + n * tickMs - performance.now()));
   };
-  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? SAMPLE_MS);
+  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); descartes.sample(performance.now(), inst.entradasDescartadas); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? SAMPLE_MS);
   sampler.unref();
   const stats = setInterval(() => {
     const m = metrics();
@@ -587,7 +589,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     http.listen(o.port, o.host, () => {
       const addr = http.address();
       const port = typeof addr === "object" && addr ? addr.port : o.port;
-      bytes.sample(performance.now(), bytesOut, 0);
+      bytes.sample(performance.now(), bytesOut, 0); descartes.sample(performance.now(), inst.entradasDescartadas);
       start = performance.now();
       loop();
       log(`[instancia] ws://${o.host}:${port} · 20 Hz · huella de referencia ${hex(refHash)} (${REFERENCE.ticks} ticks, ${refMs} ms) · /health /metrics /sesiones · versión ${version}`);

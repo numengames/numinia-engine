@@ -67,3 +67,19 @@ test("Nomad on the QA range stairs, running up and down: the foot that carries t
     }
   }
 });
+
+// MOV3: the Polybot has the shortest legs. Running on the 35 cm stairs its reaching foot is lowered onto the lower tread and then lifted off the step's edge by 17 cm,
+// but its knee stops at the limit after 15 cm: the sole stayed 1.8 cm in the edge (8 cm on the run down before the per-foot slope work). What the knee cannot bring
+// up the body now does. Measured on the whole course (13 offsets pooled): worst sole −0.5 cm (before −1.8); the other three avatars are unchanged to the tenth of a cm.
+test("Polybot on the QA range stairs, running up and down: no sole goes more than 1 cm into a step", async () => {
+  const banco = await crearBanco("polybot");
+  assert.match(banco.cabecera, /dressed true, errors 0/);
+  for (const alto of [10, 18, 25, 35]) {
+    for (const via of ["sube", "baja"]) {
+      const e = banco.escenarios.find((x) => x.id === `escalera${alto}-correr-${via}`)!;
+      const r = await banco.correr(e, undefined, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2]);
+      assert.ok(r.frames > 100, `${e.id}: measured ${r.frames} frames`);
+      assert.ok(peor(r) >= -1, `${e.id}: a sole went ${-peor(r)} cm into a step (allowed 1)`);
+    }
+  }
+});

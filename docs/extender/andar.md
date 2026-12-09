@@ -61,3 +61,6 @@ judged in its SUPPORT phase: a frame where some foot is in stance (its ankle mov
 fields `apoyo_*`). The stance foot is brought down onto the tread (`PIE_BAJAR_MAX_M` 0.5 m, `PIE_BAJA_PIE` 500 /s) and, after the hip is lowered, `ajustarPies`
 looks at the pose as it really is and raises what is still under the surface, so no sole goes through a step edge. Measure with `--desfases 0,0.1,...,1.2`
 (start the run further back so the stride meets the stairs at different phases; the frames are pooled).
+
+A short-legged avatar (the Polybot) can reach the knee limit (`RODILLA_MAX_RAD`) before the lowered foot is back on the tread's edge (the ankle came 1.7 cm short on the
+35 cm stairs). `ajustarPies` measures how far the ankle really rose and adds the shortfall to the body lift (`aj.cuerpo`), so no sole goes deeper than 0.5 cm into a surface for any of the four avatars (`test/pies-escaleras.test.ts`, Polybot test).

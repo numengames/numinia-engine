@@ -2,12 +2,14 @@
 // STD-050 AGW-006/012/013): it walks its route; greets whoever comes near (once per person per `saludo.cada`);
 // answers only when called by its name; short orders («sígueme», «quieta», «pasea», «saluda», «baila») are decided
 // here; it never answers another AI (loops between agents were the first failures of others: note 08 §3.9) and never
-// speaks more than once every 2 s. Presence (Pablo, 2026-11-11): while a person is in its bubble (the server's `mira`) it leaves its
+// speaks more than once every 2 s. Presence (2026-11-11): while a person is in its bubble (the server's `mira`) it leaves its
 // walk and stays with them, facing them; alone again, it waits PRESENCIA_RESPIRO_TICKS and walks on. A brain (P5a, mente.ts) plugs in through `pensar`: it gets only what this skeleton
 // lets through (called by name, not a short order, not an AI) and, when it cannot think, the script answers.
 import { Cuerpo, esIA } from "./index.ts";
 import type { Oido } from "./index.ts";
 import type { Habitante } from "./formato.ts";
+import { FRASE_MAX } from "./formato.ts";
+import { limpiarRespuesta } from "./cerebro.ts";
 import { MARCA_IA } from "../../instance/src/identidad.ts";
 
 export const HZ = 20;
@@ -51,6 +53,11 @@ export class Guion {
   /** P5a: the brain's turn. Called with what someone said to it (by name, not a short order); true = it takes it
    * (it will answer later), false = the script answers now (no brain, over a cap, busy…). */
   pensar: ((o: Oido) => boolean) | null = null;
+  /** IA5 (set by Mente only when the file has `cerebro.topeDiario`): true = its daily budget is spent and said, so it says nothing more today. */
+  silencio: (() => boolean) | null = null;
+  /** IA5 (idem): what it puts before its first words to each person («Soy una IA · I'm an AI.»); "" = nothing, as always. */
+  presentacion = "";
+  private readonly presentados = new Set<string>();
 
   constructor(c: Cuerpo, h: Habitante) {
     this.c = c; this.h = h;
@@ -165,10 +172,16 @@ export class Guion {
 
   /** Say something now (the 2-second rule still applies). {nombre} = who it speaks to. */
   get habloEnTick(): number { return this.habloEn; }
-  hablar(plantilla: string, nombre: string, t: number, porque: string, canal: "cerca" | "zona" = "cerca"): void {
+  hablar(plantilla: string, nombre: string, t: number, porque: string, canal: "cerca" | "zona" = "cerca", aunCallada = false): void {
+    if (this.silencio?.() && !aunCallada) { this.diario.push(`${t} calla (su tope del día está gastado): ${porque}`); return; }
     if (t - this.habloEn < HABLAR_CADA_TICKS) { this.diario.push(`${t} calla (habló hace menos de 2 s): ${porque}`); return; }
     const quien = nombre.endsWith(MARCA_IA) ? nombre.slice(0, -MARCA_IA.length) : nombre;
-    const texto = plantilla.replaceAll("{nombre}", quien.slice(0, 32));
+    let texto = plantilla.replaceAll("{nombre}", quien.slice(0, 32));
+    if (this.presentacion && !this.presentados.has(quien)) { // first words to this person: it says it is an AI (IA5)
+      texto = limpiarRespuesta(`${this.presentacion}${texto}`, FRASE_MAX);
+      if (this.presentados.size >= 500) this.presentados.clear(); // bounded; at worst someone hears it twice
+      this.presentados.add(quien);
+    }
     const r = this.c.decir(texto, canal);
     this.habloEn = t;
     this.diario.push(`${t} dice «${texto}» (${porque})${r.ok ? "" : ` NO: ${r.why}`}`);

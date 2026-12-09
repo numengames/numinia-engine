@@ -18,6 +18,7 @@ import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { comprobarFichero, motivo, SUBIDAS_POR_PERSONA_MB, SUBIDAS_TOTAL_MB, TIPOS, TOPES_MB } from "../../net/src/ficheros.ts";
 import type { Activos } from "./activos.ts";
+import { infoVrm, revisarVrmSubido } from "./vrm.ts";
 
 /** J18b: how long a stroke file that was uploaded and never placed stays in /a/ before the server removes it (limits.json `stroke_unplaced_minutes`). */
 export const TRAZO_SIN_COLOCAR_MIN = 10;
@@ -173,6 +174,11 @@ export class Subidas {
     if (real !== hash) return [422, { error: `Los bytes no son los de ${hash.slice(0, 12)}…: su sha256 es ${real.slice(0, 12)}… (¿se cortó la subida?).` }];
     const ok = comprobarFichero(tipo, bytes);
     if (!ok.ok) return [422, { error: `El fichero no vale: ${motivo(ok.issues)}.`, issues: ok.issues }];
+    if (tipo === "vrm") { // AVL1: the licence is checked here too, not only by the page that uploads
+      const info = infoVrm(bytes);
+      const problemas = info.ok ? revisarVrmSubido(info.value) : info.issues;
+      if (problemas.length) { this.log(`[subidas] rechazo el avatar ${hash.slice(0, 12)}…: ${motivo(problemas)}`); return [422, { error: `El avatar no vale: ${motivo(problemas)}.`, issues: problemas }]; }
+    }
     const nombre = `${hash}.${tipo}`, hecho = { sha256: hash, tipo, bytes: bytes.length, url: `/a/${nombre}` };
     if (this.o.activos.buscar(hash, tipo) || this.escribiendo.has(nombre)) { this.stats.repetidas++; if (tipo === "trazo" && this.trazosSinColocar.has(hash)) this.trazosSinColocar.set(hash, Date.now()); return [200, { ...hecho, nuevo: false }]; }
     if (this.total + bytes.length > this.totalMax) return [507, { error: `El servidor ya no tiene sitio para más subidas (tope de ${this.totalMax / MB} MB entre todas).` }];

@@ -9,7 +9,9 @@
 import { serverPart } from "../../packages/feature/src/index.ts";
 import type { ServerApi } from "../../packages/feature/src/index.ts";
 import { ATENTA_TICKS, PENSANDO_TICKS, ia } from "./feature.ts";
-import { tamanoDeHabitante } from "./ojos.ts";
+import { TAMANOS, tamanoDeHabitante } from "./ojos.ts";
+import type { Tamano } from "./ojos.ts";
+import { fichaDeIA } from "./ficha.ts";
 
 const esIA = (id: string | undefined): boolean => !!id && id.startsWith("ia-"); // identidad.ts agenteDe
 
@@ -17,7 +19,15 @@ const esIA = (id: string | undefined): boolean => !!id && id.startsWith("ia-"); 
 const tamano = (m: Record<string, unknown>) => (typeof m.escalon === "number" && m.escalon >= 0 ? tamanoDeHabitante({ escalon: m.escalon, modelo: typeof m.modelo === "string" && m.modelo ? m.modelo : undefined }) : "desconocido");
 
 function setup(api: ServerApi): void {
-  const poner = (entity: number, v: Record<string, unknown>) => api.state.set(String(entity), v);
+  const escalon = new Map<number, number>(); // AI entity → its ladder step as the roles event said it (only inhabitants have one); the card's «what it can do» reads it
+  /** The name an AI has in the world (the server's, mark included). Never empty: a card with no name would not be listed. */
+  const alias = (entity: number): string => { const n = api.who(entity)?.nombre; return typeof n === "string" && n.trim() ? n.trim() : "IA"; };
+  /** Publishes the entry with its own card words (D11): its name, and the summary in both languages from closed words only. */
+  const poner = (entity: number, v: Record<string, unknown>) => {
+    const estado = v.estado === "dormida" ? "dormida" : "activa", tam = typeof v.tamano === "string" ? v.tamano : "desconocido";
+    const f = fichaDeIA({ estado, construye: v.construye === true, tamano: (TAMANOS as readonly string[]).includes(tam) ? (tam as Tamano) : "desconocido", escalon: escalon.get(entity) ?? -1 });
+    api.state.set(String(entity), { ...v, alias: alias(entity), resumen: f.es, resumenEn: f.en });
+  };
   const hasta = new Map<number, number>(); // AI entity → tick at which its «attentive» ends (S12); only AIs that reported are here
   const piensa = new Map<number, number>(); // AI entity → tick at which its «thinking» ends (t_466efdb8); only AIs with a call waiting are here
   const pensar = (entity: number, si: boolean): void => {
@@ -26,10 +36,10 @@ function setup(api: ServerApi): void {
     poner(entity, { ...actual, pensando: si });
   };
   api.onIdentify((entity, who) => {
-    hasta.delete(entity); piensa.delete(entity);
+    hasta.delete(entity); piensa.delete(entity); escalon.delete(entity);
     if (esIA(who.id)) poner(entity, { estado: "activa", comunidad: "", nombre: "", cartera: "", construye: false, atenta: false, tamano: "desconocido", pensando: false });
   });
-  api.onLeave((entity) => { hasta.delete(entity); piensa.delete(entity); api.state.delete(String(entity)); });
+  api.onLeave((entity) => { hasta.delete(entity); piensa.delete(entity); escalon.delete(entity); api.state.delete(String(entity)); });
   // t_466efdb8: a call reached this AI (llamar's «llamada», the server's own event) → thinking; its first line in the chat → answered.
   api.listen("llamar", "llamada", (m) => {
     const entity = Number(m.ia), actual = api.state.get(String(entity));
@@ -62,6 +72,7 @@ function setup(api: ServerApi): void {
   api.listen("roles", "ia", (m) => {
     const entity = Number(m.quien);
     if (!esIA(api.who(entity)?.id)) return false; // only an AI's entry; a stray event for a person changes nothing
+    if (typeof m.escalon === "number" && Number.isInteger(m.escalon) && m.escalon >= 0) escalon.set(entity, m.escalon); else escalon.delete(entity);
     poner(entity, { estado: m.estado === "dormida" ? "dormida" : "activa", comunidad: String(m.comunidad ?? ""), nombre: String(m.nombre ?? ""), cartera: String(m.cartera ?? ""), construye: m.construye === true, atenta: (hasta.get(entity) ?? 0) > api.tick(), tamano: tamano(m), pensando: m.estado !== "dormida" && piensa.has(entity) }); // a fresh pass keeps «attentive» and «thinking» as they were (an AI that went to sleep stops thinking)
     if (m.estado === "dormida") piensa.delete(entity);
     return true;

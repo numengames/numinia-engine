@@ -43,8 +43,11 @@ html:not([data-aparato^="movil"]) #inventario[open] { height: min(var(--mc-alto,
 #inventario .hueco.eq { width: 48px; }
 #inventario .hueco.vacio { background: rgba(20, 17, 15, .3) !important; opacity: .7; cursor: default; }
 #inventario .hueco.vacio.eq { border-style: dashed !important; border-color: rgba(138, 125, 114, .5) !important; opacity: 1; color: var(--tx3) !important; }
-#inventario .hueco[data-arrastrable] { touch-action: none; cursor: grab; }
+#inventario .hueco[data-arrastrable] { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* a finger that moves at once still scrolls the panel; held ~0.3 s, it lifts the object (inventario.ts) */
 #inventario .hueco.arrastrando { opacity: .35; }
+#inventario .hueco.levantado { transform: scale(1.1); outline: 2px solid var(--n-ambar); outline-offset: 2px; }
+#inventario .hueco.cogido { outline: 2px dashed var(--n-turquesa); outline-offset: 2px; }
+#inventario .hueco.destino-hueco { outline: 2px dashed var(--n-ambar); outline-offset: 1px; filter: brightness(1.4); }
 #inventario .hueco .ic { display: grid; place-items: center; width: 100%; height: 100%; pointer-events: none; }
 #inventario .hueco .ic svg { width: 56%; height: 56%; }
 #inventario .hueco.eq .ic svg { width: 50%; height: 50%; }
@@ -67,7 +70,7 @@ html:not([data-aparato^="movil"]) #inventario[open] { height: min(var(--mc-alto,
 #inventario .prestigio[hidden] { display: none; }
 #inventario .prestigio .mono { color: var(--n-texto); }
 /* the detail strip: always the same height, whichever object is picked */
-#inventario .ficha-objeto { position: relative; box-sizing: border-box; flex: none; height: 136px; display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--n-linea); border-radius: 8px; background: rgba(20, 17, 15, .55); overflow: hidden; }
+#inventario .ficha-objeto { position: relative; box-sizing: border-box; flex: none; height: 136px; display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--n-linea); border-radius: 8px; background: rgba(20, 17, 15, .55); overflow-x: hidden; overflow-y: auto; }
 #inventario .ficha-objeto::before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(58, 51, 45, .6); border-radius: 6px; pointer-events: none; }
 #inventario .ficha-objeto h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 20px; color: var(--n-texto); overflow-wrap: anywhere; }
 #inventario .ficha-objeto p { margin: 0; }
@@ -77,6 +80,10 @@ html:not([data-aparato^="movil"]) #inventario[open] { height: min(var(--mc-alto,
 #inventario .ficha-objeto .tipo { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; color: var(--n-texto2); }
 #inventario .ficha-objeto .tipo i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 #inventario .ficha-objeto .valor { font: 400 12px/16px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
+#inventario .ficha-objeto:focus-visible { outline: 3px solid var(--n-verdemar); outline-offset: 2px; }
+#inventario .ficha-objeto .detalle { display: grid; gap: 2px; margin: 0; font-size: 13px; line-height: 18px; color: var(--n-texto); }
+#inventario .ficha-objeto .detalle dt { margin-top: 4px; font-size: 11px; line-height: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--n-texto2); }
+#inventario .ficha-objeto .detalle dd { margin: 0; overflow-wrap: anywhere; }
 #inventario .ficha-objeto p.vacio { font-size: 13px; line-height: 20px; color: var(--n-texto2); }
 #inventario .ficha-objeto .resumen { font-size: 12px; color: var(--n-verdemar); }
 #inventario .ficha-objeto .acciones, #inventario .ficha-objeto .soltar-pregunta { display: flex; align-items: center; gap: 8px; margin-top: auto; }

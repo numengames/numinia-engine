@@ -87,6 +87,7 @@ export function crearDialogo(o: { id: string; titulo: string | (() => string); t
   addEventListener("keydown", (e) => {
     if (e.code !== "Escape" || e.isComposing || !dialog.open || dialog.matches(":modal")) return;
     if (document.querySelector("dialog:modal")) return;
+    if (dialog.querySelector("[data-esc-propio]")) return; // something inside holds a half-done action (the Bag's lifted object) and takes this Escape itself
     if (escribiendo(e) && !dialog.contains(e.target as Node)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     d.cerrar();

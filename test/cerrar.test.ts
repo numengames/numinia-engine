@@ -28,6 +28,15 @@ test("something open on screen owns Escape; inside the builder's own panel it do
   assert.equal(hayAlgoAbierto(panel, doc([{ tagName: "BUTTON", checkVisibility: () => false }])), false);
 });
 
+test("a close control inside screen-reader-only content (the closed nearby list) does not own Escape", () => {
+  const boton = (soloLector: boolean) => ({ tagName: "BUTTON", checkVisibility: () => true, closest: (s: string) => (soloLector && s === ".solo-lector" ? {} : null) });
+  const doc = (xs: unknown[]) => ({ querySelectorAll: () => xs }) as unknown as Document;
+  const panel = { contains: () => false } as unknown as Element;
+  assert.equal(hayAlgoAbierto(panel, doc([boton(true)])), false);
+  assert.equal(hayAlgoAbierto(panel, doc([boton(false)])), true);
+  assert.equal(hayAlgoAbierto(panel, doc([boton(true), boton(false)])), true);
+});
+
 test("with nothing left to undo, Escape leaves build mode", () => {
   assert.equal(queCierraEscape({ fantasma: false, agarre: false, cajon: "", seleccion: "" }), "salir");
 });

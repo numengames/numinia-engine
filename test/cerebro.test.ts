@@ -177,7 +177,7 @@ test("open world: asked by name, it builds with the verbs of a person (a scaled 
   const ultimo = p.mensajes[p.mensajes.length - 1].content;
   assert.equal(ultimo.match(/<material>/g)?.length, 1); assert.equal(ultimo.match(/<\/material>/g)?.length, 1);
   assert.match(ultimo.split("</material>")[1], /te dice: «Lía, pon una mesa aquí/);
-  assert.deepEqual(p.herramientas.map((h) => h.name), ["gesto", "ir_a", "seguir_a_quien_habla", "quedarte_quieta", "volver_a_pasear", "colocar", "mover", "borrar", "deshacer"]);
+  assert.deepEqual(p.herramientas.map((h) => h.name), ["gesto", "ir_a", "seguir_a_quien_habla", "quedarte_quieta", "volver_a_pasear", "usar", "colocar", "mover", "borrar", "deshacer"]);
   // the second time it sees the table with its id, and moving it keeps what it did not say (the scale)
   const id = objetos[0][0];
   W.decir(`Lía, mueve la mesa [accion: mover {"id":"${id}","x":4}]`);

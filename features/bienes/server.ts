@@ -14,6 +14,7 @@
 // when the world trusts its signer — the world's file `<aventura>/bienes/confianza.json` (empty by default). A trusted
 // receipt is a bearer proof here: the first guest who brings it holds it, nobody else can (one receipt, one person).
 import { serverPart } from "../../packages/feature/src/index.ts";
+import { explicarJson } from "../../packages/core/src/index.ts";
 import type { ServerApi } from "../../packages/feature/src/index.ts";
 import { bienes, partir, DONDE } from "./feature.ts";
 import type { Donde } from "./feature.ts";
@@ -44,7 +45,7 @@ export function leerBien(v: unknown): Bien | null {
 export function leerConfianza(texto: string): { emisores: Confiado[]; problemas: string[] } {
   const problemas: string[] = [], emisores: Confiado[] = [];
   let o: unknown;
-  try { o = JSON.parse(texto); } catch { return { emisores, problemas: ["no es JSON"] }; }
+  try { o = JSON.parse(texto); } catch (e) { return { emisores, problemas: [`no es JSON válido (${explicarJson(texto, e)})`] }; }
   const lista = Array.isArray(o) ? o : o && typeof o === "object" ? (o as { emisores?: unknown }).emisores : undefined;
   if (!Array.isArray(lista)) return { emisores, problemas: ["falta «emisores»: una lista (vacía = no confía en nadie)"] };
   if (!Array.isArray(o) && (o as { formato?: unknown }).formato !== "confianza@1") problemas.push("«formato» debería ser \"confianza@1\"");

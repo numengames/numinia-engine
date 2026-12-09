@@ -9,6 +9,7 @@
 // /.well-known/world-pass-key.json), MOTOR_PASE_MUNDO = this world's id (the pass's `aud`), MOTOR_PASE_ORG = optional.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import type { KeyObject } from "node:crypto";
+import { explicarJson } from "../../core/src/index.ts";
 import type { Result } from "../../core/src/index.ts";
 import { MARCA_IA } from "../../instance/src/identidad.ts";
 import { PERMISOS } from "./roles.ts";
@@ -34,7 +35,7 @@ export const FORMAS_BURBUJA = ["esfera", "cupula", "cilindro", "caja"] as const;
 export const VISIBLES_BURBUJA = ["siempre", "al-acercarte", "nunca"] as const;
 export const QUEDARSE_H = [0, 1, 4, 24] as const;
 export const RADIO_DEFECTO_M = 4;                  // an AI whose pass carries no bubble gets the house one: a dome of 4 m, shown when you come close (features/burbuja)
-export const FORMA_DEFECTO = "cupula" as const;     // the house shape (Pablo, 2026-11-11: «el por defecto va a ser la cúpula»); = features/burbuja DEFECTO.forma, a test compares them
+export const FORMA_DEFECTO = "cupula" as const;     // the house shape (2026-11-11: «el por defecto va a ser la cúpula»); = features/burbuja DEFECTO.forma, a test compares them
 export const RADIO_MIN_M = 2, RADIO_MAX_M = 12;      // metres of the action bubble (design §3; 4 by default when the block has no bubble)
 export const CUERPO_MODELO_MAX = 999;                // same ceiling as features/avatar MODELO_MAX (a packages file does not import features/)
 export const FRASE_MAX = 40;                         // characters of the call phrase
@@ -94,7 +95,7 @@ export function leerClave(texto: string): Result<ClavePase> {
   let crudo = t, kidDicho: string | undefined;
   if (t.startsWith("{")) {
     let doc: unknown;
-    try { doc = JSON.parse(t); } catch { return issue("MOTOR_PASE_CLAVE", "parece el JSON de /.well-known/world-pass-key.json pero no es JSON válido: copia el documento entero, o solo el campo publicKey"); }
+    try { doc = JSON.parse(t); } catch (e) { return issue("MOTOR_PASE_CLAVE", `parece el JSON de /.well-known/world-pass-key.json pero no es JSON válido (${explicarJson(t, e)}): copia el documento entero, o solo el campo publicKey`); }
     const d = doc as Record<string, unknown> | null;
     if (!d || typeof d !== "object" || d.alg !== "Ed25519" || typeof d.publicKey !== "string") return issue("MOTOR_PASE_CLAVE", "el documento debe ser {alg: \"Ed25519\", kid, publicKey}, como lo publica numinia.com en /.well-known/world-pass-key.json");
     crudo = d.publicKey.trim();

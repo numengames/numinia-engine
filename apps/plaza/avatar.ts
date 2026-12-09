@@ -9,7 +9,7 @@
 // pushed once into the SAME `catalogo.modelos` array the house avatars live in, so avatares.ts needs no new code
 // path for it (R-1: one way to wear a VRM, whoever it belongs to).
 import { comprobarFichero, sha256Hex } from "../../packages/net/src/ficheros.ts";
-import { infoVrm, revisarAvatar } from "../../packages/server/src/vrm.ts";
+import { infoVrm, motivoAvatarPropio, MOTIVO_CC_BY_PROPIO, MOTIVO_CC_BY_PROPIO_EN } from "../../packages/server/src/vrm.ts";
 import type { CatalogoAvatares } from "../../packages/render/src/index.ts";
 import type { AvatarDelMundo } from "./catalogo-avatares.ts";
 import { elegirAvatar } from "../../packages/render/src/avatares-politica.ts";
@@ -123,9 +123,11 @@ export function montarAvatar(o: OpcionesAvatar) {
     if (!valido.ok) return decir(tx(`Not valid: ${valido.issues[0]?.message ?? "broken file"}.`, `No vale: ${valido.issues[0]?.message ?? "fichero roto"}.`), "error");
     const info = infoVrm(bytes);
     if (!info.ok) return decir(tx(`Not a VRM: ${info.issues[0]?.message ?? "broken file"}.`, `No es un VRM: ${info.issues[0]?.message ?? "fichero roto"}.`), "error");
-    const problemas = revisarAvatar(info.value);
-    if (problemas.length) return decir(problemas[0].message, "error");
     const sha = await huella(bytes), url = `${o.origen}/a/${sha}.vrm`;
+    // AVL3: the very judgement the server makes when you pick it (motivoAvatarPropio), said now, before anything is uploaded:
+    // a CC BY file passes only if this world lists it (entorno/avatares.json); a loose one has to be CC0.
+    const motivo = motivoAvatarPropio(info, delMundo.has(`${sha}.vrm`));
+    if (motivo) return decir(motivo === MOTIVO_CC_BY_PROPIO ? tx(MOTIVO_CC_BY_PROPIO_EN, MOTIVO_CC_BY_PROPIO) : motivo, "error");
     decir(tx("Checking whether it is already on the server…", "Comprobando si ya está en el servidor…"));
     const ya = await fetch(url, { method: "HEAD", cache: "no-store" }).then((r) => r.status === 200, () => false);
     if (!ya) {
@@ -204,13 +206,17 @@ export function montarAvatar(o: OpcionesAvatar) {
     const texto = el("span", "av-subir-texto"); texto.append(el("span", "av-nombre", tx("Upload your .vrm", "Subir tu .vrm")), subirLinea);
     subirBtn.append(ic, texto, marca);
     subirBtn.title = tx("CC0 (yours or royalty-free) and at most 10,000 triangles. It is checked here before it goes up.", "CC0 (tuyo o libre de derechos) y como mucho 10.000 triángulos. Se comprueba aquí antes de subirlo.");
+    // AVL3: said before the file picker opens (the button is described by it): your own avatar is CC0; CC BY only if the world lists it.
+    const aviso = el("p", "av-credito"); aviso.id = "avatar-aviso-licencia";
+    aviso.textContent = tx("Your own avatar has to be CC0. A CC BY one only works if this world lists it.", "Tu avatar propio tiene que ser CC0. Uno CC BY solo vale si este mundo lo lista.");
+    subirBtn.setAttribute("aria-describedby", aviso.id);
     subirBtn.addEventListener("click", () => entrada!.click());
     entrada.addEventListener("change", () => { const file = entrada!.files?.[0]; entrada!.value = ""; if (file) void subirVrm(file); });
     scroll.addEventListener("keydown", (e) => teclado(e, scroll));
 
     estado = el("p", "av-estado"); estado.id = "avatar-estado"; estado.setAttribute("role", "status"); estado.setAttribute("aria-live", "polite");
     decir(MENSAJE_VACIO());
-    d.cuerpo.replaceChildren(barra, scroll, subirBtn, entrada, estado);
+    d.cuerpo.replaceChildren(barra, scroll, subirBtn, aviso, entrada, estado);
     refrescar();
     dlg = d;
     return d;

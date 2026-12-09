@@ -59,7 +59,10 @@ async function pulsar(a, quien) {
 }
 
 try {
-  const ctxA = await contexto(), ctxB = await contexto(), ctxC = await contexto();
+  // A is the one page that needs a big screen (the card and the 384×560 panel, the click on B's body). B and C only have to be in the
+  // world: a small viewport keeps the software rasteriser's work (every open page draws) low, or the phone's waits starve (LEG5).
+  const PEQUENA = { viewport: { width: 480, height: 300 } };
+  const ctxA = await contexto(), ctxB = await contexto(PEQUENA), ctxC = await contexto(PEQUENA);
   const a = await open(ctxA), b = await open(ctxB), c = await open(ctxC);
   const A = await ent(a), B = await ent(b), C = await ent(c);
   await ser(b, "astrodisco"); await ser(c, "polybot");
@@ -163,7 +166,8 @@ try {
   await a.waitForFunction((n) => globalThis.__numinia.gente.amigos().length === n, ord.split("|").length, { timeout: 20000 }).catch(() => {});
   ok("recarga", (await a.evaluate(() => globalThis.__numinia.gente.amigos().map((x) => x.nombre).sort((x, y) => x.localeCompare(y, "es")).join("|"))) === ord, {});
 
-  // ---- phone ----
+  // ---- phone ---- (A's big page is done: close it, an idle page still draws and starves the phone's waits)
+  await ctxA.close();
   const ctxM = await contexto({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const m = await open(ctxM);
   await m.evaluate(() => globalThis.__numinia.gente.abrir());
@@ -178,7 +182,6 @@ try {
   await foto(m, "movil");
   await ctxM.close();
   await ctxB.close();
-  await ctxA.close();
 } catch (e) { checks.excepcion = { ok: false, error: String(e).split("\n").slice(0, 24).join(" | ") }; }
 await browser.close();
 

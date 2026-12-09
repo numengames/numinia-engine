@@ -22,8 +22,15 @@
         "persona": { "type": "string", "pattern": "\\S", "maxLength": 1500, "x-maxBytes": 1500, "description": "Who it is, told to the model (written by the world's admin)." },
         "modelo": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{1,63}$", "description": "The model id it thinks with (else the installer's default). 2–64 characters: letters, digits and . _ : @ / -" },
         "tope": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Its own calls per UTC day (on top of the service's caps)." },
-        "saber": { "type": "string", "pattern": "^saber/[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\\.(md|txt)$", "description": "Reference knowledge: a path «saber/<name>.md|txt» inside the adventure folder, put in the prompt after the persona (up to 16 KiB)." }
+        "topeDiario": { "type": "integer", "minimum": 0, "maximum": 10000, "description": "Its daily budget of model turns (UTC day), counted on disk: 0 = it never calls a model, N = at most N turns, then it says so once and stays quiet. With it the inhabitant always introduces itself as an AI on first contact. Absent = no such budget." },
+        "saber": { "type": "string", "pattern": "^saber/[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\\.(md|txt)$", "description": "Reference knowledge: a path «saber/<name>.md|txt» inside the adventure folder, put in the prompt after the persona (up to 16 KiB)." },
+        "obraPorPersona": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Switches ON «build by talking» (escalón 4 only; absent = off): the most things it places per person per UTC day, each with that person's permission and undoable by them." }
       }
+    },
+    "verbos": {
+      "type": "array", "maxItems": 11, "uniqueItems": true,
+      "items": { "enum": ["gesto", "ir_a", "seguir_a_quien_habla", "quedarte_quieta", "volver_a_pasear", "usar", "ordenar", "colocar", "mover", "borrar", "deshacer"] },
+      "description": "Optional (P4b): the catalogue verbs this inhabitant may use. It can only NARROW what its `escalon` already gives: `usar` and `ordenar` (sort your own Bag: it moves an object to another slot, never anything in the world; not the builder's `mover`) need escalón 2 or 4; `colocar`, `mover`, `borrar` and `deshacer` need escalón 4 (and, to build, the world's switch and the person's permission). Absent = every verb of its tier; [] = it only talks. The engine refuses a verb above the tier (verbos.ts); this schema checks names and repeats."
     },
     "ruta": {
       "type": "array", "minItems": 1, "maxItems": 32,

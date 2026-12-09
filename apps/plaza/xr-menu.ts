@@ -59,6 +59,8 @@ export function montarMenuVR(o: {
   nombre: () => string;
   /** MIS-222: the «Obra» view — a hole you pressed in VR and the images already on the server to put in it. */
   obra?: { hueco(id: string): HuecoObra | null; imagenes(): ImagenObra[]; poner(id: string, sha: string, ext: string, nombre: string): Promise<{ ok: boolean; texto: string }> };
+  /** J3c: typing in VR (apps/plaza/escribir-vr.ts): the keyboard/dictation row of «Chat». Absent = phrases only. */
+  escribir?: { vista(): { botones: { id: "teclado" | "dictar" | "enviar" | "repetir" | "cancelar"; texto: string; estilo?: "accion" | "normal" }[]; nota: string }; pulsar(id: "teclado" | "dictar" | "enviar" | "repetir" | "cancelar"): void };
 }) {
   const { vr } = o;
   vr.iconos(pathsIcono);
@@ -253,8 +255,12 @@ export function montarMenuVR(o: {
   function chat(): Contenido {
     const c = o.n().chat as { lineas: readonly LineaChat[]; decir(t: string, canal?: "cerca" | "zona"): { ok: boolean; why?: string } } | undefined;
     if (!c?.lineas) return { tipo: "chat", titulo: "Chat", mensajes: [], vacio: tx("This world has no chat.", "Este mundo no tiene chat."), frases: FRASES.map((texto) => ({ texto, accion: () => {}, estilo: "desactivado" as const })) } as Contenido;
+    // J3c: the entry row (system keyboard / dictation) only where the browser can; otherwise one line says the phrases are the way
+    const ent = o.escribir?.vista();
+    const notaBase = tx("People within 20 m can read you.", "Te leen quienes están a menos de 20 m.");
     return { tipo: "chat", titulo: "Chat", mensajes: ultimosMensajes(c.lineas), vacio: tx("No messages yet. Tap a phrase to say something.", "Aún no hay mensajes. Toca una frase para decir algo."),
-      nota: tx("People within 20 m can read you. To type: the computer keyboard.", "Te leen quienes están a menos de 20 m. Para escribir: el teclado del ordenador."),
+      nota: ent ? ent.nota : `${notaBase} ${tx("To type: the computer keyboard.", "Para escribir: el teclado del ordenador.")}`,
+      entrada: ent?.botones.map((b) => ({ texto: b.texto, estilo: b.estilo, accion: () => o.escribir!.pulsar(b.id) })),
       frases: FRASES.map((texto) => ({ texto, accion: () => { const r = c.decir(texto, "cerca"); if (!r.ok) nota(r.why ?? tx("Could not say it.", "No se pudo decir.")); } })) } as Contenido;
   }
   function ajustes(): Contenido {

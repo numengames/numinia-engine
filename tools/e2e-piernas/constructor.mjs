@@ -48,7 +48,7 @@ async function arrastrar(p, from, dx, dy) {
 
 async function pierna(engine) {
   const browser = await launchers[engine]();
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 }, locale: "es-ES" }); // the leg reads the Spanish texts: do not depend on the machine's browser language (Firefox here defaults to English)
   await ctx.addInitScript((v) => { try { localStorage.setItem("numinia.novedades.version", v); } catch {} }, JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version); // the «what is new» card shows once per version in a fresh browser and would cover the panel
   const errors = [];
   const open = async () => {
@@ -136,17 +136,19 @@ async function pierna(engine) {
     // 3. the drawer stays open after a drop (to add more); its icon closes it. Esc deselects; a real click on the thing
     // selects it; the gizmo (mover) draws more than without it
     await a.locator("#dock-anadir").click();
-    // the view draws on demand and three's counters are reset by any pass (0 between frames): read the most draw calls
-    // seen over 600 ms of frames, not one instant (under load one instant may be a frame from before the change)
-    const llamadas = () => a.evaluate(() => new Promise((ok) => { let m = 0; const t0 = performance.now();
-      const mira = () => { m = Math.max(m, globalThis.__numinia.view.lastFrame().calls); if (performance.now() - t0 < 600) requestAnimationFrame(mira); else ok(m); }; mira(); }));
+    // the view draws on demand and three's counters are reset by any pass (0 between frames): sample the frames over 600 ms,
+    // not one instant. Under load a frame from before the change can still be the last one drawn, so the frames WITHOUT the
+    // gizmo are judged by the fewest draw calls seen (a stale frame that still had it cannot hide them) and the frames
+    // WITH it by the most (a stale frame without it cannot hide them).
+    const llamadas = (f) => a.evaluate(([f]) => new Promise((ok) => { let m = f === "min" ? Infinity : 0; const t0 = performance.now();
+      const mira = () => { const n = globalThis.__numinia.view.lastFrame().calls; m = f === "min" ? Math.min(m, n) : Math.max(m, n); if (performance.now() - t0 < 600) requestAnimationFrame(mira); else ok(m); }; mira(); }), [f]);
     await a.keyboard.press("Escape");
     await a.waitForTimeout(300);
-    const sinGizmo = { sel: await a.evaluate(() => globalThis.__numinia.constructor.estado.seleccionado), calls: await llamadas() };
+    const sinGizmo = { sel: await a.evaluate(() => globalThis.__numinia.constructor.estado.seleccionado), calls: await llamadas("min") };
     const centro = await a.evaluate(([x, z]) => globalThis.__numinia.view.editor.pantalla(x, 0.5, z), [o0.x, o0.z]);
     await a.mouse.click(centro.x, centro.y);
     await a.waitForTimeout(300);
-    const conGizmo = { ...(await a.evaluate(() => ({ sel: globalThis.__numinia.constructor.estado.seleccionado, ed: globalThis.__numinia.view.editor.estado() }))), calls: await llamadas() };
+    const conGizmo = { ...(await a.evaluate(() => ({ sel: globalThis.__numinia.constructor.estado.seleccionado, ed: globalThis.__numinia.view.editor.estado() }))), calls: await llamadas("max") };
     paso("seleccionar con un clic", sinGizmo.sel === "" && conGizmo.sel === id && conGizmo.ed.seleccionado === id && conGizmo.ed.herramienta === "mover", { sinGizmo: sinGizmo.sel, conGizmo: conGizmo.sel });
     paso("el gizmo se dibuja", conGizmo.calls > sinGizmo.calls, { llamadasSin: sinGizmo.calls, llamadasCon: conGizmo.calls });
     // C3 / ux2-dock: open + selected → the card on the right: name, «Seleccionado · G mover · R girar · 4 escala», position,

@@ -17,6 +17,7 @@
 // The look is applied by features/entorno (event `aplicar`): world's entorno.json → preset → the scene's entorno, so
 // changing from one scene to another never keeps leftovers of the first.
 import type { Issue, Result } from "../../packages/core/src/index.ts";
+import { explicarJson } from "../../packages/core/src/index.ts";
 import { validarEntorno } from "../entorno/esquema.ts";
 import { PRESETS } from "../entorno/feature.ts";
 import { AMBIENTE_MUNDO, AMBIENTE_SILENCIO, ESCENAS_MAX, GANANCIA_DEF, GANANCIA_MAX, ID_MAX, NARRACION_MAX, NOMBRE_MAX } from "./feature.ts";
@@ -48,7 +49,7 @@ export function leerEscena(fichero: string, texto: string): Result<Escena> {
   const id = idDeFichero(fichero);
   if (!id) issues.push({ path: fichero, message: `el nombre del fichero es el id de la escena: 1-${ID_MAX} letras minúsculas sin acentos, cifras o guiones, p. ej. «taberna.json»` });
   let json: unknown;
-  try { json = JSON.parse(texto); } catch (e) { return { ok: false, issues: [...issues, { path: fichero, message: `no es JSON válido: ${(e as Error).message}` }] }; }
+  try { json = JSON.parse(texto); } catch (e) { return { ok: false, issues: [...issues, { path: fichero, message: `no es JSON válido: ${explicarJson(texto, e)}` }] }; }
   if (typeof json !== "object" || json === null || Array.isArray(json)) return { ok: false, issues: [...issues, { path: "escena", message: `un objeto JSON con "schema": "${ESQUEMA_ESCENA}"` }] };
   const j = json as Record<string, unknown>;
   if (j.schema !== ESQUEMA_ESCENA) issues.push({ path: "escena.schema", message: `debe ser "${ESQUEMA_ESCENA}"` });

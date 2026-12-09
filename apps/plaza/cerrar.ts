@@ -49,8 +49,10 @@ export function hayAlgoAbierto(fuera?: Element | null, doc: Document = document)
   try { lista = [...doc.querySelectorAll("dialog[open], .cierre, .adios, [role=menu]")]; } catch { return false; }
   return lista.some((x) => {
     if (fuera && fuera.contains(x)) return false;
-    if (x.tagName === "DIALOG") return true;
     const h = x as HTMLElement;
+    // `.solo-lector` content is clipped to 1 px: for screen readers only, never «on screen» (the closed nearby list keeps its X there)
+    if (typeof h.closest === "function" && h.closest(".solo-lector")) return false;
+    if (x.tagName === "DIALOG") return true;
     if (typeof h.checkVisibility === "function") return h.checkVisibility();
     return h.getClientRects().length > 0;
   });

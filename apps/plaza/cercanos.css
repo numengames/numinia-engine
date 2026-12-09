@@ -14,3 +14,4 @@
 #cercanos.panel-cercanos #cercanos-vacio { margin: 0; color: var(--n-texto2, #C4B5A6); }
 @media (max-width: 600px) { #cercanos.panel-cercanos { top: 56px; bottom: 120px; } }
 @media (prefers-reduced-motion: no-preference) { #cercanos.panel-cercanos { transition: opacity .12s; } }
+#cercanos.panel-cercanos li > span.detalle { font-size: 13px; color: var(--n-texto2, #C4B5A6); }

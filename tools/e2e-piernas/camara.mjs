@@ -1,6 +1,6 @@
 // e2e leg N1 (camera): real mouse events on the canvas of one tab. The wheel changes the distance (down to first
 // person and back); a click without moving stays a click and a left drag turns the camera without a click; a right
-// drag turns it ~90° and then W walks where the camera looks (corrections 0); keys turn, zoom, toggle first person
+// drag turns it ~90° and then W walks where the camera looks (corrections 0); keys turn, zoom (all the way in = first person)
 // and reset; build mode (the builder's API): frame(), plain left ignored, Alt+left orbits, middle drag pans, the wheel
 // zooms toward the cursor, bloquear() freezes it, back to play follows the avatar again; a (fake) gamepad turns and
 // walks; the full-screen button goes in and out. Chromium also checks touch: a right-half finger orbits, a left-half
@@ -9,6 +9,12 @@
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { resolveChrome } from "../e2e-chrome.mjs";
+import { CAMARA } from "../../packages/render/src/camara-orbita.ts";
+import { SPEED } from "../../packages/sim/src/index.ts";
+import { FX_ONE } from "../../packages/core/src/index.ts";
+
+// the distance the camera starts at and goes back to (Home, back to play mode): read from the engine's own constant, never typed here
+const INICIO = CAMARA.inicio.dist;
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
 const CHROME = resolveChrome();
@@ -24,7 +30,7 @@ const open = async (ctx) => {
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(BASE);
   // the loading screen (#carga) covers the view until the whole world is in (0.59.0): wait for it to go, or the wheel and the fingers land on it
-  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && (globalThis.__numinia.carga?.estado ?? "listo") === "listo" && !!document.getElementById("carga")?.hidden, null, { timeout: 60000 });
+  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && (() => { const c = document.getElementById("carga"); return !c || c.hidden; })(), null, { timeout: 60000 });
   return p;
 };
 const W = 480, H = 300, cx = W / 2, cy = 185; // the mouse row: clear of the HUD, the full-screen button and the help line
@@ -50,7 +56,7 @@ await p.evaluate(() => { // what reaches the page: clicks on the canvas, and whe
 });
 try {
   const s0 = await cam(p);
-  ok("inicio", s0.modo === "juego" && Math.abs(s0.yaw) < 1e-6 && Math.abs(s0.distancia - 10.4) < 1e-3 && s0.quieta, { yaw: R(s0.yaw), distancia: R(s0.distancia) });
+  ok("inicio", s0.modo === "juego" && Math.abs(s0.yaw) < 1e-6 && Math.abs(s0.distancia - INICIO) < 1e-3 && s0.quieta, { yaw: R(s0.yaw), distancia: R(s0.distancia) });
 
   // wheel: out, then all the way in (first person), then one notch out of it
   await p.mouse.move(cx, cy);
@@ -63,12 +69,13 @@ try {
   ok("rueda", fuera.distancia > s0.distancia + 1 && dentro.distancia === 0 && dentro.primeraPersona && salir.distancia === 1.5 && !salir.primeraPersona,
     { lejos: R(fuera.distancia, 2), primeraPersona: dentro.primeraPersona, ojoY: R(dentro.camara.y, 2), unaMuescaFuera: R(salir.distancia, 2) });
 
-  // keys: Home back behind at the start; V first person and back; - and = zoom; comma held turns left
+  // keys: Home back behind at the start; = all the way in is first person (V is the push-to-talk microphone now) and Home brings it back; - and = zoom; comma held turns left
   await p.keyboard.press("Home"); await settle(p);
   const casa = await cam(p);
-  await p.keyboard.press("KeyV"); await settle(p);
+  for (let i = 0; i < 20; i++) await p.keyboard.press("Equal");
+  await settle(p);
   const v1 = await cam(p);
-  await p.keyboard.press("KeyV"); await settle(p);
+  await p.keyboard.press("Home"); await settle(p);
   const v2 = await cam(p);
   await p.keyboard.press("Minus"); await settle(p);
   const menos = await cam(p);
@@ -77,7 +84,7 @@ try {
   await p.keyboard.down("Comma"); await p.waitForTimeout(400); await p.keyboard.up("Comma"); await settle(p);
   const coma = await cam(p);
   await p.keyboard.press("Home"); await settle(p);
-  ok("teclas", Math.abs(casa.distancia - 10.4) < 1e-3 && v1.distancia === 0 && Math.abs(v2.distancia - 10.4) < 1e-3 && menos.distancia > 10.5 && mas.distancia < menos.distancia && coma.yaw > 0.3,
+  ok("teclas", Math.abs(casa.distancia - INICIO) < 1e-3 && v1.distancia === 0 && Math.abs(v2.distancia - INICIO) < 1e-3 && menos.distancia > INICIO + 0.05 && mas.distancia < menos.distancia && coma.yaw > 0.3,
     { inicio: R(casa.distancia, 2), v: [v1.distancia, R(v2.distancia, 2)], menos: R(menos.distancia, 2), mas: R(mas.distancia, 2), comaYaw: R(coma.yaw) });
 
   // a left click without moving reaches the page and does not turn; a left drag turns and is not a click
@@ -95,8 +102,8 @@ try {
   const menu = await p.evaluate(() => globalThis.__menu);
   ok("derecho", giro.yaw < -1.2 && giro.yaw > -1.9 && menu.length > 0 && menu.every(Boolean), { yawGrados: R((giro.yaw * 180) / Math.PI, 1), menuParado: menu });
 
-  // walking speed of packages/sim/src/index.ts (SPEED): 1.5 m/s since #24 (was 4); 1.5 s of W ≈ 2.25 m, 1 s of stick ≈ 1.5 m
-  const ANDA = 1.5;
+  // walking speed read from the simulation's own constant (packages/sim/src/index.ts SPEED, Q16.16): 1.5 s of W ≈ 1.5 × ANDA m, 1 s of stick ≈ ANDA m
+  const ANDA = SPEED / FX_ONE;
   // W walks where the camera looks (yaw ≈ -90° → +x), with no prediction corrections
   const a0 = await me(p);
   await p.keyboard.down("KeyW"); await p.waitForTimeout(1500); await p.keyboard.up("KeyW"); await p.waitForTimeout(700);
@@ -145,7 +152,7 @@ try {
   await p.evaluate(() => globalThis.__numinia.view.cam.modo("juego")); await settle(p);
   const j = await cam(p), feet = await me(p);
   const still = await p.evaluate(() => !globalThis.__numinia.view.cam.ocupada());
-  ok("volverAJugar", j.modo === "juego" && Math.hypot(j.pivote.x - feet.x, j.pivote.z - feet.z) < 0.05 && Math.abs(j.pivote.y - 1.6) < 0.01 && Math.abs(j.distancia - 10.4) < 1e-3 && still,
+  ok("volverAJugar", j.modo === "juego" && Math.hypot(j.pivote.x - feet.x, j.pivote.z - feet.z) < 0.05 && Math.abs(j.pivote.y - 1.6) < 0.01 && Math.abs(j.distancia - INICIO) < 1e-3 && still,
     { pivoteSobreTi: R(Math.hypot(j.pivote.x - feet.x, j.pivote.z - feet.z), 3), distancia: R(j.distancia, 2), quietaSinTrabajo: still });
 
   // gamepad (a fake one behind navigator.getGamepads): the right stick turns, the left stick walks where the camera looks

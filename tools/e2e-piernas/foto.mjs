@@ -24,7 +24,7 @@ const open = async (ctx, url = BASE) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(url);
-  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && (globalThis.__numinia.carga?.estado ?? "listo") === "listo", null, { timeout: 60000 });
+  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && (() => { const c = document.getElementById("carga"); return !c || c.hidden; })(), null, { timeout: 60000 });
   return p;
 };
 const checks = {};
@@ -128,12 +128,21 @@ try {
   await p.waitForFunction(() => !globalThis.__numinia.foto.activo());
   const fuera = await visibles(p), c3 = await cam(p);
   await p.mouse.click(640, 400);
-  await p.keyboard.down("KeyW"); await p.waitForTimeout(600); await p.keyboard.up("KeyW"); await p.waitForTimeout(300);
+  // hold W until the avatar has covered a fixed distance (not a fixed wall-clock time: on a loaded machine a timed hold
+  // renders too few frames); the timeout is only the safety net for a genuinely stuck avatar
+  await p.keyboard.down("KeyW");
+  await p.waitForFunction(({ x0, z0 }) => { const s = globalThis.__numinia.session.selfPosition(1); return Math.hypot(s.x - x0, s.z - z0) >= 0.7; }, { x0: m1.x, z0: m1.z }, { timeout: 60000 });
+  await p.keyboard.up("KeyW"); await p.waitForTimeout(300);
   const m3 = await me(p);
   ok("cerrar", c3.modo === "juego" && fuera.includes("minimapa") && fuera.includes("barra-arriba") && !fuera.includes("foto") && Math.hypot(m3.x - m1.x, m3.z - m1.z) > 0.5
     && (await p.evaluate(() => globalThis.__numinia.view.renderer.domElement.style.filter)) === "", { fuera, modo: c3.modo, anda: R(Math.hypot(m3.x - m1.x, m3.z - m1.z)) });
 
-  // the link opened in a new tab: hash taken out, the place is the waypoint, the camera turns toward it
+  // the link opened in a new tab: hash taken out, the place is the waypoint, the camera turns toward it.
+  // The first tab is closed first: a headless browser keeps every tab «visible» and drawing, so with two software-rendered
+  // worlds (the first one at 2× pixel ratio) the new tab's loading screen needs 60 s+ (measured: the same URL, with no
+  // hash at all, is just as slow with a second tab open; with the first tab closed the link tab is ready in ~5 s). A real
+  // browser hides the other tab and the engine draws nothing in a hidden one (power.shouldDraw).
+  await p.goto("about:blank"); // stops the first world (closing the last tab of a headless context closes the browser)
   const q = await open(ctx, enlace);
   await q.waitForFunction(() => globalThis.__numinia.foto.guia()?.estado !== "esperando", null, { timeout: 20000 });
   // the destination is handed to the map, which lands after the first frame (0.78.0): wait for the marker

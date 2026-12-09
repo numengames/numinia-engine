@@ -7,7 +7,8 @@ import { serverPart } from "../../packages/feature/src/index.ts";
 import type { Msg, ServerApi } from "../../packages/feature/src/index.ts";
 import { inventario } from "./feature.ts";
 import { comoEntrega, leerCatalogo } from "./objeto.ts";
-import { BOLSA_HUECOS, PAGINAS_MAX, armaEnMano, dar, mundoDefineGraboso, desequipar, equipar, juntar, leerInventario, nuevoInventario, quitar, trocear } from "./reglas.ts";
+import { claveArma, claveReliquia, lineaCarta } from "./ficha.ts";
+import { BOLSA_HUECOS, PAGINAS_MAX, armaEnMano, dar, mover, mundoDefineGraboso, desequipar, equipar, juntar, leerInventario, nuevoInventario, quitar, trocear } from "./reglas.ts";
 import type { Color, Entrega, Inventario, Objeto, Tipo } from "./reglas.ts";
 
 /** Who hands objects over today. A feature not on this server is logged by `listen` and simply never heard. */
@@ -47,13 +48,27 @@ export const crearInventario = (opts: { donantes?: [string, string][]; objetos?:
   /** Every connection of the same guest (two tabs share the Reserva); just this one without identity. */
   const suyos = (e: number): number[] => { const k = claveDe.get(e) ?? clave(e); return k.startsWith("g:") ? api.players().filter((x) => claveDe.get(x) === k) : [e]; };
 
-  const objetoMsg = (o: Objeto): Msg => ({ id: o.id, tipo: o.tipo, clase: o.clase, nombre: o.nombre, icono: o.icono, color: o.color, valor: o.valor, n: o.n, portado: o.portado, modelo: o.modelo, competencia: o.competencia, riesgo: o.riesgo });
-  /** t_31e1f7ea: the carried weapon in the hand of every connection of this guest (shared state `a:<entity>`, drawn by every page); taken off when nothing is carried or this server does not hold the model. */
+  /** Y2 part 2: what the adventure defined for this object (matched by type, class and name: the stored object keeps no reference, S4 pages are tight), or null for one given without an objeto@1. */
+  const definicion = (o: Objeto) => { for (const d of catalogo.objetos.values()) if (d.tipo === o.tipo && d.clase === o.clase && d.nombre === o.nombre) return d; return null; };
+  const objetoMsg = (o: Objeto): Msg => {
+    const d = definicion(o);
+    return { id: o.id, tipo: o.tipo, clase: o.clase, nombre: o.nombre, icono: o.icono, color: o.color, valor: o.valor, n: o.n, portado: o.portado, modelo: o.modelo, competencia: o.competencia, riesgo: o.riesgo,
+      propiedad: d?.propiedad ?? "", descripcion: d?.descripcion ?? "", consecuencia: d?.factorRiesgo?.consecuencia ?? "", hueco: o.hueco };
+  };
+  /** t_31e1f7ea + Y2 part 2: what this guest carries in plain view, in the shared state — the weapon in the hand (`a:<entity>`, drawn by every page, only with a model this server holds)
+   * and each carried relic as a card (`r:<entity>:<id>`, unless its objeto@1 says `visible: false`). Rebuilt from the Reserva on every change; what is no longer carried is taken off. */
+  const publicados = new Map<number, Set<string>>();
   const armarMano = (e: number) => {
-    const arma = armaEnMano(inv(e));
+    const i = inv(e), arma = armaEnMano(i);
+    const reliquias = i.objetos.filter((o) => o.tipo === "reliquia" && o.portado && definicion(o)?.visible !== false);
     for (const x of suyos(e)) {
-      if (arma && api.activo(arma.modelo)) api.state.set(`a:${x}`, { ent: x, modelo: arma.modelo, nombre: arma.nombre });
-      else if (api.state.get(`a:${x}`) !== undefined) api.state.delete(`a:${x}`);
+      const ahora = new Map<string, Msg>();
+      if (arma && api.activo(arma.modelo)) ahora.set(claveArma(x), { ent: x, modelo: arma.modelo, nombre: arma.nombre, tipo: "arma", linea: lineaCarta({ tipo: "arma", competencia: arma.competencia, propiedad: definicion(arma)?.propiedad ?? "", riesgo: arma.riesgo }) });
+      for (const o of reliquias) ahora.set(claveReliquia(x, o.id), { ent: x, modelo: "", nombre: o.nombre, tipo: "reliquia", linea: lineaCarta({ tipo: "reliquia", competencia: o.competencia, propiedad: definicion(o)?.propiedad ?? "", riesgo: o.riesgo }) });
+      const antes = publicados.get(x) ?? new Set<string>();
+      for (const k of antes) if (!ahora.has(k)) api.state.delete(k);
+      for (const [k, v] of ahora) { const ya = api.state.get(k); if (!ya || JSON.stringify(ya) !== JSON.stringify(v)) api.state.set(k, v); } // unchanged: nothing is sent again
+      if (ahora.size) publicados.set(x, new Set(ahora.keys())); else publicados.delete(x);
     }
   };
   const enviar = (e: number) => {
@@ -106,11 +121,12 @@ export const crearInventario = (opts: { donantes?: [string, string][]; objetos?:
     cache.set(`g:${sub}`, junto); cache.delete(`g:${invitado}`); borrar(invitado);
     for (const x of api.players()) if (claveDe.get(x) === `g:${sub}`) enviar(x);
   });
-  api.onLeave((e) => { if (api.state.get(`a:${e}`) !== undefined) api.state.delete(`a:${e}`); const k = claveDe.get(e); claveDe.delete(e); if (k && !k.startsWith("g:")) cache.delete(k); else if (k && ![...claveDe.values()].includes(k)) cache.delete(k); });
+  api.onLeave((e) => { for (const k of publicados.get(e) ?? []) api.state.delete(k); publicados.delete(e); if (api.state.get(claveArma(e)) !== undefined) api.state.delete(claveArma(e)); const k = claveDe.get(e); claveDe.delete(e); if (k && !k.startsWith("g:")) cache.delete(k); else if (k && ![...claveDe.values()].includes(k)) cache.delete(k); });
 
   api.on("equipar", (e, m) => { const i = inv(e), r = equipar(i, String(m.id)); if (!r.ok) return rechazar(e, r.motivo); tras(e, i); });
   api.on("desequipar", (e, m) => { const i = inv(e), r = desequipar(i, String(m.id)); if (!r.ok) return rechazar(e, r.motivo, r.llena === true); tras(e, i); });
   api.on("soltar", (e, m) => { const i = inv(e), r = quitar(i, String(m.id), Number(m.n) || undefined); if (!r.ok) return rechazar(e, r.motivo); tras(e, i); });
+  api.on("mover", (e, m) => { const i = inv(e), r = mover(i, String(m.id), Number(m.hueco)); if (!r.ok) return rechazar(e, r.motivo); tras(e, i); }); // Y2 part 3: the server decides the slot (free: it goes; held: the two swap)
 });
 
 export default crearInventario();

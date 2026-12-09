@@ -5,7 +5,9 @@
 // world lets it (E4). With 2 or 4, `cerebro.persona` says who it is to the model; without a key the script answers.
 // Two optional brain fields belong to the world too (numinia-archive ADR-074, file over app): `cerebro.modelo`, the
 // model id this inhabitant thinks with (else the installer's CEREBRO_MODELO), and `cerebro.tope`, its own calls per UTC
-// day (on top of the service's caps). A key never lives here: nothing else is accepted in `cerebro`, and any text of
+// day (on top of the service's caps). A third, `cerebro.topeDiario` (IA5, public worlds), is the AI neighbour's daily budget of model
+// turns, counted on disk (tope-diario.ts): 0 = it never calls a model, N = at most N turns per UTC day, then it says so once and stays
+// quiet; with it the inhabitant also always introduces itself as an AI on first contact. Absent = nothing of this (as before). A key never lives here: nothing else is accepted in `cerebro`, and any text of
 // the file that looks like a key is refused.
 // A third one, `cerebro.saber`, is what the persona (1500 bytes) cannot hold: a path inside the adventure folder to a
 // Markdown/text file of up to SABER_MAX bytes — «saber/<nombre>.md|txt», the folder the mundo@2 zip already carries —
@@ -15,6 +17,7 @@
 // Validation returns issues, never throws.
 import type { Issue, Result } from "../../core/src/index.ts";
 import { AGENTE_ID } from "../../instance/src/identidad.ts";
+import { problemaVerbos } from "./verbos.ts";
 
 export const FORMATO = "habitante@1";
 export const NOMBRE_MAX = 32;   // bytes: + « · IA» must fit the chat's 48
@@ -29,6 +32,7 @@ export const SABER_MAX = 16 * 1024;                     // bytes: the knowledge 
 export const SABER_CARPETA = "saber";                   // the adventure's folder for it (aventura/saber/<nombre>.md|txt)
 export const TOPE_MAX = 10_000;                         // cerebro.tope: calls per UTC day for one inhabitant
 export const OBRA_PERSONA_MAX = 1000;                   // cerebro.obraPorPersona: things it may place per person per UTC day (features/objetos ENCARGO_TOPE_MAX)
+export const TOPE_DIARIO_MAX = TOPE_MAX;                // cerebro.topeDiario: model turns per UTC day (0 = never calls a model)
 export const MODELO = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{1,63}$/; // a model id («claude-sonnet-5», «anthropic/claude-x:beta»)
 /** Text that looks like a provider key (sk-…, or a long unbroken token): never in a world file. */
 export const pareceClave = (t: string): boolean => /\bsk-[A-Za-z0-9]/.test(t) || /[A-Za-z0-9_+=-]{40,}/.test(t);
@@ -41,7 +45,10 @@ export type Habitante = {
   descripcion: string;        // one line: who it is (its card; also what it says when asked who it is)
   responsable: string;        // the person or team that answers for it (D5)
   escalon: (typeof ESCALONES)[number]; // 0 script · 2 talks with a model · 4 and builds (DISENO-IAS-MOTOR.md §4)
-  cerebro?: { persona: string; modelo?: string; tope?: number; saber?: string; obraPorPersona?: number }; // with escalón 2 or 4: who it is for the model (trusted: the admin writes it); its model and daily cap; `saber` = «saber/<nombre>.md|txt» in its adventure: reference knowledge for the prompt; `obraPorPersona` (escalón 4, IA4): switch ON «build by talking» (absent = off) and the most things it places per person per UTC day
+  cerebro?: { persona: string; modelo?: string; tope?: number; topeDiario?: number; saber?: string; obraPorPersona?: number }; // with escalón 2 or 4: who it is for the model (trusted: the admin writes it); its model and daily cap; `saber` = «saber/<nombre>.md|txt» in its adventure: reference knowledge for the prompt; `topeDiario` (IA5, public worlds): its daily budget of model turns, counted on disk, 0 = never calls a model; `obraPorPersona` (escalón 4, IA4): switch ON «build by talking» (absent = off) and the most things it places per person per UTC day
+  /** P4b: the catalogue verbs this inhabitant may use, narrowing what its `escalon` already gives (verbos.ts: gesto, ir_a, usar, colocar…; `[]` = only talks).
+   * Without it: every verb of its tier. It can never grant a verb above the tier. */
+  verbos?: string[];
   ruta: Punto[];              // where it walks, in order, in a loop (one point = it stays there)
   pausa: number;              // seconds it stays at each point (0–120)
   saludo: { radio: number; cada: number; frases: string[]; gesto?: (typeof GESTOS)[number] }; // greets who comes near; {nombre} = their name
@@ -87,14 +94,16 @@ export function validarHabitante(o: unknown, donde = "habitante"): Result<Habita
   texto("descripcion", FRASE_MAX); texto("responsable", 80); texto("siNoEntiende", FRASE_MAX);
   if (!ESCALONES.includes(h.escalon as never)) bad("escalon", "0 (guion sin LLM), 2 (contesta con un modelo) o 4 (y construye)");
   const ce = h.cerebro as Record<string, unknown> | undefined;
-  if (ce !== undefined && (!ce || typeof ce !== "object" || typeof ce.persona !== "string" || !ce.persona.trim() || bytes(ce.persona) > PERSONA_MAX || Object.keys(ce).some((k) => !["persona", "modelo", "tope", "saber", "obraPorPersona"].includes(k)))) bad("cerebro", `{persona: texto de hasta ${PERSONA_MAX} bytes, modelo?, tope?, saber?, obraPorPersona?} y nada más (la clave va en cerebro.env, nunca en el mundo)`);
+  if (ce !== undefined && (!ce || typeof ce !== "object" || typeof ce.persona !== "string" || !ce.persona.trim() || bytes(ce.persona) > PERSONA_MAX || Object.keys(ce).some((k) => !["persona", "modelo", "tope", "topeDiario", "saber", "obraPorPersona"].includes(k)))) bad("cerebro", `{persona: texto de hasta ${PERSONA_MAX} bytes, modelo?, tope?, topeDiario?, saber?, obraPorPersona?} y nada más (la clave va en cerebro.env, nunca en el mundo)`);
   else if (ce) {
     if (ce.modelo !== undefined && (typeof ce.modelo !== "string" || !MODELO.test(ce.modelo) || pareceClave(ce.modelo))) bad("cerebro.modelo", "el id de un modelo (2–64: letras, cifras y . _ : @ / -), no una clave");
     if (ce.tope !== undefined && !(Number.isInteger(ce.tope) && (ce.tope as number) >= 1 && (ce.tope as number) <= TOPE_MAX)) bad("cerebro.tope", `llamadas al día (UTC) de este habitante: un entero de 1 a ${TOPE_MAX}`);
+    if (ce.topeDiario !== undefined && !(Number.isInteger(ce.topeDiario) && (ce.topeDiario as number) >= 0 && (ce.topeDiario as number) <= TOPE_DIARIO_MAX)) bad("cerebro.topeDiario", `turnos de modelo al día (UTC) de este habitante, contados en disco: un entero de 0 (nunca llama a un modelo) a ${TOPE_DIARIO_MAX}`);
     if (ce.saber !== undefined) { const p = problemaRutaSaber(ce.saber); if (p) bad("cerebro.saber", p); }
     if (ce.obraPorPersona !== undefined && !(Number.isInteger(ce.obraPorPersona) && (ce.obraPorPersona as number) >= 1 && (ce.obraPorPersona as number) <= OBRA_PERSONA_MAX && h.escalon === 4)) bad("cerebro.obraPorPersona", `construir a petición de cada persona (con SU permiso, y ella lo puede deshacer): un entero de 1 a ${OBRA_PERSONA_MAX} cosas por persona y día (UTC), y solo con escalón 4. Sin este campo está apagado`);
   }
   if (typeof h.escalon === "number" && h.escalon > 0 && ce === undefined) bad("cerebro", "con escalón 2 o 4 hace falta {persona}: quién es para el modelo");
+  if (h.verbos !== undefined) { const p = problemaVerbos(h.verbos, h.escalon); if (p) bad("verbos", p); }
   const punto = (p: unknown) => !!p && typeof p === "object" && [(p as Punto).x, (p as Punto).z].every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LADO_M);
   if (!Array.isArray(h.ruta) || h.ruta.length < 1 || h.ruta.length > RUTA_MAX || !h.ruta.every(punto)) bad("ruta", `1–${RUTA_MAX} puntos {x, z} en metros, dentro de ±${LADO_M}`);
   if (typeof h.pausa !== "number" || !(h.pausa >= 0 && h.pausa <= 120)) bad("pausa", "segundos entre 0 y 120");
@@ -121,7 +130,7 @@ export function validarHabitante(o: unknown, donde = "habitante"): Result<Habita
       if (a.escala !== undefined && (typeof a.escala !== "number" || !(a.escala >= 0.05 && a.escala <= 50))) bad("apariencia.escala", "un número entre 0,05 y 50 (1 = tal como viene el modelo)");
     }
   }
-  const conocidas = new Set(["formato", "id", "nombre", "descripcion", "responsable", "escalon", "cerebro", "ruta", "pausa", "saludo", "respuestas", "siNoEntiende", "notas", "apariencia"]);
+  const conocidas = new Set(["formato", "id", "nombre", "descripcion", "responsable", "escalon", "cerebro", "verbos", "ruta", "pausa", "saludo", "respuestas", "siNoEntiende", "notas", "apariencia"]);
   for (const k of Object.keys(h)) if (!conocidas.has(k)) bad(k, "campo desconocido en habitante@1");
   // a key pasted anywhere (the persona, the notes, a phrase) is refused: the file travels in the world's zip
   const textos = (v: unknown, ruta: string): void => {

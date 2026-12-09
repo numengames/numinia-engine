@@ -4,6 +4,8 @@
 import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { resolveChrome } from "./e2e-chrome.mjs";
+import { SPEED } from "../packages/sim/src/index.ts"; // the walking pace is read from the simulation, so a pace change never leaves this probe stale
+import { FX_ONE } from "../packages/core/src/index.ts";
 
 const PW = process.env.PW_CORE ?? new URL("../node_modules/playwright-core", import.meta.url).pathname; // devDependency, exact version (1.64.1: Firefox 1555)
 const CHROME = resolveChrome();
@@ -24,13 +26,15 @@ const launchers = {
 };
 const browser = await launchers[ENGINE]();
 // HTTPS=1: the page uses our own certificate (dev:lan), so ignore certificate errors
-const ctx = await browser.newContext({ viewport: { width: 480, height: 300 }, ignoreHTTPSErrors: process.env.HTTPS === "1" });
+// locale pinned: the page speaks the browser's language (stored choice > world > navigator), and the aria-live checks below read the Spanish
+// text; without it Firefox (en-US) announces «Gesture: …» and the same probe fails there only
+const ctx = await browser.newContext({ viewport: { width: 480, height: 300 }, locale: "es-ES", ignoreHTTPSErrors: process.env.HTTPS === "1" });
 const errors = [];
 const open = async () => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(BASE);
-  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0, null, { timeout: 30000 });
+  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && globalThis.__numinia.session.who, null, { timeout: 30000 }); // `who` too: the guest token is saved when IDENTITY lands, and a second tab opened before that is a different guest (I1 check below)
   return p;
 };
 const state = (p) => p.evaluate(() => {
@@ -38,14 +42,21 @@ const state = (p) => p.evaluate(() => {
   return { entity: n.session.entity, who: n.session.who, backend: n.view.backend, probe: n.probe, stats: n.session.stats, remotes: n.session.remotePositions(), cost: n.cost(), power: n.view.power.stats };
 });
 
+// walk leg: W held 1.5 s at the sim's own walking pace (SPEED); the ideal distance and its bound follow it (J3 asked for 1.5 m/s, the sim says today)
+const WALK_S = 1.5, WALK_IDEAL_M = WALK_S * (SPEED / FX_ONE), WALK_MAX_M = WALK_IDEAL_M * (5 / 3); // 5/3 = the margin the first probe had (2.25 m ideal, 3.75 m bound)
 const a = await open(), b = await open();
 const A = await state(a);
 await b.waitForFunction((id) => globalThis.__numinia.session.remotePositions().some((r) => r.id === id), A.entity, { timeout: 10000 });
 const before = (await state(b)).remotes.find((r) => r.id === A.entity);
 await a.bringToFront();
 await a.keyboard.down("KeyW");
-await a.waitForTimeout(1500);
+await a.waitForTimeout(WALK_S * 1000);
 await a.keyboard.up("KeyW");
+// B sees A through its own page, a background tab drawing in software GL: under load it answered 0.0–0.9 m while the server had already moved A
+// 2.5 m (measured, E2E3: server position at the read vs B's list). The read below waits (at most 4 s, a poll every 100 ms) until B's list shows
+// the walk has passed the bound of the check, then keeps the 700 ms it always had. The bounds of the check are the same; a walk that never
+// reaches B still fails, 4 s later.
+await b.waitForFunction(([id, z0, min]) => { const r = globalThis.__numinia.session.remotePositions().find((o) => o.id === id); return !!r && r.z - z0 < min; }, [A.entity, before ? before.z : NaN, -1], { timeout: 4000, polling: 100 }).catch(() => {});
 await a.waitForTimeout(700);
 const after = (await state(b)).remotes.find((r) => r.id === A.entity);
 const A2 = await state(a), B2 = await state(b);
@@ -71,13 +82,16 @@ await a.keyboard.press("KeyG");
 const heard = (p, who) => p.evaluate((w) => globalThis.__numinia.session.features.log.filter((e) => e.event === "hecho" && e.msg.quien === w).length, who);
 await a.waitForFunction((w) => globalThis.__numinia.session.features.log.some((e) => e.event === "hecho" && e.msg.quien === w), A.entity, { timeout: 5000 }).catch(() => {});
 const selfLabel = await a.evaluate(() => globalThis.__numinia.view.labels().includes("self"));
-await b.waitForTimeout(600);
+// B reads «heard» and «is the label up» in the same page task, the moment the event lands: the label lives 2 s (DURACION_MS) and a
+// starved B tab (software GL under load) answered a later check after it had expired (bLabel false although B heard it)
+await b.evaluate(() => { globalThis.__bLabelAtHeard = null; });
+await b.waitForFunction((w) => { const n = globalThis.__numinia; if (!n.session.features.log.some((e) => e.event === "hecho" && e.msg.quien === w)) return false; globalThis.__bLabelAtHeard = n.view.labels().includes(w); return true; }, A.entity, { timeout: 1500 }).catch(() => {}); // a far B never hears it: the wait ends by itself
 const gesture = {
   catalog: await a.evaluate(() => globalThis.__numinia.session.features.catalog?.features.map((f) => f.id) ?? []),
   selfHeard: await heard(a, A.entity), selfLabel,
   distanceAB: await b.evaluate((w) => { const n = globalThis.__numinia, me = n.session.selfPosition(1), o = n.session.remotePositions().find((r) => r.id === w); return o ? Math.round(Math.hypot(o.x - me.x, o.z - me.z) * 10) / 10 : null; }, A.entity),
   bHeard: await heard(b, A.entity),
-  bLabel: await b.evaluate((w) => globalThis.__numinia.view.labels().includes(w), A.entity),
+  bLabel: await b.evaluate(() => globalThis.__bLabelAtHeard === true),
   // V1: the same gesture reaches screen readers as text in the page's aria-live region
   aAviso: await a.evaluate(() => document.getElementById("avisos")?.textContent ?? ""),
   bAviso: await b.evaluate(() => document.getElementById("avisos")?.textContent ?? ""),
@@ -132,6 +146,11 @@ if (SERVER_HTTP) {
 }
 // H3b: a page opened with #pass=<token> takes the token out of the address bar at once and still enters (this server has no pass
 // key: the pass is ignored and the person is a guest, exactly as before). The token here is shaped like a pass, signed by nobody.
+// The two tabs above are closed first (everything they were asked has been read into A2/B2; SHOTS takes its pictures before):
+// with both still drawing in software GL, a third page needed 27 s+ to get its first adapter answer under load (2.7 s once they
+// are closed; measured in the E2E2 report) and the 30 s wait below timed out on a healthy page.
+if (process.env.SHOTS === "1") { await a.screenshot({ path: "e2e-a.png" }); await b.screenshot({ path: "e2e-b.png" }); }
+await a.close(); await b.close();
 const paseFalso = "e30.e30.c2lnbmVkLWJ5LW5vYm9keQ";
 const pase = { hashAntes: `#pass=${paseFalso}`, hashDespues: null, entro: false, invitado: false };
 {
@@ -144,7 +163,6 @@ const pase = { hashAntes: `#pass=${paseFalso}`, hashDespues: null, entro: false,
   await p.close();
 }
 pase.ok = pase.hashDespues === "" && pase.entro && pase.invitado;
-if (process.env.SHOTS === "1") { await a.screenshot({ path: "e2e-a.png" }); await b.screenshot({ path: "e2e-b.png" }); }
 await browser.close();
 
 // P2 cost gate (tier D, no screen needed): numbers come from limits.json, so there is one source
@@ -155,21 +173,21 @@ const costBreaches = [];
 if (A2.cost.calls > maxD("draw_calls")) costBreaches.push(`draw calls ${A2.cost.calls} > ${maxD("draw_calls")}`);
 if (A2.cost.triangles > triD) costBreaches.push(`triangles ${A2.cost.triangles} > ${triD}`);
 if (A2.cost.calls === 0) costBreaches.push("no draw measured");
-const dz = after.z - before.z;
+const dz = after && before ? after.z - before.z : NaN; // A missing from B's list reports as a failed check, not a crash
 const result = {
   engine: ENGINE,
   backend: A2.backend,
   probe: { browser: A2.probe.browser.toString(16), server: A2.probe.server.toString(16), equal: A2.probe.browser === A2.probe.server, ms: A2.probe.ms },
-  tabBSeesTabA: { entity: A.entity, movedZ: Math.round(dz * 100) / 100, expectedZ: -6 },
+  tabBSeesTabA: { entity: A.entity, movedZ: Math.round(dz * 100) / 100, expectedZ: -WALK_IDEAL_M },
   costFrame: A2.cost, power: A2.power, costBreaches,
   corrections: A2.stats.corrections, rttMs: A2.stats.rttMs, visibleFromB: B2.stats.visible, gesture, objetos, sesiones, pase,
   identidad: { a: A2.who, b: B2.who }, // I1: two tabs of the same browser are the same guest
   errors,
 };
-// movement: 1.5 s at 1.5 m/s (human walking pace, J3) = 2.25 m. The https pass failed once at exactly -4.0 (J6 saw a
-// one-off too, back when walk was 4 m/s); likely cause: software GL drops frames under load and the 250 ms dt clamp
-// in the page loses ticks. Past 1 m proves the path; corrections === 0 is the real netcode check.
-const ok = result.probe.equal && dz < -1 && dz > -3.75 && result.corrections === 0 && costBreaches.length === 0 && gestureOk && objetos.ok && pase.ok && (!sesiones.comprobado || sesiones.ok) && !!A2.who?.id && A2.who.id === B2.who?.id && errors.length === 0;
+// movement: WALK_S at the sim's SPEED = WALK_IDEAL_M (2.25 m at J3's 1.5 m/s, 4.5 m at 3 m/s, 3 m at 2 m/s). Past 1 m proves the path;
+// corrections === 0 is the real netcode check. Its one known cause of a false red was the page's tick burst after a stall (10 inputs in
+// a few ms overflowed the server's queue of 8: E2E3, packages/client/src/rafaga-ticks.ts); the page now caps the burst, so a correction here is real.
+const ok = result.probe.equal && dz < -1 && dz > -WALK_MAX_M && result.corrections === 0 && costBreaches.length === 0 && gestureOk && objetos.ok && pase.ok && (!sesiones.comprobado || sesiones.ok) && !!A2.who?.id && A2.who.id === B2.who?.id && errors.length === 0;
 console.log(JSON.stringify(result, null, 1));
 console.log(ok ? "E2E OK" : "E2E FALLA");
 process.exit(ok ? 0 : 1);

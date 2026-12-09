@@ -5,7 +5,7 @@
 import { BOLSA_HUECOS } from "../../features/inventario/reglas.ts";
 import { tx } from "../../packages/feature/src/idioma.ts";
 
-export type Objeto = { id: string; tipo: "arma" | "reliquia" | "token" | "captura"; clase: string; nombre: string; icono: string; color: string; valor: number; n: number; portado: boolean };
+export type Objeto = { id: string; tipo: "arma" | "reliquia" | "token" | "captura"; clase: string; nombre: string; icono: string; color: string; valor: number; n: number; portado: boolean; hueco?: number; competencia?: string; riesgo?: string; propiedad?: string; descripcion?: string; consecuencia?: string };
 export type Zona = "equipo" | "bolsa";
 /** Equipment slots: the weapon first, then the three relics. */
 export const FORMAS_EQUIPO = ["arma", "reliquia", "reliquia", "reliquia"] as const;
@@ -51,19 +51,22 @@ export function filtrar(bolsa: readonly (Objeto | null)[], f: Filtro): (Objeto |
 export const cuentaFiltro = (bolsa: readonly (Objeto | null)[], f: Filtro): number => bolsa.filter((o) => !!o && (f === "todo" || filtroDe(o) === f)).length;
 
 export type Plano = { equipo: (Objeto | null)[]; bolsa: (Objeto | null)[]; ocupados: number; huecos: number; llena: boolean };
-/** Objects → slots. `equipo[0]` is the weapon, `equipo[1..3]` the relics; `bolsa` has exactly `huecos` entries (null = an empty socket),
- * the not-carried objects in the order they arrive (a thing put back returns to the place it had). More objects than slots (a server that
- * disagrees) are cut at `huecos`: the server is the one who decides, the page never draws a 43rd socket. */
+/** Objects → slots. `equipo[0]` is the weapon, `equipo[1..3]` the relics; `bolsa` has exactly `huecos` entries (null = an empty socket).
+ * A not-carried object sits in the slot the server gave it (`hueco`, Y2 part 3); one without a usable slot (an older server) or whose
+ * slot is already taken takes the first free socket in the order objects arrive (a thing put back returns to the place it had). More objects than
+ * slots (a server that disagrees) are cut at `huecos`: the server is the one who decides, the page never draws a 43rd socket. */
 export function plano(objetos: readonly Objeto[], huecos: number = BOLSA_HUECOS): Plano {
   const equipo: (Objeto | null)[] = [null, null, null, null];
   let r = 1;
-  const bolsa: (Objeto | null)[] = [];
+  const bolsa: (Objeto | null)[] = Array.from({ length: huecos }, () => null);
+  const sin: Objeto[] = [];
   for (const o of objetos) {
-    if (o.portado) { if (o.tipo === "arma" && !equipo[0]) equipo[0] = o; else if (o.tipo === "reliquia" && r < 4) equipo[r++] = o; }
-    else if (bolsa.length < huecos) bolsa.push(o);
+    if (o.portado) { if (o.tipo === "arma" && !equipo[0]) equipo[0] = o; else if (o.tipo === "reliquia" && r < 4) equipo[r++] = o; continue; }
+    const h = o.hueco;
+    if (h !== undefined && Number.isInteger(h) && h >= 0 && h < huecos && !bolsa[h]) bolsa[h] = o; else sin.push(o);
   }
-  const ocupados = bolsa.length;
-  while (bolsa.length < huecos) bolsa.push(null);
+  for (const o of sin) { const libre = bolsa.indexOf(null); if (libre >= 0) bolsa[libre] = o; }
+  const ocupados = bolsa.reduce((s, x) => s + (x ? 1 : 0), 0);
   return { equipo, bolsa, ocupados, huecos, llena: ocupados >= huecos };
 }
 

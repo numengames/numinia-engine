@@ -2,7 +2,9 @@
 // state, no `at`: everyone gets it, same idea as the old per-entity default). On I1's onIdentify, a reconnecting
 // tab gets its own pick back; on leave the entity's entry disappears (a fresh connection starts from the store,
 // never a stale entity number). The page validates an upload's triangles and licence itself (vrm.ts, revisarAvatar,
-// before it ever uploads); the server still refuses a `sha` that is not actually on this server (api.activo).
+// before it ever uploads) and the server checks them again on the PUT (subidas.ts, revisarVrmSubido); it still refuses a `sha` that is not actually on this server (api.activo).
+// AVL2: an own avatar must be CC0 — the PUT accepts CC BY too (a world may list one in entorno/avatares.json), so `elegir` asks api.avatarPropio:
+// a loose CC BY upload is refused with the reason, a CC BY the world lists passes.
 import { serverPart } from "../../packages/feature/src/index.ts";
 import type { ServerApi } from "../../packages/feature/src/index.ts";
 import { avatar, esIA, motivoElegir, ROBOT_CASA, SHA256 } from "./feature.ts";
@@ -41,6 +43,8 @@ function setup(api: ServerApi): void {
     const motivo = motivoElegir(tipo, sha);
     if (motivo) { api.emit("rechazado", { motivo }, { to: from }); return; }
     if (tipo === "subido" && !api.activo(sha, ext)) { api.emit("rechazado", { motivo: `ese .${ext} no está subido a este servidor (súbelo primero)` }, { to: from }); return; }
+    const propio = tipo === "subido" ? api.avatarPropio(sha, ext) : null; // AVL2: own avatar = CC0; a CC BY one only if the world lists it
+    if (propio) { api.emit("rechazado", { motivo: propio }, { to: from }); return; }
     const v: Eleccion = tipo === "subido" ? { tipo, modelo: 0, sha, ext } : { tipo, modelo, sha: "", ext: "" };
     api.store.set(clave(who.id), v);
     poner(from, v);

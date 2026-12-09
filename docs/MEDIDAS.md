@@ -450,3 +450,7 @@ punto más caro: de pie en el porche de la Torre mirando al este, con todo el mu
 Con casco emulado (IWER Meta Quest 3 sobre la misma página, `?medidor`): los 12 rumbos del porche dan como peor caso
 125 llamadas en total = 62 por ojo (`ojos: 2` en el censo); tope de la plantilla B: 150 por ojo (`limits.json`), objetivo de la
 tarjeta: 80. `muestra-torre/medir.mjs` y `medir-vr.mjs` lo repiten.
+
+## Entradas de movimiento descartadas (MET1, 08-12-2026)
+
+El servidor guarda como mucho `MAX_QUEUE` = 8 entradas de movimiento por jugador y aplica UNA por tic; la novena empuja fuera la más vieja. Hasta ahora esa cuenta (`conn.dropped`) moría con la conexión y no salía a ningún sitio, así que una ráfaga de la página (tras un atasco de su hilo) o un tic del servidor parado perdían pasos sin que se viera. Ahora `/metrics` trae `entradas: { descartadas, porSegundo }` (total desde el arranque sobre todas las conexiones, y ritmo en la ventana de ~10 s) y `/metrics.prom` trae `numinia_input_dropped_total` y `numinia_input_dropped_per_second`. Es un total: no dice de quién. En un mundo sano `descartadas` se queda en 0 o sube en saltos aislados; un ritmo sostenido distinto de 0 es una página que manda más rápido que el tic o un servidor que se atasca (mírese junto a `respuestaTickMs` y `proceso.esperaCpu`). Prueba: `test/entradas-descartadas.test.ts` (WebSocket real: una ráfaga de 40 entradas desborda la cola, el total sale en las dos rutas y sobrevive a la conexión; 8 entradas caben y no cuentan). No se ha medido en mundos reales.
