@@ -60,8 +60,8 @@ export const SECCIONES_MUNDO: readonly SeccionMundo[] = [
     sinVR: { motivo: "ya estás en una sesión de VR; AR es otra sesión", debe: false } },
   { id: "vr", icono: "eye", es: "Entrar en VR", en: "Enter VR", orden: 21, botones: ["vr"], aparatos: ["pc", "movil"],
     sinVR: { motivo: "ya estás en VR (aquí se sale con «Salir de VR»)", debe: false } },
-  { id: "cercanos", icono: "eye", es: "Lo cercano", en: "Nearby", orden: 22, tecla: "T", botones: ["cercanos-abrir"], aparatos: ["pc", "movil"], // V4: the HTML list of what is around you
-    sinVR: { motivo: "en VR lo cercano está en el mapa de la muñeca (los mismos marcadores) y el HTML no se dibuja dentro del visor", debe: false } },
+  { id: "cercanos", icono: "eye", es: "Lo cercano", en: "Nearby", orden: 22, tecla: "T", botones: ["cercanos-abrir"], aparatos: ["pc", "movil", "vr"], // V4: the HTML list of what is around you; J13a: in VR the ninth row of the menu panel, the same rows
+    vr: { panel: true } },
 ];
 
 const porId = new Map(SECCIONES_MUNDO.map((s) => [s.id, s]));

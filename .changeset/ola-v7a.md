@@ -1,0 +1,10 @@
+---
+"numinia-engine": minor
+---
+
+## 2026-12-08 16:10 · accesibilidad · V7a: con «menos movimiento» nada se mueve solo, y los destellos de la vista piden turno al limitador · hecho
+- Qué: (1) Con «menos movimiento» (del sistema antes del primer cuadro, o del menú) el reloj de la naturaleza (hierba, árboles, aves, mariposas) y el de elementos (agua, fuego, partículas) no avanzan, las nubes del cielo vivo se paran (`view.nubesQuietas`), un cuerpo parado conserva su primera pose (andar, saltar, saludar y bailar siguen) y el parpadeo del holograma de los ancestros queda fijo. (2) Todo destello que la vista lanza sola (el hinchado de un rayo al llegar y el de misión, el destello de una burbuja, la luz de un viaje) pide turno a `puedeDestellar`: con «menos movimiento» no empieza ninguno y ni siquiera gasta cupo; si no, pregunta al limitador de la pantalla (≤ 3 por segundo, `destellosDePantalla()`, que la plaza entrega a la vista). Pieza pura nueva: `packages/render/src/calma-politica.ts`.
+- Números: 6 pruebas nuevas en `test/calma.test.ts` (relojes quietos, destello sin gastar cupo, tres pedidores juntos nunca pasan de 3 por segundo en ninguna ventana, titileo fijo/variable, el cableado). Un tramo de navegador nuevo, `tools/e2e-piernas/menos-movimiento.mjs` (chromium y firefox, `reducedMotion: reduce` y `contrast: more` emulados): clases y ajustes puestos antes del primer cuadro, 0 animaciones CSS corriendo, tres fotos de la escena (con fuego y agua al lado) idénticas, el rayo a los pies no hincha; el control sin emular sí cambia y cinco rayos a los pies hinchan como mucho 3 a la vez. Huella de la simulación sin cambios.
+- Consumo: sin medir · Sonnet 5.5.
+- Cambio: minor (comportamiento nuevo de accesibilidad, sin formato nuevo). Commit: rama `ola/v7a`.
+- Siguiente: el minimapa se enmascara en el tramo (se redibuja con datos, no es movimiento propio); falta repasar con ojos humanos qué más se mueve en un mundo con aventura propia (los mundos con piezas propias deben leer `view.movimientoReducido`). V7B (modo sentado) ya está en la base.

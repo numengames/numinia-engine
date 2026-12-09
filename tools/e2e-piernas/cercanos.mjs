@@ -34,7 +34,8 @@ const browser = ENGINE === "firefox"
   : await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 const errors = [];
 const checks = {};
-const ok = (k, v, data = {}) => { checks[k] = { ok: !!v, ...data }; };
+const T0 = Date.now();
+const ok = (k, v, data = {}) => { checks[k] = { ok: !!v, ...data }; console.error(`[t+${Math.round((Date.now() - T0) / 100) / 10}s] ${k} ${v ? "ok" : "FAIL"}`); }; // progress on stderr: where the 120 s go
 const contexto = async (o = { viewport: { width: 1600, height: 900 } }) => {
   const c = await browser.newContext(o);
   await c.addInitScript((v) => { try { localStorage.setItem("numinia.novedades.version", v); } catch { /* */ } }, VERSION);
@@ -53,14 +54,17 @@ const nombreDe = async (p, quien) => { await p.evaluate(() => globalThis.__numin
 const activo = (p) => p.evaluate(() => { const e = document.activeElement; return { id: e?.id ?? "", tag: e?.tagName ?? "", accion: e?.dataset?.accion ?? "", fila: e?.closest?.("li")?.dataset?.id ?? "", dentro: !!e?.closest?.("#cercanos") }; });
 
 try {
-  const ctxA = await contexto(), ctxB = await contexto();
+  // A needs room for the panel; B only has to be in the world: a small viewport keeps the software rasteriser's work (every open page draws) low
+  const ctxA = await contexto({ viewport: { width: 1000, height: 600 } }), ctxB = await contexto({ viewport: { width: 480, height: 300 } });
   const a = await open(ctxA), b = await open(ctxB);
+  console.error(`[t+${Math.round((Date.now() - T0) / 100) / 10}s] both pages open`);
   const A = await ent(a), B = await ent(b);
   const nB = await nombreDe(a, B);
   await b.evaluate(() => globalThis.__numinia.viajar.irAPunto(4, 2));
   await a.evaluate(() => globalThis.__numinia.viajar.irAPunto(4, 8));
-  await a.waitForTimeout(3500);
-  await a.evaluate((q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); n.view.cam.mirarHacia(Math.atan2(-(r.x - y.x), -(r.z - y.z))); }, B);
+  // wait for what the next line reads (B's position, both arrived) instead of a fixed 3.5 s: under load `remotePositions()` may not hold B yet
+  await espera(a, (q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); return !!r && Math.hypot(r.x - y.x, r.z - y.z) <= 8; }, B, 60000);
+  await a.evaluate((q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); if (r) n.view.cam.mirarHacia(Math.atan2(-(r.x - y.x), -(r.z - y.z))); }, B);
   const idB = `p${B}`;
 
   // ---- 1. in the list, in the accessibility tree, invisible and out of the Tab order ----

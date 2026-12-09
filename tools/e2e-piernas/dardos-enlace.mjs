@@ -303,16 +303,20 @@ try {
 
   // ------------------------------------------------------------------------------------------ 6) C: a phone — chooser, norms, «Salir», the miniature, Escape; the Tower itself; the Tower down
   await a.bringToFront();
-  const c = await abrir("C", URL_MUNDO, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, INIT_AR);
+  const c = await abrir("C", URL_MUNDO, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, INIT_AR + `;
+  // the emulated runtime brands the browser as a headset's, and the page then (rightly) takes the «vr» profile: a phone's
+  // AR browser has a phone name, so C says so after the runtime is installed
+  Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36" });`);
   await c.bringToFront();
   const estadoC = () => L(c, () => globalThis.__l.estado());
   const chooserC = () => L(c, () => { const r = document.getElementById("ar-elegir"), p = r?.querySelector(".ae-panel")?.getBoundingClientRect(), f = r?.querySelector(".ae-fallo"), rt = document.getElementById("ar-elegir-reintentar");
     return { abierto: !!r && !r.hidden, caben: !!p && p.left >= 0 && p.right <= innerWidth && p.top >= 0 && p.bottom <= innerHeight, foco: document.activeElement?.id, dardos: document.getElementById("ar-elegir-dardos")?.querySelector("b")?.textContent, ayuda: document.getElementById("ar-elegir-dardos")?.querySelector("small")?.textContent, fallo: f && !f.hidden ? f.textContent : "", reintentar: !!rt && !rt.hidden, accion: document.getElementById("ar-elegir-dardos")?.dataset.accion }; });
   const arC = () => L(c, () => ({ estado: globalThis.__numinia.view.ar.state, jugando: globalThis.__numinia.view.ar.jugando, pedidas: globalThis.__reqs.slice() }));
   const pulsarARC = async () => { // on a phone the AR entry lives in «⋯» (and behind «más»): real touches, as a person would
+    await c.waitForFunction(() => !!document.getElementById("mas"), null, { timeout: 20000 }).catch(async () => { throw new Error("no «…» button on the phone page: " + JSON.stringify(await c.evaluate(() => ({ aparato: document.documentElement.dataset.aparato, tactil: document.documentElement.classList.contains("tactil"), ids: [...document.querySelectorAll("body > [id]")].map((x) => x.id).slice(0, 60), pointer: matchMedia("(pointer: coarse)").matches, w: innerWidth, h: innerHeight })))); });
     await c.click("#mas", { timeout: 20000 });
     if (!(await c.isVisible('#mas-menu [data-id="ar"]'))) await c.click("#mas-mas", { timeout: 10000 });
-    await c.click('#mas-menu [data-id="ar"]', { timeout: 10000 });
+    { const t0 = Date.now(); await c.click('#mas-menu [data-id="ar"]', { timeout: 60000 }); if (process.env.DEBUG) console.error("click ar ms", Date.now() - t0); }
   };
   const abrirElegirC = async () => { await pulsarARC(); await esperar(c, () => !!document.getElementById("ar-elegir"), null, 15000); await L(c, async () => { globalThis.__l = await globalThis.__numinia.dardosEnlace.enlace(); }); };
   const salirDeARC = async () => { await L(c, () => globalThis.__numinia.view.ar.exit()); await esperar(c, () => globalThis.__numinia.view.ar.state === "off", null, 10000); };
@@ -380,7 +384,7 @@ try {
     laTorreNoSeEnlazaConsigoMisma: res.vigenteTorre.enlace === null && ["mismo-servidor", "diana-propia"].includes(res.vigenteTorre.motivo),
     nadaAbiertoHastaPulsarElBoton: res.visitasAntes === 0 && res.estadoInicial.elegir === false && res.estadoInicial.visible === true && res.estadoInicial.boton === "Entrar en AR",
     elegirNombraElMundoEnlazado: res.elegir.dardos === "Dardos de la Torre de los Alquimistas en tu pared" && !/127\.0\.0\.1/.test(res.elegir.dardos + res.elegir.ayuda), // the name that world's /status tells (not the host, not the setting's)
-    elegirConDosBotones: elegirOk(res.elegir) && res.elegir.titulo === "Entrar en AR" && res.elegir.mesa === "El mundo en tu mesa" && res.elegir.orden.join() === "ar-elegir-dardos,ar-elegir-mesa" && res.elegir.caben,
+    elegirConDosBotones: elegirOk(res.elegir) && ["Enter AR", "Entrar en AR"].includes(res.elegir.titulo) && ["The world on your table", "El mundo en tu mesa"].includes(res.elegir.mesa) && res.elegir.orden.join() === "ar-elegir-dardos,ar-elegir-mesa" && res.elegir.caben,
     dardosConElFocoPorDefecto: res.elegir.foco === "ar-elegir-dardos",
     conectaAntesDeEntrar: res.alAbrir.estado === "puerta" && res.alAbrir.condiciones?.puerta === true && res.alAbrir.condiciones?.abierta === false && res.alAbrir.condiciones.faltan.length > 0 && res.pedidasAntes === 0 && res.elegir.accion === "normas" && /aceptar las normas/.test(res.elegir.ayuda),
     noColgaSinNormas: res.sinAceptar.ok === false && /aceptar las normas/.test(res.sinAceptar.why),

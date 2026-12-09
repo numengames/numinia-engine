@@ -11,12 +11,13 @@ import * as THREE from "three/webgpu";
 import type { Panel } from "./manos.ts";
 import {
   MENU, LIENZO, SECCIONES, ETIQUETAS, ICONOS, CABECERA, CONTENIDO, LISTA, ID_CERRAR, ID_SALIR, ID_CAMBIAR, cajaCerrar, cajaSalir, cajaCambiar, cajasLista, otroModo, textoSalir, textoCambiar, type ModoXR,
-  zonaDe, idBoton, seccionDeId, colocarMenu, TOQUE_MENU, demasiadoLejos, filasCaben, rectFila, botonesFila, cajasPaginas, paginar, anguloGrados,
+  zonaDe, idBoton, seccionDeId, colocarMenu, TOQUE_MENU, demasiadoLejos, filasCaben, rectFila, botonesFila, cajasPaginas, paginar, anguloGrados, FILA,
   VISTAS_SUELTAS, type Seccion, type Vista, type Rect,
 } from "./menu-vr.ts";
 import { disposicionPaleta, TEXTO_PALETA, pxGrosor } from "./menu-paleta.ts";
 import { PALETA_TRAZO } from "./trazo-tubo.ts";
 import { TEXTO, disposicion, elegirLineas, textoDeMensaje, LINEAS_POR_MENSAJE, type MensajeVR } from "./menu-chat.ts";
+import { pintarMiniVR, type MiniVR } from "./menu-mini.ts";
 import { COLOR, FUENTE, fondoPanel, icono, boton, chip, recortar, envolverPx, rectRedondo, type PathsIcono, type EstiloBoton } from "./vr-pintura.ts";
 
 /** «Salir de VR»: the second press must come within this long of the first (ms) — the same as vr.ts's old button. */
@@ -43,7 +44,11 @@ export type ContenidoPaleta = {
   grosores: { texto: string; detalle?: string; m: number; activo: boolean; accion: () => void }[];
   acciones: { texto: string; icono?: string; estilo?: EstiloBoton; accion: () => void }[];
 };
-export type Contenido = ContenidoTu | ContenidoLista | ContenidoMapa | ContenidoChat | ContenidoPaleta;
+export type Contenido = ContenidoTu | ContenidoLista | ContenidoMapa | ContenidoChat | ContenidoPaleta | ContenidoFicha;
+/** J13a «Lo cercano»: one thing chosen from the list, its card as words — a title, the lines it says (kind, distance, side, what it is, what can be done) and the one way back. */
+export type ContenidoFicha = { tipo: "ficha"; titulo: string; lineas: string[]; volver: { texto: string; accion: () => void };
+  /** J13b: the minimap drawn on the left (the page builds it: apps/plaza/minimapa-vr-logica.ts), the words under it, and the buttons that step through the list. */
+  mini?: MiniVR; pie?: string; pasos?: { texto: string; accion: () => void }[] };
 /** What the page gives the menu: each view's content (read at each paint), the sections it cannot show here, and a
  * hook when a view opens (e.g. ask the server who is here). */
 export type Proveedor = { contenido(v: Vista): Contenido; desactivadas(): ReadonlySet<Seccion>; alAbrir?(v: Vista): void;
@@ -51,6 +56,7 @@ export type Proveedor = { contenido(v: Vista): Contenido; desactivadas(): Readon
 
 const TITULO_H = 64; // the title line over a list's rows
 const NOTA_FUENTE = `400 26px ${FUENTE}`, NOTA_LINEA = 32, NOTA_LINEAS = 2; // the footer note: its font, line height and most lines
+const FICHA_LETRA = 34, FICHA_LINEA = 46; // J13a: the letters of a card and the line height
 
 export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void; iconos?: PathsIcono; ahora?: () => number; alCerrar?: () => void; alPulsar?: () => void;
   /** Which immersive session the menu is in (default VR): names the two header verbs. */
@@ -132,6 +138,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     else if (ct.tipo === "mapa") pintarMapa(ct);
     else if (ct.tipo === "chat") pintarChat(ct);
     else if (ct.tipo === "paleta") pintarPaleta(ct);
+    else if (ct.tipo === "ficha") pintarFicha(ct);
     else pintarLista(ct, ct.titulo ?? (vista === "avisos" ? "Avisos" : ""), CONTENIDO.x, CONTENIDO.w);
     g.restore();
     tex.needsUpdate = true;
@@ -291,6 +298,34 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
       botones.push({ rect: r, accion: b.estilo === "desactivado" ? () => {} : b.accion });
     }
     if (ct.nota) { g.font = `400 ${TEXTO.nota}px ${FUENTE}`; g.fillStyle = COLOR.suave; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(recortar(g, ct.nota, d.nota.w), d.nota.x, d.nota.y + d.nota.h / 2); }
+  }
+
+  /** J13a: a card as words in a box (letters 34 px ≈ 1.6° at 1.2 m, 46 px lines; what does not fit ends in «…») and «Volver» under it.
+   * J13b: with `mini`, the minimap sits on the left (its words under it) and the card and its buttons in the column beside it. */
+  function pintarFicha(ct: ContenidoFicha): void {
+    const x0 = ct.mini ? CONTENIDO.x + ct.mini.lado + 24 : CONTENIDO.x, ancho = CONTENIDO.x + CONTENIDO.w - x0;
+    if (ct.mini) {
+      pintarMiniVR(g, CONTENIDO.x, CONTENIDO.y, ct.mini);
+      if (ct.pie) { g.font = `400 26px ${FUENTE}`; g.fillStyle = COLOR.suave; g.textAlign = "left"; g.textBaseline = "top"; envolverPx(g, ct.pie, ct.mini.lado).slice(0, 4).forEach((l, i) => g.fillText(l, CONTENIDO.x, CONTENIDO.y + ct.mini!.lado + 16 + i * 34)); }
+    }
+    g.font = `600 36px ${FUENTE}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = COLOR.texto;
+    g.fillText(recortar(g, ct.titulo, ancho), x0, CONTENIDO.y + TITULO_H / 2 - 6);
+    const caja: Rect = { x: x0, y: CONTENIDO.y + TITULO_H, w: ancho, h: CONTENIDO.h - TITULO_H - FILA.h - 16 };
+    rectRedondo(g, caja.x, caja.y, caja.w, caja.h, 12); g.fillStyle = COLOR.fila; g.fill();
+    g.font = `500 ${FICHA_LETRA}px ${FUENTE}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = COLOR.texto;
+    const lineas = ct.lineas.flatMap((l) => envolverPx(g, l, caja.w - 48)), caben = Math.max(1, Math.floor((caja.h - 32) / FICHA_LINEA));
+    const vistas = lineas.length > caben ? [...lineas.slice(0, caben - 1), recortar(g, lineas.slice(caben - 1).join(" "), caja.w - 48)] : lineas;
+    vistas.forEach((l, i) => g.fillText(l, caja.x + 24, caja.y + 16 + FICHA_LINEA / 2 + i * FICHA_LINEA));
+    // the buttons: «Volver» first (it keeps the first content button's id), then the steps through the list (J13b: «Anterior», «Siguiente»)
+    const pasos = ct.pasos ?? [], y = CONTENIDO.y + CONTENIDO.h - FILA.h, wVolver = pasos.length ? 170 : 300, wPaso = pasos.length ? Math.floor((ancho - wVolver - 12 * pasos.length) / pasos.length) : 0;
+    let x = x0;
+    const poner = (texto: string, w: number, accion: () => void, icono?: string): void => {
+      const r: Rect = { x, y, w, h: FILA.h }, id = idBoton(botones.length);
+      boton(g, r, texto, { estilo: "normal", encima: encima === id, icono, paths: h.iconos, tam: 30 });
+      botones.push({ rect: r, accion }); x += w + 12;
+    };
+    poner(ct.volver.texto, wVolver, ct.volver.accion, "arrow-u-up-left");
+    for (const p of pasos) poner(p.texto, wPaso, p.accion);
   }
 
   function pintarPaleta(ct: ContenidoPaleta): void {
@@ -464,7 +499,8 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
       const d = abierto && ojo.lengthSq() ? pos.distanceTo(ojo) : 0;
       return {
         abierto, vista, encima, toques: toquesHechos, modo: modoAhora(), cabecera: [textoSalir(modoAhora()), ...(hayOtro() ? [textoCambiar(modoAhora())] : [])], secciones: SECCIONES.map((x) => ({ id: x, nombre: ETIQUETAS[x], activa: !proveedor.desactivadas().has(x) })),
-        contenido: ultimoContenido?.tipo ?? null, filas: ultimoContenido && "filas" in ultimoContenido ? ultimoContenido.filas.map((f) => f.texto) : ultimoContenido?.tipo === "chat" ? ultimoContenido.mensajes.map(textoDeMensaje) : ultimoContenido?.tipo === "paleta" ? ultimoContenido.colores.map((c) => c.nombre) : [],
+        contenido: ultimoContenido?.tipo ?? null, filas: ultimoContenido && "filas" in ultimoContenido ? ultimoContenido.filas.map((f) => f.texto) : ultimoContenido?.tipo === "chat" ? ultimoContenido.mensajes.map(textoDeMensaje) : ultimoContenido?.tipo === "paleta" ? ultimoContenido.colores.map((c) => c.nombre) : ultimoContenido?.tipo === "ficha" ? [ultimoContenido.titulo, ...ultimoContenido.lineas] : [],
+        mini: ultimoContenido?.tipo === "ficha" && ultimoContenido.mini ? { puntos: ultimoContenido.mini.puntos.length, elegido: ultimoContenido.mini.puntos.find((p) => p.elegido)?.id ?? null, gira: ultimoContenido.mini.gira } : null,
         botones: botones.length, filasBotones: botones.map((b) => b.fila ?? ""), pinturas,
         diagnostico: { visible: malla.visible, distanciaM: +d.toFixed(2), escalaMundo: +s.x.toFixed(3), anchoVisualGrados: +anguloGrados(MENU.anchoM * s.x, d || MENU.distM).toFixed(1), pos: [pos.x, pos.y, pos.z].map((v) => +v.toFixed(2)) },
       };

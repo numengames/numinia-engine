@@ -17,7 +17,7 @@ const FUENTES = ["main.ts", "gente.ts", "gente-comun.ts", "avisos.ts", "cercanos
 /** The exceptions: a section of the computer or the phone that VR does not have. Adding one means editing this list
  * AND giving it a reason in menu-secciones.ts (`sinVR`). `debe: true` = VR still owes it (the pending list). */
 const EXCEPCIONES = {
-  camara: false, compartir: false, pantalla: false, teclas: true, interactuar: false, ar: false, vr: false, cercanos: false,
+  camara: false, compartir: false, pantalla: false, teclas: true, interactuar: false, ar: false, vr: false,
 } as const;
 
 test("the list is well formed: unique ids and order, both languages, a real icon, a key that looks like one", () => {
@@ -49,11 +49,11 @@ test("PARITY: every section of the computer or the phone is in VR, or is a writt
   assert.deepEqual(excepcionesVR().filter((e) => e.debe).map((e) => e.id), ["teclas"], "what VR still owes");
 });
 
-test("the seven sections of the computer's menu are the VR panel's first rows, in the same order, with the same names and icons; v7 adds Chat as the eighth", () => {
+test("the seven sections of the computer's menu are the VR panel's first rows, in the same order, with the same names and icons; v7 adds Chat as the eighth, J13a «Lo cercano» as the ninth", () => {
   const sieteDelOrdenador = seccionesEn("pc").filter((s) => s.orden <= 7).map((s) => s.id);
   assert.deepEqual(sieteDelOrdenador, ["tu", "gente", "bolsa", "misiones", "mapa", "construir", "ajustes"]);
-  assert.deepEqual([...SECCIONES], [...sieteDelOrdenador, "chat"]);
-  assert.deepEqual(idsPanelVR(), [...sieteDelOrdenador, "chat"]);
+  assert.deepEqual([...SECCIONES], [...sieteDelOrdenador, "chat", "cercanos"]);
+  assert.deepEqual(idsPanelVR(), [...sieteDelOrdenador, "chat", "cercanos"]);
   for (const id of sieteDelOrdenador) {
     const s = seccion(id);
     // «Construir» is the one left off the phone: a phone walks and talks (2026-10-22)
@@ -63,6 +63,8 @@ test("the seven sections of the computer's menu are the VR panel's first rows, i
   }
   // v7: «Chat» is the same section on the three devices (id, icon, name as the bar's «Chat» button)
   assert.deepEqual([...seccion("chat").aparatos], ["pc", "movil", "vr"]);
+  assert.deepEqual([...seccion("cercanos").aparatos], ["pc", "movil", "vr"], "J13a: «Lo cercano» is also in the headset");
+  assert.equal(ETIQUETAS.cercanos, nombreDe("cercanos")); assert.equal(ICONOS.cercanos, seccion("cercanos").icono);
   assert.equal(ETIQUETAS.chat, "Chat"); assert.equal(ICONOS.chat, "chat-circle"); assert.equal(ETIQUETAS.chat, nombreDe("chat"));
   assert.deepEqual(seccion("chat").botones, ["chat-boton"]);
   assert.equal(ETIQUETAS.avisos, nombreDe("avisos")); assert.equal(ICONOS.avisos, "bell");

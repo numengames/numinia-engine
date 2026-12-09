@@ -121,7 +121,8 @@ export function bakeVat(gltf: Gltf, clipName = "Walking", fps = 30, targetHeight
   return { geometry, tex, frames, fps, verts, width, rows, tris, scale, minY, ms: Math.round(performance.now() - t0), bytes: vatBytes(width, rows, frames).texture };
 }
 
-/** N figures in ONE draw call. Per instance: x, z, yaw, phase (0..1 of the clip). */
+/** N figures in ONE draw call. Per instance: x, z, yaw, phase (0..1 of the clip), and (A4) the height of the feet and the playback rate
+ * (1 = walking, 0 = frozen on the pose `phase` picks: a figure standing still does not moonwalk). `count` is the room; `usar(n)` draws the first n. */
 export function createVatCrowd(bake: Bake, count: number) {
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = bake.geometry.index;
@@ -130,13 +131,19 @@ export function createVatCrowd(bake: Bake, count: number) {
   const aInst = new THREE.InstancedBufferAttribute(inst, 4);
   aInst.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute("aInst", aInst);
+  const extra = new Float32Array(Math.max(1, count) * 2);
+  for (let i = 1; i < extra.length; i += 2) extra[i] = 1; // rate 1 unless asked otherwise: the A1 page never sets it
+  const aExtra = new THREE.InstancedBufferAttribute(extra, 2);
+  aExtra.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute("aExtra", aExtra);
   geo.instanceCount = count;
   const uTime = uniform(0);
   const W = bake.width, R = bake.rows, F = bake.frames;
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
   // The shared per-vertex taps (declared once per shader, read by the position and by the normal below).
   const a = attribute("aInst", "vec4");
-  const f = uTime.mul(bake.fps).add(a.w.mul(F));
+  const ex = attribute("aExtra", "vec2");
+  const f = uTime.mul(bake.fps).mul(ex.y).add(a.w.mul(F));
   const fl = floor(f), k = fract(f);
   const f0 = int(mod(fl, F)), f1 = int(mod(fl.add(1), F));
   const vi = int(vertexIndex);
@@ -146,7 +153,7 @@ export function createVatCrowd(bake: Bake, count: number) {
   const cy = cos(a.z), sy = sin(a.z);
   const turn = (p: THREE.Node<"vec3">) => vec3(p.x.mul(cy).add(p.z.mul(sy)), p.y, p.z.mul(cy).sub(p.x.mul(sy))); // the figure's yaw
   const pos = turn(mix(t0.xyz, t1.xyz, k));
-  mat.positionNode = vec3(pos.x.add(a.x), pos.y, pos.z.add(a.y));
+  mat.positionNode = vec3(pos.x.add(a.x), pos.y.add(ex.x), pos.z.add(a.y));
   // A3: the baked normal of the two frames (nlerp), turned with the figure, handed to the light in view space.
   const decodeNormalTsl = (w: THREE.Node<"float">) => { // twin of unpackNormal (vat-normals.ts)
     const qu = floor(w.div(4096)), qv = w.sub(qu.mul(4096));
@@ -160,9 +167,11 @@ export function createVatCrowd(bake: Bake, count: number) {
   mesh.frustumCulled = false;
   return {
     mesh,
-    /** write one figure's placement; call commit() once per frame after all writes */
-    set(i: number, x: number, z: number, yaw: number, phase: number) { const o = i * 4; inst[o] = x; inst[o + 1] = z; inst[o + 2] = yaw; inst[o + 3] = phase; },
-    commit(timeSec: number) { uTime.value = timeSec; aInst.needsUpdate = true; },
+    /** write one figure's placement; call commit() once per frame after all writes. `y` = the feet's height, `rate` = 1 walking / 0 standing. */
+    set(i: number, x: number, z: number, yaw: number, phase: number, y = 0, rate = 1) { const o = i * 4; inst[o] = x; inst[o + 1] = z; inst[o + 2] = yaw; inst[o + 3] = phase; extra[i * 2] = y; extra[i * 2 + 1] = rate; },
+    /** draw only the first n figures (n ≤ the room given to createVatCrowd) */
+    usar(n: number) { geo.instanceCount = Math.max(0, Math.min(count, n)); },
+    commit(timeSec: number) { uTime.value = timeSec; aInst.needsUpdate = true; aExtra.needsUpdate = true; },
   };
 }
 

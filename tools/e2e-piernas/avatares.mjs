@@ -32,34 +32,58 @@ const open = async (tab) => {
   return p;
 };
 const av = (p) => p.evaluate(() => globalThis.__numinia.view.avatares());
+// `b` walks (running) towards entity `A` until within 25 m (animations play only within 40 m of you; a VRM is worn only within 45 m), at most 20 s.
+// The two avatars spawn at random spots of an 80 m square, so up to ~113 m apart: a leg that does not walk (the other-engine half, AVA2) saw
+// no VRM of the other whenever the spawns were > 45 m apart, ~4 runs in 10, on either engine.
+// The keys STAY DOWN between looks (AVA1): the first version released them after every 400 ms hold, so on a loaded PC (each look
+// = one round trip to a busy page, 0.1-1 s) B walked only a fraction of the 20 s and sometimes never got within 25 m.
+// The 20 s bound is unchanged; a key is released only when the direction changes or B has arrived. Shift (run) is held all along: twice the ground.
+const acercar = async (b, A) => {
+  const offset = () => b.evaluate((w) => { const n = globalThis.__numinia, me = n.session.selfPosition(1), o = n.session.remotePositions().find((r) => r.id === w); return o ? { dx: o.x - me.x, dz: o.z - me.z } : null; }, A);
+  const acercamiento = { d0: null, ms: 0, vueltas: 0 }, t00 = Date.now();
+  let abajo = new Set();
+  for (const t0 = Date.now(); Date.now() - t0 < 20000; acercamiento.vueltas++) {
+    const d = await offset();
+    if (!d) break;
+    acercamiento.d0 ??= Math.round(Math.hypot(d.dx, d.dz) * 10) / 10;
+    if (Math.hypot(d.dx, d.dz) <= 25) break;
+    const held = new Set(["ShiftLeft"]);
+    if (Math.abs(d.dx) > 3) held.add(d.dx > 0 ? "KeyD" : "KeyA");
+    if (Math.abs(d.dz) > 3) held.add(d.dz > 0 ? "KeyS" : "KeyW");
+    for (const k of abajo) if (!held.has(k)) await b.keyboard.up(k);
+    for (const k of held) if (!abajo.has(k)) await b.keyboard.down(k);
+    abajo = held;
+    await b.waitForTimeout(100);
+  }
+  for (const k of abajo) await b.keyboard.up(k);
+  acercamiento.ms = Date.now() - t00;
+  return acercamiento;
+};
 const result = { engine: ENGINE };
 let ok = false;
+let paso = "abrir", pa = null, pb = null; // the step in flight, named in the report when one fails (AVA2)
 try {
-  const a = await open("a"), b = await open("b");
+  const a = pa = await open("a"), b = pb = await open("b");
+  paso = "B ve a A";
   const A = await a.evaluate(() => globalThis.__numinia.session.entity);
   const B = await b.evaluate(() => globalThis.__numinia.session.entity);
-  // B walks towards A until within 25 m (animations play only within 40 m of you), at most 20 s
-  const offset = () => b.evaluate((w) => { const n = globalThis.__numinia, me = n.session.selfPosition(1), o = n.session.remotePositions().find((r) => r.id === w); return o ? { dx: o.x - me.x, dz: o.z - me.z } : null; }, A);
   await b.waitForFunction((w) => globalThis.__numinia.session.remotePositions().some((r) => r.id === w), A, { timeout: 10000 });
   await b.bringToFront();
-  for (const t0 = Date.now(); Date.now() - t0 < 20000; ) {
-    const d = await offset();
-    if (!d || Math.hypot(d.dx, d.dz) <= 25) break;
-    const held = [];
-    if (Math.abs(d.dx) > 3) held.push(d.dx > 0 ? "KeyD" : "KeyA");
-    if (Math.abs(d.dz) > 3) held.push(d.dz > 0 ? "KeyS" : "KeyW");
-    for (const k of held) await b.keyboard.down(k);
-    await b.waitForTimeout(400);
-    for (const k of held) await b.keyboard.up(k);
-  }
+  paso = "B se acerca a A";
+  const acercamiento = await acercar(b, A);
+  result.acercamiento = acercamiento; // kept in the report even when a later step fails
   // both tabs: your own VRM and the other player's, loaded and drawn
   const t0 = Date.now();
+  paso = "VRM de A dibujados en A";
   await a.waitForFunction(() => globalThis.__numinia.view.avatares().dibujados >= 2, null, { timeout: 40000 });
+  paso = "VRM de A dibujados en B";
   await b.waitForFunction(() => globalThis.__numinia.view.avatares().dibujados >= 2, null, { timeout: 40000 });
+  paso = "A anda, B lo mira";
   result.vrmListosMs = Date.now() - t0;
   await b.waitForTimeout(800); // B's view of A settles (interpolation, smoothing)
   const deA = async () => (await av(b)).lista.find((x) => x.id === A) ?? null;
   const antes = await deA();
+  if (!antes) result.antesVacio = await b.evaluate(() => { const n = globalThis.__numinia, v = n.view.avatares(); return { lista: v.lista.map((x) => `${x.id}:${x.estado}:${x.dibujado ? "dib" : "no"}`), remotos: n.session.remotePositions().map((r) => r.id), dibujados: v.dibujados }; });
   // A walks forward 2.5 s; B samples what A's avatar does
   await a.bringToFront();
   await a.keyboard.down("KeyW");
@@ -82,7 +106,7 @@ try {
   const coste = [ca, cb].every((c) => c.calls > 0 && c.calls <= maxD("draw_calls") && c.triangles <= triD);
   const andando = vistos.some((v) => v.startsWith("andar/"));
   Object.assign(result, {
-    entidades: { A, B }, distanciaAB, cupo: sa.cupo,
+    entidades: { A, B }, distanciaAB, acercamiento, cupo: sa.cupo,
     tabA: { dibujados: sa.dibujados, modelos: sa.modelos, animaciones: sa.animaciones, errores: sa.errores, yo: yoA },
     tabB: { dibujados: sb.dibujados, modelos: sb.modelos, animaciones: sb.animaciones, errores: sb.errores, yo: yoB },
     avatarDeAEnB: { antes, mientrasAnda: [...new Set(vistos)], despues },
@@ -93,11 +117,14 @@ try {
   ok = sa.dibujados >= 2 && sb.dibujados >= 2 && sa.modelos.fallidos === 0 && sb.modelos.fallidos === 0 && sa.errores === 0 && sb.errores === 0
     && yoA?.dibujado && yoB?.dibujado && antes?.estado === "quieto" && andando && despues?.estado === "quieto"
     && vrm.length >= 1 && descargas.every((d) => d.status === 200 && d.bytes > 0) && coste && errors.length === 0;
-} catch (e) { result.error = String(e).split("\n")[0]; result.errors = errors; result.avisos = avisos; }
+} catch (e) {
+  result.error = String(e).split("\n")[0]; result.paso = paso; result.errors = errors; result.avisos = avisos;
+  for (const [k, p] of [["a", pa], ["b", pb]]) if (p) result[`vista_${k}`] = await p.evaluate(() => { const n = globalThis.__numinia, v = n.view.avatares(); return { visible: document.visibilityState, dibujados: v.dibujados, modelos: v.modelos, errores: v.errores, lista: v.lista.map((x) => `${x.id}:${x.estado}:${x.dibujado ? "dib" : "no"}`), remotos: n.session.remotePositions().length, metrosAlOtro: n.session.remotePositions().map((r) => { const me = n.session.selfPosition(1); return Math.round(Math.hypot(r.x - me.x, r.z - me.z) * 10) / 10; }) }; }).catch((x) => String(x).split("\n")[0]);
+}
 await browser.close();
 
 // the other engine (Gecko, or Chromium when the leg ran on Firefox): two tabs load and draw both VRMs, no errors.
-// Light on purpose (no walking): the decisions are the same code; what can differ per engine is loading and drawing.
+// Light on purpose (no walking after the approach): the decisions are the same code; what can differ per engine is loading and drawing.
 const OTRO = ENGINE === "firefox" ? "chromium" : "firefox";
 const otro = { engine: OTRO, ok: false };
 if (ok && process.env.AVATARES_UN_MOTOR !== "1") {
@@ -114,6 +141,11 @@ if (ok && process.env.AVATARES_UN_MOTOR !== "1") {
       await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0, null, { timeout: 30000 });
       pages.push(p);
     }
+    const [pa2, pb2] = pages;
+    const A2 = await pa2.evaluate(() => globalThis.__numinia.session.entity);
+    await pb2.waitForFunction((w) => globalThis.__numinia.session.remotePositions().some((r) => r.id === w), A2, { timeout: 10000 });
+    await pb2.bringToFront();
+    otro.acercamiento = await acercar(pb2, A2); // spawns can be > 45 m apart, where no VRM is worn (AVA2): walk to within 25 m first
     for (const p of pages) await p.waitForFunction(() => globalThis.__numinia.view.avatares().dibujados >= 2, null, { timeout: 40000 });
     const s = await Promise.all(pages.map((p) => p.evaluate(() => { const n = globalThis.__numinia, v = n.view.avatares(); return { backend: n.view.backend, dibujados: v.dibujados, modelos: v.modelos, errores: v.errores, coste: n.cost() }; })));
     Object.assign(otro, { tabs: s, errors: errs, ok: s.every((t) => t.dibujados >= 2 && t.modelos.fallidos === 0 && t.errores === 0) && errs.length === 0 });

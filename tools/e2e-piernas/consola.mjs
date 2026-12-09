@@ -42,14 +42,15 @@ async function medir(extra) {
 
 try {
   const normal = await medir({});
-  const e = normal.find((r) => String(r.mensaje).startsWith("qa-boom"));
-  ok("normal: el error llega como siempre (mensaje cortado a 160, sin pila, sin «completo»)", e && String(e.mensaje).length === 160 && !("pila" in e) && !("completo" in e), { e });
+  // the browser words an uncaught error as «Uncaught Error: <message>»: look for the message, not at its start
+  const e = normal.find((r) => String(r.mensaje).includes("qa-boom "));
+  ok("normal: el error llega como siempre (mensaje cortado a 160, sin pila, sin «completo»)", e && String(e.mensaje).length === 160 && !("pila" in e) && !("completo" in e), { e, recibidos: normal.map((r) => ({ k: r.k, donde: r.donde, mensaje: String(r.mensaje).slice(0, 60), largo: String(r.mensaje).length })) });
   ok("normal: la promesa rechazada llega", normal.some((r) => r.k === "error" && r.mensaje === "qa-rechazo" && r.donde === "promesa"), { n: normal.length });
   ok("normal: ningún aviso", !normal.some((r) => r.k === "aviso"), { normal: normal.map((r) => r.k) });
 
   const full = await medir({ qa: "consola" });
-  const f = full.find((r) => r.k === "error" && String(r.mensaje).startsWith("qa-boom"));
-  ok("completo: el error trae pila y «completo», con el mensaje entero", f && f.completo === true && typeof f.pila === "string" && f.pila.length > 0 && String(f.mensaje).length > 160, { f: f && { mensaje: String(f.mensaje).length, pila: String(f.pila).slice(0, 120), bytes: f.bytes } });
+  const f = full.find((r) => r.k === "error" && String(r.mensaje).includes("qa-boom "));
+  ok("completo: el error trae pila y «completo», con el mensaje entero", f && f.completo === true && typeof f.pila === "string" && f.pila.length > 0 && String(f.mensaje).length > 160, { f: f && { mensaje: String(f.mensaje).length, pila: String(f.pila).slice(0, 120), bytes: f.bytes }, recibidos: full.map((r) => ({ k: r.k, donde: r.donde, mensaje: String(r.mensaje).slice(0, 60), largo: String(r.mensaje).length, completo: r.completo, pila: typeof r.pila })) });
   ok("completo: la promesa rechazada trae su pila", full.some((r) => r.k === "error" && r.mensaje === "qa-rechazo" && typeof r.pila === "string"), {});
   ok("completo: console.warn llega como «aviso»", full.some((r) => r.k === "aviso" && r.mensaje === "qa-aviso dos partes" && r.completo === true), { avisos: full.filter((r) => r.k === "aviso").map((r) => r.mensaje) });
   ok("completo: cada informe cabe en un marco", full.every((r) => r.bytes <= REPORT_MAX), { bytes: full.map((r) => r.bytes) });

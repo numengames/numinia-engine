@@ -18,6 +18,7 @@
 // 3 meshes (+1 plate while it speaks). Before: 5 + 1 + 1 + 2 and 6.
 import * as THREE from "three/webgpu";
 import { juntarPiezas, en } from "./junta.ts";
+import { titileo } from "./calma-politica.ts"; // V7: the hologram's shimmer, steady with «reduce motion»
 
 export type Muro3D = { id: string; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
 export type Holograma3D = { id: string; nombre: string; x: number; y: number; z: number; rumbo: number; encendido: boolean };
@@ -69,7 +70,8 @@ function placa(c: HTMLCanvasElement, anchoM: number): THREE.Mesh {
 }
 
 export function crearSalon(h: { world: THREE.Object3D; camara: () => THREE.Camera; /** May the hall carry its own light on this device? (default yes) */ luz?: () => boolean;
-  /** t_159e18d2: the light set of the scene changed (the hall's light made or removed): three re-keys EVERY lit material, so the caller links them now, not in the next drawn frame. */ luzCambiada?: () => void }) {
+  /** t_159e18d2: the light set of the scene changed (the hall's light made or removed): three re-keys EVERY lit material, so the caller links them now, not in the next drawn frame. */ luzCambiada?: () => void;
+  /** V7: «reduce motion» is on: the hologram's shimmer stands still (default off) */ quieto?: () => boolean }) {
   type Pared = { d: Muro3D };
   type Holo = { g: THREE.Group; materiales: THREE.MeshBasicMaterial[]; d: Holograma3D; yaw: number; placa: { m: THREE.Mesh; hasta: number } | null };
   const paredes = new Map<string, Pared>(), holos = new Map<string, Holo>(), paneles = new Map<string, THREE.Mesh>();
@@ -216,7 +218,7 @@ export function crearSalon(h: { world: THREE.Object3D; camara: () => THREE.Camer
         let delta = objetivo - o.yaw; delta = Math.atan2(Math.sin(delta), Math.cos(delta));
         o.yaw += delta * Math.min(1, GIRO * dt);
         o.g.rotation.y = o.yaw;
-        const t = now / 1000, parpadeo = 0.86 + 0.1 * Math.sin(t * 23) + 0.04 * Math.sin(t * 61) - (Math.sin(t * 7.3) > 0.97 ? 0.3 : 0); // a soft shimmer and a rare dip
+        const parpadeo = titileo(now / 1000, h.quieto?.() === true); // a soft shimmer and a rare dip (steady with «reduce motion», V7)
         o.materiales.forEach((m, i) => { m.opacity = OPACIDAD_ENCENDIDO[i] * parpadeo; });
         if (o.placa) { o.placa.m.quaternion.copy(h.camara().quaternion).premultiply(qTmp.copy(o.g.quaternion).invert()); }
       }

@@ -140,11 +140,11 @@ test("watch fingertip: a press needs < 1.5 cm over a button, fires once, re-arms
 });
 
 // ── the menu: geometry and hit tests (p7) ──────────────────────────────────────────────────────────────────────────
-test("menu sections: the computer's seven, in its order, then Chat (v7), each with a name and a house icon", () => {
-  assert.deepEqual(SECCIONES.map((s) => ETIQUETAS[s]), ["Tú", "Gente", "Bolsa", "Aventuras", "Dónde estoy", "Construir", "Ajustes", "Chat"]);
+test("menu sections: the computer's seven, in its order, then Chat (v7) and «Lo cercano» (J13a), each with a name and a house icon", () => {
+  assert.deepEqual(SECCIONES.map((s) => ETIQUETAS[s]), ["Tú", "Gente", "Bolsa", "Aventuras", "Dónde estoy", "Construir", "Ajustes", "Chat", "Lo cercano"]);
   for (const s of SECCIONES) assert.ok(ICONOS[s]);
   assert.ok(!SECCIONES.some((s) => /salir|mandos/i.test(ETIQUETAS[s])), "«Salir de VR» is a header button, not a section");
-  assert.equal(seccionDeId(idSeccion(0)), "tu"); assert.equal(seccionDeId(idSeccion(6)), "ajustes"); assert.equal(seccionDeId(idSeccion(7)), "chat"); assert.equal(seccionDeId(idSeccion(8)), null);
+  assert.equal(seccionDeId(idSeccion(0)), "tu"); assert.equal(seccionDeId(idSeccion(6)), "ajustes"); assert.equal(seccionDeId(idSeccion(7)), "chat"); assert.equal(seccionDeId(idSeccion(8)), "cercanos"); assert.equal(seccionDeId(idSeccion(9)), null);
 });
 test("menu geometry: 0.8 × 0.489 m at 0.5 m (within reach); header and list targets ≥ 2.5° and ≥ 4 mm apart; all inside the canvas", () => {
   assert.equal(MENU.distM, 0.5); // within reach: pressed with a fingertip
@@ -156,7 +156,7 @@ test("menu geometry: 0.8 × 0.489 m at 0.5 m (within reach); header and list tar
     assert.ok(c.h >= 84, "52-56 px on the computer ≈ 84 px here (58 mm at 1.2 m)");
   }
   assert.ok(cajaSalir().x + cajaSalir().w < cajaCerrar().x, "«Salir de VR» next to the X, left of it");
-  const l = cajasLista(); assert.ok(l[l.length - 1].y + l[l.length - 1].h <= LIENZO.h, "the eight rows fit");
+  const l = cajasLista(); assert.ok(l[l.length - 1].y + l[l.length - 1].h <= LIENZO.h, "the nine rows fit");
   assert.ok(l[0].y >= CABECERA.h, "the list starts under the header");
 });
 test("menu hit test: zonaDe maps uv (v up) to the X, «Salir», a section, a content button, or 0", () => {
@@ -235,7 +235,7 @@ test("menu: the list changes section (asking the page), a disabled one does not,
   pulsa(m, idSeccion(1)); assert.equal(m.vista, "gente"); assert.ok(hecho.abiertas.includes("gente"));
   pulsa(m, idSeccion(5)); assert.equal(m.vista, "gente", "Construir is disabled here");
   const e = m.estado();
-  assert.equal(e.secciones.length, 8); assert.equal(e.secciones.find((s) => s.id === "construir")!.activa, false);
+  assert.equal(e.secciones.length, 9); assert.equal(e.secciones.find((s) => s.id === "construir")!.activa, false);
   assert.deepEqual(e.filas, ["Ana"]);
   assert.deepEqual(e.filasBotones, ["Ana"], "each list button says which row it belongs to (the checks find «Dardos» by its row, not its place)");
   pulsa(m, idBoton(0)); assert.equal(hecho.ir, 1, "«Ir a su lado» runs the page's action");
@@ -309,4 +309,51 @@ test("VR clock: the menu repaints when the minute changes (and not before), a th
   reloj.t += 500; m.update(ojo); assert.equal(pinturas(), p0, "same minute: no repaint");
   hora = "21:41"; reloj.t += 500; m.update(ojo); assert.equal(pinturas(), p0 + 1, "a new minute: one repaint");
   rompe = true; hora = "21:42"; reloj.t += 500; m.update(ojo); assert.ok(pinturas() >= p0 + 1, "a broken clock paints the menu without it");
+});
+
+// ── J13a «Lo cercano»: the ninth row opens a list; a row's card is shown as words with one way back ───────────────────
+test("menu «Lo cercano» (J13a): a list with a button per row, then the card as words with «Volver»; the nine rows still fit", () => {
+  const reloj = { t: 1000 }; let elegida: string | null = null, vueltas = 0;
+  const m = createMenuInvocado({ scene: new THREE.Scene(), ahora: () => reloj.t, salir: () => {} });
+  m.proveedor({
+    contenido: (v) => v !== "cercanos" ? { tipo: "lista", vacio: "", filas: [] }
+      : elegida ? { tipo: "ficha", titulo: "Lía", lineas: ["Agente (IA) · a 12 m, delante", "Es una IA: ayuda a quien llega. ".repeat(12)], volver: { texto: "Volver", accion: () => { elegida = null; vueltas++; } } }
+      : { tipo: "lista", titulo: "Lo cercano", vacio: "Nada cerca.", filas: [{ texto: "Lía (Agente (IA)), a 12 m, delante", detalle: "Es una IA", botones: [{ texto: "Ver", accion: () => { elegida = "p9"; } }] }] },
+    desactivadas: () => new Set(),
+  });
+  m.abrir(new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(0, 0, -1));
+  const cerca = idSeccion(SECCIONES.indexOf("cercanos")); assert.equal(seccionDeId(cerca), "cercanos");
+  pulsa(m, cerca);
+  assert.equal(m.vista, "cercanos"); assert.equal(m.estado().contenido, "lista"); assert.deepEqual(m.estado().filas, ["Lía (Agente (IA)), a 12 m, delante"]);
+  pulsa(m, idBoton(0)); // «Ver»
+  assert.equal(m.estado().contenido, "ficha", "the card replaces the list");
+  assert.deepEqual(m.estado().filas.slice(0, 2), ["Lía", "Agente (IA) · a 12 m, delante"], "the checks (and a screen reader) read the card's words");
+  assert.equal(m.estado().botones, 1, "one way back, a button as big as any other");
+  pulsa(m, idBoton(0)); // «Volver»
+  assert.equal(vueltas, 1); assert.equal(m.estado().contenido, "lista", "back to the list");
+});
+
+// ── J13b the minimap in «Lo cercano»: the card with the map beside it, «Volver» first, then the two steps ───────────
+test("menu «Lo cercano» (J13b): the card with the minimap — «Volver» keeps button 0, «Anterior» and «Siguiente» step, a still map never repaints", () => {
+  const reloj = { t: 1000 }, ojo = new THREE.Vector3(0, 1.6, 0); const log: string[] = [];
+  const mini = { lado: 420, gira: false, radioM: 30, yo: { ang: 0 }, norte: { x: 210, y: 30, grados: 0 }, puntos: [{ id: "p9", px: 300, py: 120, color: "#2a9d8f", forma: "rombo", tam: 6, ang: 0, fuera: false, elegido: true }] };
+  const m = createMenuInvocado({ scene: new THREE.Scene(), ahora: () => reloj.t, salir: () => {} });
+  m.proveedor({
+    contenido: (v) => v !== "cercanos" ? { tipo: "lista", vacio: "", filas: [] }
+      : { tipo: "ficha", titulo: "Lía", lineas: ["Agente (IA) · a 12 m, delante"], mini, pie: "Norte arriba. 30 m alrededor.", volver: { texto: "Volver", accion: () => log.push("volver") },
+        pasos: [{ texto: "Anterior", accion: () => log.push("anterior") }, { texto: "Siguiente", accion: () => log.push("siguiente") }] },
+    desactivadas: () => new Set(),
+  });
+  m.abrir(ojo, new THREE.Vector3(0, 0, -1), "cercanos");
+  const e = m.estado();
+  assert.equal(e.contenido, "ficha"); assert.equal(e.botones, 3, "Volver, Anterior, Siguiente");
+  assert.deepEqual(e.mini, { puntos: 1, elegido: "p9", gira: false }, "checks read what the map holds");
+  assert.deepEqual(e.filas.slice(0, 2), ["Lía", "Agente (IA) · a 12 m, delante"]);
+  for (const k of [0, 1, 2]) { const z = m.zonaMundo(idBoton(k))!; assert.ok(z, `button ${k} is on the panel`); pulsa(m, idBoton(k)); }
+  assert.deepEqual(log, ["volver", "anterior", "siguiente"], "the first content button is still «Volver»");
+  const p0 = m.estado().pinturas;
+  for (let i = 0; i < 5; i++) { reloj.t += 200; m.update(ojo); }
+  assert.equal(m.estado().pinturas, p0, "nothing moved: not one repaint");
+  mini.puntos[0].px = 305; reloj.t += 200; m.update(ojo);
+  assert.equal(m.estado().pinturas, p0 + 1, "the marker moved: one repaint");
 });

@@ -111,6 +111,15 @@ export type Oyente = {
 const mundo = new Float64Array(16);   // reutilizada: rig · pose
 const pose4 = new Float64Array(16);   // reutilizada: la pose del visor (o la media de los dos ojos)
 
+// V6 · quien quiere saber dónde está la cabeza (el pool de voces: su reparto de prioridad y de HRTF cuenta distancias DESDE
+// AQUÍ, no desde el origen). Un vector corriente: recorrerlo con un índice no reserva nada por fotograma.
+const siguenCabeza: Array<(pose: Readonly<Pose>) => void> = [];
+/** V6 · pedir que te avisen en cada fotograma con la pose de la cabeza (la misma que el `AudioListener`). Devuelve cómo dejar de oír. */
+export function alMoverCabeza(fn: (pose: Readonly<Pose>) => void): () => void {
+  siguenCabeza.push(fn);
+  return () => { const i = siguenCabeza.indexOf(fn); if (i >= 0) siguenCabeza.splice(i, 1); };
+}
+
 /** `r = a · b`, las tres en columnas. Sin reservas: `r` puede ser `a` o `b` solo si no se solapan (aquí nunca). */
 function multiplicar(a: ArrayLike<number>, b: ArrayLike<number>, r: Float64Array): void {
   for (let c = 0; c < 4; c++) {
@@ -234,6 +243,7 @@ export function crearOyente(h: Hechuras): Oyente {
         if (!esMatriz(m) || !leerMatriz(m)) return;
         p.fuente = "camara";
       } else return;
+      for (let i = 0; i < siguenCabeza.length; i++) { try { siguenCabeza[i](p); } catch { /* quien oye la cabeza no rompe el oído */ } }
       escribir();
     },
     alEntrarXR(): void { enXR = true; api.actualizar(true); },

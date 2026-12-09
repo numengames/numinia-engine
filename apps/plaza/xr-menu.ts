@@ -5,7 +5,7 @@
 // (graboso.alternar; only drawn where the Graboso exists, red while it records), notices =
 // the last things the page announced (paneles.ts alAnunciar), back to the city = mundo.ajustes.json `ciudadUrl`.
 // Not yet tried on a real Quest (only the IWER emulator and pictures of the canvases).
-import { alAnunciar } from "./paneles.ts";
+import { alAnunciar, anunciar } from "./paneles.ts";
 import { horaVR } from "../../packages/client/src/reloj.ts";
 import { pathsIcono } from "./iconos.ts";
 import { resumenTexto } from "./inventario-resumen.ts";
@@ -28,12 +28,17 @@ import { FUNCIONES } from "../../features/funciones/feature.ts";
 import { cogibles } from "../../features/cogibles/client.ts"; // N3: a thing the server put in your hand (the page's Q) can be let go from the Bolsa too
 import type { Funcion } from "../../features/funciones/feature.ts";
 import { tx } from "../../packages/feature/src/idioma.ts";
+import { filasCercanas, type Fila as FilaCerca } from "../../packages/client/src/cercanos-lista.ts";
+import { fichaVR, filasVR, dichoDeFicha, type FichaCosa, type FilaCercaVR } from "./cerca-vr-logica.ts";
+import { miniVR, pieMini, RADIO_MINI_M } from "./minimapa-vr-logica.ts";
+import type { Marcador } from "../../packages/client/src/mapa.ts";
+import type { MiniVR } from "../../packages/render/src/menu-mini.ts";
 
 type N = Record<string, any>;
 type Fila = { texto: string; detalle?: string; icono?: string; color?: string; botones?: { texto?: string; icono?: string; accion: () => void; estilo?: "accion" | "normal" | "desactivado"; ancho?: number }[] };
 
 /** The VR settings the menu shows, in order (ids of the settings registry: packages/client/src/ajustes-motor.ts). */
-export const AJUSTES_VR = ["controles.modoMovimientoVR", "controles.vrManoMenu", "controles.giroVR", "controles.velocidadVR", "controles.confortVR", "controles.sentadoVR", "controles.alturaVR"] as const;
+export const AJUSTES_VR = ["controles.modoMovimientoVR", "controles.vrManoMenu", "controles.giroVR", "controles.velocidadVR", "controles.confortVR", "controles.sentadoVR", "controles.alturaSentadoVR", "controles.alturaVR"] as const;
 /** How many notices the menu keeps. */
 export const AVISOS_MAX = 30;
 
@@ -330,14 +335,78 @@ export function montarMenuVR(o: {
     huecoObra = id;
     if (vr.menu.abierto) vr.menu.ir("obra"); else vr.alternarMenu("obra");
   };
-  const porVista: Record<string, () => Contenido> = { tu, gente, bolsa, misiones, mapa, construir, ajustes, chat, avisos: verAvisos, obra };
+  // J13a «Lo cercano»: the computer's list of what is around you (apps/plaza/cercanos.ts), drawn in the panel because the HTML is not drawn in a
+  // headset. The SAME rows (`filasCercanas` over the map's markers, read afresh at each paint); «Ver» on a row shows its card as words in 3D,
+  // «Volver» comes back. Choosing one is also said (the page's announcements, a screen reader's live region). Without a gesture: `cerca` below
+  // lists, chooses and reads the card for checks and agents.
+  let cercaElegida: string | null = null, cercaMapa = false;
+  const filasCerca = (): FilaCerca[] => {
+    const n = o.n(), mp = n.mapa, s = n.session;
+    if (!mp?.marcadores || !mp.tipo || !s || !(s.entity >= 0)) return [];
+    const yaw = n.view?.cam?.yaw?.();
+    return filasCercanas(mp.marcadores(), s.selfPosition(1), typeof yaw === "number" && Number.isFinite(yaw) ? yaw : 0, mp);
+  };
+  const cosasCerca = (): FichaCosa[] => { try { return (o.n().session?.features?.cards?.() ?? []) as FichaCosa[]; } catch { return []; } };
+  const iconoCerca = (f: FilaCerca): string => f.quien === null ? "map-pin" : f.tipo === "persona" ? "user" : "robot";
+  // J13b: the computer's minimap in the panel — the same markers, the same two settings (zoom radius, turns with the camera: `__numinia.mapa.minimapa.estado()`),
+  // you at the centre, the chosen row ringed. Null while the page does not know where you are.
+  function miniCerca(): MiniVR | null {
+    const n = o.n(), mp = n.mapa;
+    if (!mp?.marcadores || !mp.tipo) return null;
+    const marc = mp.marcadores() as Marcador[], tu = marc.find((m) => m.tipo === "tu");
+    const cam = n.view?.cam?.yaw?.(), yaw = tu && typeof tu.yaw === "number" ? tu.yaw : typeof cam === "number" && Number.isFinite(cam) ? cam : 0;
+    const yo = tu ? { x: tu.x, z: tu.z, yaw } : n.session?.entity >= 0 ? { ...(n.session.selfPosition(1) as { x: number; z: number }), yaw } : null;
+    if (!yo || !Number.isFinite(yo.x) || !Number.isFinite(yo.z)) return null;
+    const est = (mp.minimapa?.estado?.() ?? {}) as { gira?: boolean; radio?: number };
+    return miniVR({ marcadores: marc, tipo: (t) => mp.tipo(t), yo, gira: est.gira === true, radioM: typeof est.radio === "number" ? est.radio : RADIO_MINI_M, elegido: cercaElegida });
+  }
+  function elegirCerca(id: string | null): boolean {
+    if (id === null) { cercaElegida = null; cercaMapa = false; if (vr.menu.abierto) vr.menu.pintar(); return true; }
+    const f = filasCerca().find((x) => x.id === id);
+    if (!f) { nota(tx("It is no longer nearby.", "Ya no está cerca.")); return false; }
+    cercaElegida = id;
+    anunciar(dichoDeFicha(fichaVR(f, cosasCerca())));
+    if (vr.menu.abierto) vr.menu.pintar();
+    return true;
+  }
+  /** «Anterior» / «Siguiente»: the next thing of the list (nearest first), round and round; from nothing chosen, the first (or the last). */
+  function pasoCerca(d: 1 | -1): void {
+    const todas = filasCerca();
+    if (!todas.length) { nota(tx("Nothing nearby.", "No hay nada cerca.")); return; }
+    const i = todas.findIndex((x) => x.id === cercaElegida);
+    elegirCerca(todas[i < 0 ? (d > 0 ? 0 : todas.length - 1) : (i + d + todas.length) % todas.length].id);
+  }
+  function cerca(): Contenido {
+    const todas = filasCerca();
+    const f = cercaElegida === null ? null : todas.find((x) => x.id === cercaElegida) ?? null;
+    if (cercaElegida !== null && !f) cercaElegida = null; // it went away (or out of the area): back to where it was
+    if (f || cercaMapa) {
+      const mini = miniCerca() ?? undefined, v = f ? fichaVR(f, cosasCerca()) : null;
+      return { tipo: "ficha", titulo: v ? v.titulo : tx("Minimap", "Minimapa"),
+        lineas: v ? v.lineas : [tx(`${todas.length} nearby. «Next» picks the nearest and shows where it is on the map.`, `${todas.length} cerca. «Siguiente» elige la más cercana y te enseña dónde está en el mapa.`)],
+        mini, pie: mini ? pieMini(mini) : undefined,
+        volver: { texto: tx("Back", "Volver"), accion: () => { cercaElegida = null; cercaMapa = false; } },
+        pasos: [{ texto: tx("Previous", "Anterior"), accion: () => pasoCerca(-1) }, { texto: tx("Next", "Siguiente"), accion: () => pasoCerca(1) }] } as Contenido;
+    }
+    const mini = miniCerca();
+    const filas: Fila[] = todas.map((x) => { const r = filasVR([x])[0]; return { texto: r.texto, detalle: r.detalle, icono: iconoCerca(x), botones: [{ texto: tx("See", "Ver"), ancho: 160, estilo: "normal" as const, accion: () => { elegirCerca(r.id); } }] }; });
+    if (mini) filas.unshift({ texto: tx("Minimap", "Minimapa"), detalle: pieMini(mini), icono: iconoDe("mapa"), botones: [{ texto: tx("See", "Ver"), ancho: 160, estilo: "normal" as const, accion: () => { cercaMapa = true; } }] });
+    return { tipo: "lista", titulo: nombreDe("cercanos"), vacio: tx("Nothing nearby.", "No hay nada cerca."), nota: tx("The same list as on the computer, nearest first.", "La misma lista que en el ordenador, de la más cercana a la más lejana."), filas } as Contenido;
+  }
+  const porVista: Record<string, () => Contenido> = { tu, gente, bolsa, misiones, mapa, construir, ajustes, chat, cercanos: cerca, avisos: verAvisos, obra };
   vr.menuProveedor({
     contenido: (v) => (porVista[v] ?? tu)(),
     // «Construir» is never greyed out: pressed without the role it says why (an invited guest: «Entra con tu nombre para construir»)
     desactivadas: () => new Set(),
     hora,
-    alAbrir: (v) => { if (v === "gente") { const r = o.n().viajar?.pedirGente?.(); if (r && !r.ok && r.why) nota(r.why); } },
+    alAbrir: (v) => { if (v === "gente") { const r = o.n().viajar?.pedirGente?.(); if (r && !r.ok && r.why) nota(r.why); } if (v === "cercanos") { cercaElegida = null; cercaMapa = false; } },
   });
   // `contenido`: what a view shows now (for checks, e.g. the text «Construir» gives a guest)
-  return { avisos: () => avisos.map((x) => x.texto), contenido: (v: string) => (porVista[v] ?? tu)(), elegirObra };
+  return { avisos: () => avisos.map((x) => x.texto), contenido: (v: string) => (porVista[v] ?? tu)(), elegirObra,
+    /** J13a: «Lo cercano» without a gesture (checks, agents): the rows now, choose one by its id (null = back to the list), the card shown. */
+    cerca: { filas: (): FilaCercaVR[] => filasVR(filasCerca()), elegir: elegirCerca, elegida: (): string | null => cercaElegida,
+      /** J13b: the minimap the panel draws (markers in map px, you, north, the chosen one ringed) — for checks and agents; null while the page does not know where you are. */
+      mini: (): MiniVR | null => miniCerca(),
+      /** J13b: the map view with nothing chosen (true) or back to the list (false); «Anterior»/«Siguiente» as verbs (+1 / −1). */
+      mapa: (si: boolean): void => { cercaMapa = si; if (!si) cercaElegida = null; if (vr.menu.abierto) vr.menu.pintar(); }, paso: pasoCerca } };
 }

@@ -221,6 +221,33 @@ export function reunir(fuentes: ReadonlyMap<string, Fuente>): { marcadores: Marc
   return { marcadores, fallos };
 }
 
+/**
+ * One look of the map's clock (J13c). The DATA (where you are, the markers, the destination) and the DRAWING are two steps:
+ * a hidden tab does neither; inside a headset (`xr`) the data keeps following the world — the VR panel's «Lo cercano» rows and
+ * minimap read it — while the 2D drawing stays stopped (nothing is drawn there, so nothing is spent drawing).
+ * `mirar` says whether you are somewhere yet; `leer` refreshes the markers; `dibujar` paints. Returns what was done.
+ */
+export function vueltaDelMapa(e: { oculta: boolean; xr: boolean; leerEnXR?: boolean; mirar(): boolean; leer(): void; dibujar(): void; vigilar?(): void }): "oculta" | "quieta" | "sin-yo" | "datos" | "completa" {
+  if (e.oculta) return "oculta";
+  // J13d: in a headset with nobody reading the markers (the VR menu is closed, or shows a section that does not use them) the look
+  // reads nothing: only `vigilar` runs (the destination's arrival, one distance, and only when there is a destination). The next reader
+  // (the menu opening, an agent asking) gets a read first: the map's accessors refresh a stale read (`rancio` in apps/plaza/mapa.ts).
+  if (e.xr && e.leerEnXR === false) { e.vigilar?.(); return "quieta"; }
+  if (!e.mirar()) return "sin-yo";
+  e.leer();
+  if (e.xr) return "datos";
+  e.dibujar();
+  return "completa";
+}
+
+/** The VR menu's sections that read the map's markers: «Lo cercano» (rows + minimap) and «Mapa» (places). */
+export const VISTAS_CON_MARCADORES: readonly string[] = ["cercanos", "mapa"];
+/** J13d: does anybody inside the headset read the map's data now? Only an open VR menu on a section that uses markers. `menu` is the render's
+ * `view.vr.menu` (`abierto`, `vista`); unknown or missing → false (nothing reads, nothing is spent). */
+export function vrNecesitaMapa(menu: { abierto: boolean; vista: string } | null | undefined): boolean {
+  return !!menu && menu.abierto === true && VISTAS_CON_MARCADORES.includes(menu.vista);
+}
+
 /** How many markers of each kind (the e2e hook and the minimap's spoken summary). */
 export function contar(ms: readonly Marcador[]): Record<string, number> {
   const out: Record<string, number> = {};

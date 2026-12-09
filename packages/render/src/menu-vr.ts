@@ -15,15 +15,16 @@ import { iconoDe, idsPanelVR, nombreDe, seccionDeReloj } from "./menu-secciones.
 
 // ── the panel ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // Within arm's reach, so a fingertip presses it like a real screen (2026-12-01: «tengo que poder tocarlo con los dedos»); the ray still works.
-export const MENU = { distM: 0.5, bajoGrados: 22, anchoM: 0.8, altoM: 0.8 * 880 / 1440, cierraM: 2 } as const;
+export const MENU = { distM: 0.5, bajoGrados: 22, anchoM: 0.8, altoM: 0.8 * 972 / 1440, cierraM: 2 } as const;
 /** A fingertip on the panel: closer than `cercaM` (or up to `dentroM` through it) presses; it re-arms once `sueltaM` back; hover within `encimaM`. */
 export const TOQUE_MENU = { cercaM: 0.012, dentroM: 0.04, sueltaM: 0.03, encimaM: 0.08, ms: 350 } as const;
-export const LIENZO = { w: 1440, h: 880 } as const;
+/** 1440 × 972 px: 136 under the header + nine 84 px rows 8 apart + 16 (J13a: the ninth row, «Lo cercano»; it was 880 for eight). */
+export const LIENZO = { w: 1440, h: 972 } as const;
 export const PX_POR_M = LIENZO.w / MENU.anchoM;
 
 // the list, names and icons are the world's ONE list of sections (menu-secciones.ts): the same the computer's bar and the
 // phone's menu read (test/menu-paridad.test.ts keeps them together)
-export type Seccion = "tu" | "gente" | "bolsa" | "misiones" | "mapa" | "construir" | "ajustes" | "chat";
+export type Seccion = "tu" | "gente" | "bolsa" | "misiones" | "mapa" | "construir" | "ajustes" | "chat" | "cercanos";
 export const SECCIONES = idsPanelVR() as readonly Seccion[];
 /** What the panel can show: a section of the list, the notices (opened from the watch) or «obra» (MIS-222: the pictures a hole
  * can take, opened by pressing a hole; apps/plaza/obra-vr.ts) — the last two are not in the list. */
@@ -39,7 +40,7 @@ export const ICONOS = Object.fromEntries(VISTAS.map((v) => [v, v === "obra" ? "i
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Caja = Rect & { id: number };
 
-/** Ids: 1 = close (X), 2 = «Salir de VR/AR», 3 = «Ir a AR/VR» (only drawn when the other mode exists here), 10..17 = the list,
+/** Ids: 1 = close (X), 2 = «Salir de VR/AR», 3 = «Ir a AR/VR» (only drawn when the other mode exists here), 10..18 = the list,
  * 100.. = the content's buttons. 0 = nothing. */
 export const ID_CERRAR = 1, ID_SALIR = 2, ID_CAMBIAR = 3;
 /** The immersive session the menu is in: the same watch and panel serve VR and AR (2026-12-01: the one place to go between them). */

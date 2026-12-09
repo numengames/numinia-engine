@@ -19,7 +19,7 @@ import type { Variante as VarianteVoz, Voces, Voz } from "./voces.ts";
 /** Una variante como viene en la tabla de la página: su URL por contenido y su peso (a más peso, más veces sale). */
 export type VarianteTabla = { url: string; respaldo: string; peso: number };
 /** De dónde sale el sonido de un id: de un FICHERO CC0 del catálogo, o de una RECETA de `sintesis.ts` (sin fichero).
- *  La regla de la fusión (Pablo, 19-10): cuando existe el fichero de un id, **gana el fichero** y la receta queda de
+ *  La regla de la fusión (19-10): cuando existe el fichero de un id, **gana el fichero** y la receta queda de
  *  respaldo; una fila `receta` es una fila del catálogo sin fichero, que solo trae bus, prioridad, cooldown y texto. */
 export type FuenteTabla = "fichero" | "receta";
 export type SonidoTabla = { bus: Bus; prioridad: number; cooldown_ms: number; texto: string; bucle: boolean; fuente: FuenteTabla; variantes: VarianteTabla[] };
@@ -30,7 +30,7 @@ export const RUTA_TABLA = "/sonidos.json";
 /** Variación por defecto de un sonido del catálogo: ±4 % de tono y ±2 dB, para que doce golpes no suenen a bucle. */
 export const VARIACION = { tono: 0.04, volumen: 0.12 } as const;
 
-export type Peticion = { id: string; semilla?: number; donde?: { x: number; y: number; z: number } | null; texto?: string; gain?: number; tono?: number; bucle?: boolean };
+export type Peticion = { id: string; semilla?: number; donde?: { x: number; y: number; z: number } | null; texto?: string; gain?: number; tono?: number; bucle?: boolean; accesible?: boolean };
 
 export type Sonidos = {
   /** ¿Está la tabla? Hasta que esté, `suena` devuelve false y quien llama se queda con su respaldo. */
@@ -114,7 +114,7 @@ export function crearSonidos(h: HechurasSonidos = {}): Sonidos {
   // t_45ef2f70: the voice pool (voces.ts, ~4 kB gz) is fetched on first need, not with the start bundle: a sound asked for
   // before it lands says «not played» (the one gate then falls back to its recipe), and asking brings the chunk.
   let voces: Voces | null = h.voces ?? null, vocesProm: Promise<Voces> | null = null;
-  const traerVoces = (): Promise<Voces> => (vocesProm ??= import("./voces.ts").then((m) => (voces ??= m.crearVoces({ nucleo })), (e) => { vocesProm = null; throw e; }));
+  const traerVoces = (): Promise<Voces> => (vocesProm ??= import("./voces.ts").then((m) => (voces ??= h.nucleo ? m.crearVoces({ nucleo }) : m.voces()), (e) => { vocesProm = null; throw e; }));
   const ruta = h.ruta ?? RUTA_TABLA;
   // los ficheros `/a/…` de la tabla son del SERVIDOR que la sirve: si la tabla vino de otro origen (la página de dev en
   // :5173 y el servidor en :8790), sus ficheros también; si la ruta es relativa (página y servidor en el mismo sitio), nada
@@ -181,6 +181,7 @@ export function crearSonidos(h: HechurasSonidos = {}): Sonidos {
         gain: p.gain,
         tono: p.tono,
         variacion: VARIACION,
+        accesible: p.accesible,
       });
     } catch (e) { avisar(`«${p.id}» no se deja tocar (${String(e)})`); }
     if (v) tocados++; else fallados++;

@@ -100,5 +100,5 @@ test("modo sentado: ajuste apagado por defecto, solo con VR, en el menú de VR a
   assert.deepEqual(a.requiere, ["xrVr"]);
   assert.equal(AJUSTES_MOTOR.filter((x) => x.id === "sentadoVR").length, 1);
   const i = AJUSTES_VR.indexOf("controles.sentadoVR");
-  assert.ok(i >= 0 && AJUSTES_VR[i + 1] === "controles.alturaVR", "listed in the VR menu, just before «Height in VR»");
+  assert.ok(i >= 0 && AJUSTES_VR[i + 1] === "controles.alturaSentadoVR", "listed in the VR menu, right before the seated trim and «Height in VR»");
 });

@@ -25,6 +25,10 @@ const open = async (ctx, url = BASE) => {
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(url);
   await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && (() => { const c = document.getElementById("carga"); return !c || c.hidden; })(), null, { timeout: 60000 });
+  // The live frame is drawn at a quarter of the pixel ratio: a software renderer would otherwise spend most of this leg
+  // drawing 2560×1440 frames nobody looks at. The picture is NOT affected: `capturar()` draws it again at the device
+  // ratio (2×) by itself, and the size/pixel checks below still read that full-size picture.
+  await p.evaluate(() => { const v = globalThis.__numinia.view; v.power.setResolucion(0.25); v.applyPixelRatio(); });
   return p;
 };
 const checks = {};
@@ -55,6 +59,7 @@ const pixeles = (p) => p.evaluate(async () => {
 try {
   // ---------------- PC ----------------
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, acceptDownloads: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem("numinia.ajustes", JSON.stringify({ v: 1, valores: { "graficos.resolucion": 50 } })); } catch { /* storage blocked: the page starts at full ratio */ } }); // the PC tab's first frames are cheap too
   if (ENGINE === "chromium") await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
   const p = await open(ctx);
   await p.bringToFront();

@@ -170,6 +170,21 @@ Tú y los jugadores más cercanos, como humanoides VRM con animaciones; el resto
 | Código | three-vrm llega después del primer cuadro (64 kB gz aparte); el arranque crece 5 kB gz |
 | Material | Lambert con la textura del avatar (sin MToon: costaría ~30 kB gz más en el arranque) |
 
+## Multitud horneada (A4, parte 1)
+
+Con `?multitud` (apagada por defecto), la gente lejana de la plaza se dibuja como figuras horneadas (la animación del robot de la casa en una textura): **una sola llamada de dibujo para todas**; los cercanos conservan su avatar completo. Decide la clase de aparato (`packages/render/src/multitud-politica.ts`), nunca el nombre del navegador. Detalle: `docs/extender/multitud.md`.
+
+| Dato | Escritorio | XR | Móvil |
+|---|---|---|---|
+| Completos a la vez (estimado) | 40 | 16 | 8 |
+| Horneados desde (m, estimado) | 30 | 20 | 20 |
+| Horneados a la vez (estimado) | 600 | 150 | 100 |
+| Cambio de una persona | como mucho una vez por segundo (medido, `test/multitud.test.ts`) | | |
+| Coste del horneado (medido, SwiftShader) | 47 ms una vez, 1,8 MB de textura, 3.237 triángulos por figura | | |
+| Medido con 200 bots + 200 sintéticas (SwiftShader, PC cargado: solo vale antes/después) | 105 llamadas con multitud frente a 173 sin ella; 211 figuras en una llamada; CPU de cuadro p50 6,4 frente a 11,7 ms | | |
+
+El ahorro de llamadas viene sobre todo de que hay menos avatares completos (40 frente a 47–60); lo que añade la multitud es una llamada. Los cuadros por segundo de SwiftShader no son cifra de GPU.
+
 ## Misiones y personas (J5) y cosas que se usan de cerca (J4)
 
 Las misiones, las personas que las dan y las cosas que se cogen las escribe la aventura como texto (`mision@1`,

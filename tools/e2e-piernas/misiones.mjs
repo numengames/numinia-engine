@@ -59,7 +59,8 @@ const foto = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/m
 const tarjeta = (p, key) => p.evaluate((k) => globalThis.__numinia.session.features.cards().find((c) => c.feature === "pnj" && c.key === k) ?? null, key);
 const objetivos = (p) => ctl(p, () => globalThis.__numinia.misiones.objetivos());
 const libro = (p) => ctl(p, () => globalThis.__numinia.misiones.libro().map((m) => ({ id: m.id, estado: m.estado, paso: m.paso, seguida: m.seguida })));
-const prompt = (p) => ctl(p, () => { const b = document.getElementById("interactuar"); return b && !b.hidden ? b.textContent : ""; });
+// the key is drawn as a <kbd> badge before the words: read it as «E: words» (what a screen reader's name carries)
+const prompt = (p) => ctl(p, () => { const b = document.getElementById("interactuar"); if (!b || b.hidden) return ""; const el = b; const k = el.querySelector("kbd"); return k ? k.textContent + ": " + el.textContent.slice(k.textContent.length) : el.textContent; });
 const dialogoVisible = (p) => ctl(p, () => !document.getElementById("dialogo").hidden);
 
 let ok = false;
@@ -75,7 +76,7 @@ try {
   await foto(a, "1-alma");
   await a.keyboard.press("KeyE");
   await esperar(a, () => !document.getElementById("dialogo").hidden && document.activeElement?.closest?.("#dialogo")?.id === "dialogo", null, 5000);
-  out.alma.dialogo = await ctl(a, () => ({ nombre: document.getElementById("dialogo-nombre").textContent, opciones: [...document.querySelectorAll("#dialogo .opciones button")].map((b) => b.textContent), foco: document.activeElement?.textContent, aviso: document.getElementById("avisos").textContent }));
+  out.alma.dialogo = await ctl(a, () => ({ nombre: document.getElementById("dialogo-nombre").textContent, opciones: [...document.querySelectorAll("#dialogo .opciones button")].map((b) => b.textContent), foco: (() => { const el = document.activeElement; if (!el) return undefined; const k = el.querySelector("kbd"); return k ? k.textContent + ": " + el.textContent.slice(k.textContent.length) : el.textContent; })(), aviso: document.getElementById("avisos").textContent }));
   await foto(a, "2-dialogo");
   await a.keyboard.press("Digit1");
   await esperar(a, () => /pilar dorado/.test(globalThis.__numinia.misiones.dialogo()?.texto ?? ""), null, 5000);
@@ -200,7 +201,7 @@ try {
   out.b.otroInvitado = out.b.who !== (await ctl(a, () => globalThis.__numinia.session.who.id));
   nota("B");
   const ob1ok = ob1 && ob1.x === 18 && ob1.z === 0 && ob1.nombre === "Pilar dorado";
-  ok = out.alma.card.role === "persona" && /^E: hablar con Alma, la guía$/.test(out.alma.prompt) && out.alma.dialogo.opciones.length === 2 && /^1\. /.test(out.alma.dialogo.foco ?? "")
+  ok = out.alma.card.role === "persona" && /^E: hablar con Alma, la guía$/.test(out.alma.prompt) && out.alma.dialogo.opciones.length === 2 && /^E: /.test(out.alma.dialogo.foco ?? "")
     && out.aceptada.libro[0]?.seguida === true && ob1ok && out.aceptada.balizas > 0 && out.aceptada.mapaObjetivo >= 1 && /Primeros pasos/.test(out.aceptada.linea)
     && !out.libroAbierto.foco && /^ahora: Visita el pilar dorado/.test(out.libroAbierto.pasos[0] ?? "") && out.libroAbierto.pasos.length === 3 && out.libroAbierto.pasos.slice(1).every((t) => t.startsWith("bloqueado: "))
     && out.pilar.siguiente?.nombre === "Bruno, el farolero" && !!out.bruno.clic && out.bruno.siguiente?.nombre === "Caja de herramientas" && out.caja.prompt === "E: coger la caja"

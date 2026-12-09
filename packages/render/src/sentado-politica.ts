@@ -20,6 +20,24 @@ export function alturaSentado(cabezaM: number): number {
   return Math.max(0, Math.min(SENTADO_MAX_M, OJOS_DE_PIE_M - cabezaM));
 }
 
+/** The person's own trim of the seated height (m), either way: a few centimetres for a chair that is higher or lower than the measure says. */
+export const AJUSTE_SENTADO_M = { min: -0.2, max: 0.2 } as const;
+
+/** A trim in metres, kept inside AJUSTE_SENTADO_M (a bad number is no trim). */
+export function acotarAjusteSentado(m: number): number {
+  return Number.isFinite(m) ? Math.max(AJUSTE_SENTADO_M.min, Math.min(AJUSTE_SENTADO_M.max, m)) : 0;
+}
+
+/**
+ * The lift to reach (m) with the trim: the measured lift plus `ajusteM`, never below 0 (the view is never sunk into the
+ * world) and never above SENTADO_MAX_M plus the largest trim. Until the measurement is `listo` nothing is lifted, trim or not.
+ * It is the local view offset only: the avatar the server holds is never touched.
+ */
+export function elevacionSentado(listo: boolean, medidoM: number, ajusteM: number): number {
+  if (!listo || !Number.isFinite(medidoM)) return 0;
+  return Math.max(0, Math.min(SENTADO_MAX_M + AJUSTE_SENTADO_M.max, medidoM + acotarAjusteSentado(ajusteM)));
+}
+
 /** Move `actual` toward `objetivo` by at most `velocidad * dt` (dt in seconds; a bad dt moves nothing). */
 export function acercar(actual: number, objetivo: number, dt: number, velocidad: number = VELOCIDAD_SENTADO_MS): number {
   if (!Number.isFinite(dt) || dt <= 0) return actual;

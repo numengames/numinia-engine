@@ -24,7 +24,8 @@
 //    `maxDistance 0` = infinito y rolloff 1, inservible en un mundo de 40 m).
 //  - `buffer.slice(0)` antes de `decodeAudioData` → `AudioLoader` de three.js: `decodeAudioData` DETACHA el
 //    ArrayBuffer, así que sin la copia la caché se queda con un buffer vacío.
-import { audio, type Bus, type Nucleo } from "./nucleo.ts";
+import { audio, INMUNES, type Bus, type Nucleo } from "./nucleo.ts";
+import { alMoverCabeza } from "./oyente.ts";
 import { enCadaGesto } from "../gesto.ts";
 import type { Nivel } from "../calidad.ts";
 
@@ -32,6 +33,15 @@ export type Punto = { x: number; y: number; z: number };
 
 /** Voces reales a la vez por nivel de aparato (`limits.json` → `audio_sources`, hoy `estimated`). */
 export const VOCES_MAX: Readonly<Record<Nivel, number>> = { A: 32, B: 16, C: 8, D: 4 };
+/** V6 · de ese tope, cuántos sitios NO pueden ocupar las camas y la música: quedan para lo accesible (la baliza, los avisos,
+ *  las voces). Sin esto, en un aparato de tope 4 tres camas largas se llevarían todos los huecos y la baliza no sonaría nunca. */
+export const RESERVA_ACCESIBLE: Readonly<Record<Nivel, number>> = { A: 4, B: 3, C: 2, D: 1 };
+/** V6 · la cabeza tiene que moverse al menos esto (m) para que el pool rehaga su reparto: la distancia cuenta en escala de
+ *  decenas de metros, y rehacerlo cada fotograma de una cabeza que respira sería trabajo para nada. */
+export const CABEZA_PASO_M = 0.25;
+/** V6 · lo que se suma al rango de una voz accesible: más que cualquier prioridad efectiva (0–100), así que una voz de
+ *  accesibilidad nunca se aparta antes que una que no lo es; entre dos accesibles manda la distancia-prioridad de siempre. */
+export const BONO_ACCESIBLE = 1000;
 /** De ellas, cuántas pueden ir con `panningModel: "HRTF"` (`limits.json` → `audio_hrtf_max`, hoy `estimated`).
  *  Se raciona porque el spec llama al HRTF «somewhat more costly than equalpower», tiene cola, cuesta ~5 ms de
  *  latencia (cuatro FFTConvolver de 512 por panner en Blink) y degrada a k-rate TODOS los parámetros del panner y
@@ -97,6 +107,9 @@ export type Peticion = {
   /** Segundos desde los que empezar (`start(cuando, desplazamiento)`). Lo usa S4 para el reloj de pared: un bucle
    *  corto arranca justo en el instante que ya han oído los demás, no desde el principio. */
   desplazamiento?: number;
+  /** V6 · ¿es un sonido de accesibilidad (la baliza, un aviso, una voz)? Nunca se aparta antes que uno que no lo es. Sin decir
+   *  nada lo es el que va por un bus inmune (`interfaz`, `voz-gente`, `voz-lector`). */
+  accesible?: boolean;
 };
 
 /** Una cama larga (ambiente, música): NO se descodifica a memoria, se toca por `MediaElementAudioSourceNode`. */
@@ -133,9 +146,13 @@ export type EstadoVoces = {
   cargando: number;
   hrtf: number;
   descartadas: number;
+  /** V6 · disparos que no se empezaron porque la pestaña estaba oculta (no se hace trabajo de audio sin nadie que oiga). */
+  ocultas: number;
+  /** V6 · sitios que las camas no pueden ocupar (para lo accesible). */
+  reserva: number;
   memoria: number;
   avisos: readonly string[];
-  sonando: readonly { id: string; n: number; bus: Bus; real: boolean; panning: PanningModelType | null; prioridad: number; efectiva: number; distancia: number }[];
+  sonando: readonly { id: string; n: number; bus: Bus; real: boolean; panning: PanningModelType | null; prioridad: number; efectiva: number; distancia: number; accesible: boolean }[];
 };
 
 export type Voces = {
@@ -147,6 +164,9 @@ export type Voces = {
   mover(id: string, posicion: Punto): void;
   /** El oyente. S5 lo engancha a la cámara y a la pose del visor; aquí solo escribe los parámetros. */
   oyente(posicion: Punto, delante?: Punto, arriba?: Punto): void;
+  /** V6 · dónde está la cabeza AHORA (la pose que escribe `oyente.ts`): de ahí cuentan la prioridad por distancia y el reparto
+   *  del HRTF. Barato: solo rehace el reparto si la cabeza se movió `CABEZA_PASO_M`, y nada con la pestaña oculta. */
+  cabeza(posicion: Readonly<Punto>): void;
   /** Nivel de aparato (A–D): de él salen el tope de voces y el de HRTF. */
   nivel(n: Nivel): void;
   /** Descodifica y guarda en caché un `AudioBuffer` por URI (con el `slice(0)` de `AudioLoader`). */
@@ -224,7 +244,7 @@ const num = (v: unknown, def: number) => (typeof v === "number" && Number.isFini
 
 type Nodos = { g: GainNode; filtro: BiquadFilterNode; panner: PannerNode | null };
 type Fuente = {
-  n: number; id: string; bus: Bus; prioridad: number; loop: boolean; cama: boolean;
+  n: number; id: string; bus: Bus; prioridad: number; loop: boolean; cama: boolean; accesible: boolean;
   posicion: Punto | null;
   dist: { distanceModel: DistanceModelType; refDistance: number; maxDistance: number; rolloffFactor: number };
   gain: number; tono: number;
@@ -243,7 +263,7 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
   const hacerMedio = h.medio ?? ((uri: string) => { const a = new Audio(uri); a.crossOrigin = "anonymous"; a.preload = "auto"; return a; });
   const azar = h.azar ?? Math.random;
 
-  let nivel: Nivel = h.nivel ?? "A";
+  let nivelFijo: Nivel | null = h.nivel ?? null;   // V6: sin decirlo, el nivel lo da la página al núcleo (`nucleo.aparato`)
   const fuentes: Fuente[] = [];
   const cache = new Map<string, AudioBuffer>();
   const enVuelo = new Map<string, Promise<AudioBuffer | null>>();
@@ -251,12 +271,17 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
   const ultimaVariante = new Map<string, number>();
   const avisos: string[] = [];
   const dichos = new Set<string>();
-  let memoria = 0, serie = 0, descartadas = 0;
+  let memoria = 0, serie = 0, descartadas = 0, ocultas = 0;
   let oido: Punto = { x: 0, y: 0, z: 0 };
+  let repartidoEn: Punto = { x: 0, y: 0, z: 0 };   // V6: dónde estaba la cabeza la última vez que se rehízo el reparto
 
   const ahora = () => nucleo.ctx()?.currentTime ?? 0;
-  const tope = () => VOCES_MAX[nivel];
-  const topeHrtf = () => Math.min(HRTF_MAX[nivel], VOCES_MAX[nivel]);
+  const nivelActual = (): Nivel => nivelFijo ?? nucleo.aparato?.() ?? "A";
+  const tope = () => VOCES_MAX[nivelActual()];
+  const topeHrtf = () => Math.min(HRTF_MAX[nivelActual()], VOCES_MAX[nivelActual()]);
+  const reserva = () => Math.min(RESERVA_ACCESIBLE[nivelActual()], Math.max(0, tope() - 1));
+  /** V6 · sin nadie que oiga (pestaña oculta) no se empieza nada de corta vida: el contexto está suspendido y se acumularía para sonar de golpe al volver. */
+  const oculto = (): boolean => nucleo.oculto?.() === true;
 
   function avisar(msg: string): void {
     if (avisos.length < 32) avisos.push(msg);
@@ -275,6 +300,8 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
 
   const distanciaDe = (f: Fuente): number => (f.posicion ? dist3(f.posicion, oido) : 0);
   const efectiva = (f: Fuente): number => efectivaDe(f.prioridad, distanciaDe(f), f.dist.maxDistance);
+  /** V6 · el rango con el que se reparten los sitios: lo accesible va siempre por delante; entre iguales, la prioridad por distancia. */
+  const rango = (f: Fuente): number => efectiva(f) + (f.accesible ? BONO_ACCESIBLE : 0);
 
   // ——— caché de buffers ———
 
@@ -441,18 +468,24 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
   function revisar(): void {
     const vivas = fuentes.filter((f) => f.viva && !f.cargando);
     const max = tope();
-    // las que no se roban (música, ambiente, camas): ocupan sitio por orden de llegada y, una vez dentro, no salen
+    // las que no se roban (música, ambiente, camas): ocupan sitio por orden de llegada y, una vez dentro, no salen.
+    // V6: pero no se llevan todos los sitios: `reserva()` quedan para lo accesible (las camas accesibles no esperan)
     const fijas = vivas.filter((f) => f.cama || SIN_ROBO.includes(f.bus));
-    let sitio = max - fijas.filter((f) => f.real).length;
-    for (const f of fijas) { if (!f.real && sitio > 0) { arrancar(f); if (f.real) sitio--; } }
+    const fijasReales = fijas.filter((f) => f.real).length;
+    let sitio = max - fijasReales;
+    let paraCamas = Math.max(0, max - reserva()) - fijasReales;
+    for (const f of fijas) {
+      if (f.real) continue;
+      if (f.accesible ? sitio > 0 : paraCamas > 0 && sitio > 0) { arrancar(f); if (f.real) { sitio--; paraCamas--; } }
+    }
 
-    const orden = vivas.filter((f) => !fijas.includes(f)).sort((a, b) => efectiva(b) - efectiva(a) || a.n - b.n);
+    const orden = vivas.filter((f) => !fijas.includes(f)).sort((a, b) => rango(b) - rango(a) || a.n - b.n);
     const libres = Math.max(0, sitio);
     // histéresis en la frontera: la que entra tiene que ganarle por `HISTERESIS` a la que ya suena, o no se la releva
     // (dos voces casi iguales se estarían relevando sin parar, y eso se oye)
     for (let i = libres - 1, j = libres; i >= 0 && j < orden.length; i--, j++) {
       const entra = orden[i], queda = orden[j];
-      if (!entra.real && queda.real && efectiva(entra) < efectiva(queda) + HISTERESIS) { orden[i] = queda; orden[j] = entra; }
+      if (!entra.real && queda.real && rango(entra) < rango(queda) + HISTERESIS) { orden[i] = queda; orden[j] = entra; }
       else break;
     }
     for (let i = libres; i < orden.length; i++) if (orden[i].real) virtualizar(orden[i]);
@@ -491,6 +524,7 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
     const max = Math.max(ref, num(d.maxDistance, DISTANCIA.maxDistance));
     return {
       n: ++serie, id, bus, prioridad: num(p.prioridad, PRIORIDAD_DEF), loop: !!p.loop, cama,
+      accesible: p.accesible ?? INMUNES.includes(bus),
       posicion: p.posicion ? { ...p.posicion } : null,
       dist: { distanceModel: d.distanceModel ?? DISTANCIA.distanceModel, refDistance: ref, maxDistance: max, rolloffFactor: Math.max(0, num(d.rolloffFactor, DISTANCIA.rolloffFactor)) },
       gain: Math.max(0, num(p.gain, 1)) * (cama ? 1 : NIVEL_PROVISIONAL[bus] ?? 1), tono: 1,
@@ -524,6 +558,7 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
     const ctx = nucleo.ctx();
     if (!ctx) return null;                       // navegador sin Web Audio: el motor sigue, mudo (S1)
     const id = p.id ?? p.uri ?? "sonido";
+    if (oculto()) { ocultas++; return null; }    // V6: pestaña oculta → ni cadena ni cola (el móvil no se calienta por sonidos que nadie oirá)
     const bus: Bus = p.bus ?? "efectos";
     const cd = Math.max(0, num(p.cooldown, COOLDOWN_DEF_MS)) / 1000;
     const ultimo = cooldowns.get(id);
@@ -611,6 +646,7 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
     },
     oyente(posicion: Punto, delante: Punto = { x: 0, y: 0, z: -1 }, arriba: Punto = { x: 0, y: 1, z: 0 }): void {
       oido = { ...posicion };
+      repartidoEn = { ...posicion };
       const ctx = nucleo.ctx();
       const l = ctx?.listener as (AudioListener & { positionX?: AudioParam; setPosition?: (x: number, y: number, z: number) => void; setOrientation?: (fx: number, fy: number, fz: number, ux: number, uy: number, uz: number) => void }) | undefined;
       if (l) {
@@ -631,17 +667,25 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
       }
       revisar();                                 // al moverse la cabeza cambian las distancias: y con ellas el reparto
     },
-    nivel(n: Nivel): void { if (VOCES_MAX[n] !== undefined) { nivel = n; revisar(); } },
+    cabeza(posicion: Readonly<Punto>): void {
+      // sin reservas: se reescriben los números de los dos puntos que ya existen
+      oido.x = posicion.x; oido.y = posicion.y; oido.z = posicion.z;
+      if (oculto()) return;                      // pestaña oculta: no se rehace nada (el reparto se rehace al volver)
+      if (Math.hypot(oido.x - repartidoEn.x, oido.y - repartidoEn.y, oido.z - repartidoEn.z) < CABEZA_PASO_M) return;
+      repartidoEn.x = oido.x; repartidoEn.y = oido.y; repartidoEn.z = oido.z;
+      revisar();                                 // al moverse la cabeza cambian las distancias: y con ellas el reparto
+    },
+    nivel(n: Nivel): void { if (VOCES_MAX[n] !== undefined) { nivelFijo = n; revisar(); } },
     cargar,
     estado(): EstadoVoces {
       return {
-        nivel, tope: tope(), topeHrtf: topeHrtf(),
+        nivel: nivelActual(), tope: tope(), topeHrtf: topeHrtf(),
         reales: contarReales(),
         virtuales: fuentes.filter((f) => !f.real && !f.cargando).length,
         cargando: fuentes.filter((f) => f.cargando).length,
         hrtf: fuentes.filter((f) => f.real && f.panning === "HRTF").length,
-        descartadas, memoria, avisos: [...avisos],
-        sonando: fuentes.map((f) => ({ id: f.id, n: f.n, bus: f.bus, real: f.real, panning: f.panning, prioridad: f.prioridad, efectiva: efectiva(f), distancia: distanciaDe(f) })),
+        descartadas, ocultas, reserva: reserva(), memoria, avisos: [...avisos],
+        sonando: fuentes.map((f) => ({ id: f.id, n: f.n, bus: f.bus, real: f.real, panning: f.panning, prioridad: f.prioridad, efectiva: efectiva(f), distancia: distanciaDe(f), accesible: f.accesible })),
       };
     },
   };
@@ -649,7 +693,16 @@ export function crearVoces(h: HechurasVoces = {}): Voces {
 }
 
 let unico: Voces | null = null;
-/** El pool de voces de esta página: uno y solo uno, sobre el único `AudioContext` del motor. */
-export function voces(): Voces { return (unico ??= crearVoces()); }
-/** El oyente del motor. S5 lo llama con la cámara y con la pose del visor; hoy nadie lo llama todavía. */
+/** El pool de voces de esta página: uno y solo uno, sobre el único `AudioContext` del motor. Es UNO a propósito: el tope de
+ *  voces y la prioridad de accesibilidad valen para todo lo que suena (la puerta, el catálogo, los medios); con un pool por
+ *  cada uno el aparato aguantaría la suma de los topes. Sigue a la cabeza (`oyente.ts`) desde que nace. */
+export function voces(): Voces {
+  if (!unico) {
+    const v = (unico = crearVoces());
+    alMoverCabeza((p) => v.cabeza(p));
+  }
+  return unico;
+}
+/** El oyente del motor con la API vieja (posición + orientación a mano). La página no lo usa: `oyente.ts` mueve el
+ *  `AudioListener` y avisa al pool con `cabeza()` (V6). */
 export function oyente(posicion: Punto, delante?: Punto, arriba?: Punto): void { voces().oyente(posicion, delante, arriba); }
