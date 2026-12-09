@@ -33,7 +33,7 @@ export function aspectoPnj(v: Msg, marca: Marca = "", vida?: Vida): { cuerpo: Pl
     nombre: { text: String(v.nombre), ...(oficio ? { sub: oficio } : {}), ...(marca ? { mark: marca } : {}), x: Number(v.x), y: y + ALTO_NOMBRE * Number(v.escala), z: Number(v.z) },
   };
 }
-/** Pablo, 2026-11-11: a person keeps looking at you as you walk away, not only inside her talking radius: she follows you with
+/** 2026-11-11: a person keeps looking at you as you walk away, not only inside her talking radius: she follows you with
  * her eyes up to MIRA_VECES her `radio`, and never less than MIRA_MIN_M. */
 export const MIRA_VECES = 3, MIRA_MIN_M = 8;
 /** P2: how a person lives on this page, from its state: it breathes unless `reposo` is false, turns toward you (up to MIRA_VECES its
@@ -49,9 +49,9 @@ export const aspectoCosa = (v: Msg, usada = false): PlacedObject & { color?: str
 };
 
 // ---- U14 (4): marks the server decides for each player: «!» = has something for you now, «✓» = you are done with them ----
-export type Marca = "!" | "✓" | "";
-/** As the `marcas` event brings them: tiene = people with «!», hecho = people with «✓», cosas = things with «!» (ids). */
-export type Marcas = { tiene: string[]; hecho: string[]; cosas: string[] };
+export type Marca = "!" | "?" | "✓" | "";
+/** As the `marcas` event brings them: tiene = people with «!», hecho = people with «✓», cosas = things with «!», entrega = the people of `tiene` you hand something in to (their mark is «?», J15) (ids). */
+export type Marcas = { tiene: string[]; hecho: string[]; cosas: string[]; entrega: string[] };
 /** A quest thing's label, only while it carries a mark: its name and the «!» over its top (the house block stands 1 m
  * tall at escala 1; a model of its own, about as tall as its escala). */
 export const etiquetaCosa = (v: Msg): { text: string; mark: Marca; x: number; y: number; z: number } =>
@@ -72,9 +72,11 @@ export type Cuenta = { marcas: number; marcas_erroneas: number; desmarcados: num
 export type PoseDeFoto = { x: number; y: number; z: number; fx: number; fy: number; fz: number; fov: number; aspecto: number };
 /** P13: one row of a quest's end card — the time of the whole quest (`tiempo`), of one block (`fase`) or a counter. `texto` = the value as it is written
  *  («14 min 05 s», «2»); `valor` = seconds or times; `resta` = the points that row took. */
-export type FilaEvaluacion = { tipo: "tiempo" | "fase" | "contador"; clave: string; etiqueta: string; texto: string; valor: number; resta: number };
+export type FilaEvaluacion = { tipo: "tiempo" | "fase" | "contador" | "repaso"; clave: string; etiqueta: string; texto: string; valor: number; resta: number };
 /** P13: the end card of a completed quest that has `evaluacion`: `puntos` out of `base` (never below `minimo`), the rows in the author's order and the same in one line. */
 export type EvaluacionVista = { titulo: string; puntos: number; base: number; minimo: number; resumen: string; filas: FilaEvaluacion[] };
+/** H2: one question of the class totals (no names, ever). `pocos`: too few right answers (fewer than `minimo`), so the three numbers are 0 and the page says «pocos datos». */
+export type FilaClase = { mision: string; titulo: string; paso: string; tema: string; pocos: boolean; respondidas: number; primera: number; fallos: number };
 export type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
 export type Dialogo = { pnj: string; nombre: string; oficio: string; texto: string; opciones: string[] };
 type Res = { ok: true } | { ok: false; why: string };
@@ -117,6 +119,10 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   const avisar = (que: "libro" | "dialogo" | "nota") => { for (const f of oyentes) { try { f(que); } catch { /* a panel's problem is its own */ } } };
   const nota = (t: string) => { estado.nota = t; avisar("nota"); };
   const sin = (why: string): Res => ({ ok: false, why });
+  // H2: the class totals, as the server sent them to whoever may direct (nobody else gets them). `listo` = an answer came (even an empty one).
+  const clase = { filas: [] as FilaClase[], minimo: 3, listo: false }, esperaClase = { n: 0 };
+  const oyentesClase = new Set<() => void>();
+  const avisarClase = () => { for (const f of oyentesClase) { try { f(); } catch { /* a panel's problem is its own */ } } };
 
   // ---- U14 (5): a sequence only this player sees (secuencia.ts): the people it moves are drawn on this page alone and
   // stand again where the server says when it ends; its extra models; its lines go to the note and, with its sounds, to
@@ -175,7 +181,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   // U14 (4): the marks the server decided for THIS player. `marcas` is a new frozen object only when they change (a map
   // can tell by identity); a label is drawn again only for whoever's mark changed, and a quest thing has one only while
   // it is marked
-  let marcas: Readonly<Marcas> = Object.freeze({ tiene: [], hecho: [], cosas: [] }), marcasFirma = "|||";
+  let marcas: Readonly<Marcas> = Object.freeze({ tiene: [], hecho: [], cosas: [], entrega: [] }), marcasFirma = "||||";
   let callan: ReadonlySet<string> = new Set(); // P3: people and things whose conversation has nothing to say to you now (no «E»)
   let marcaP = new Map<string, Marca>(), marcaC = new Set<string>();
   const conRotulo = new Set<string>(); // the quest things that have a label now
@@ -187,14 +193,14 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     else if (conRotulo.delete(key)) M?.view.tag?.(`misiones:${key}`, null);
   };
   const recibirMarcas = (m: Msg) => {
-    const firma = `${String(m.tiene ?? "")}|${String(m.hecho ?? "")}|${String(m.cosas ?? "")}|${String(m.callan ?? "")}`;
+    const firma = `${String(m.tiene ?? "")}|${String(m.hecho ?? "")}|${String(m.cosas ?? "")}|${String(m.entrega ?? "")}|${String(m.callan ?? "")}`;
     if (firma === marcasFirma) return; // the same as before (every book brings them): nothing to draw
     const ids = (s: unknown) => String(s ?? "").split(",").filter(Boolean);
     marcasFirma = firma;
     callan = new Set(String(m.callan ?? "").split(",").filter(Boolean));
-    marcas = Object.freeze({ tiene: ids(m.tiene), hecho: ids(m.hecho), cosas: ids(m.cosas) });
+    marcas = Object.freeze({ tiene: ids(m.tiene), hecho: ids(m.hecho), cosas: ids(m.cosas), entrega: ids(m.entrega) });
     const antesP = marcaP, antesC = marcaC;
-    marcaP = new Map([...marcas.hecho.map((k) => [k, "✓"] as const), ...marcas.tiene.map((k) => [k, "!"] as const)]); // «!» wins
+    marcaP = new Map([...marcas.hecho.map((k) => [k, "✓"] as const), ...marcas.tiene.map((k) => [k, "!"] as const), ...marcas.entrega.map((k) => [k, "?"] as const)]); // «!» wins over «✓»; «?» (hand in) wins over «!»
     marcaC = new Set(marcas.cosas);
     for (const k of new Set([...antesP.keys(), ...marcaP.keys()])) if (antesP.get(k) !== marcaP.get(k)) rotularPnj(k);
     for (const k of new Set([...antesC, ...marcaC])) if (antesC.has(k) !== marcaC.has(k)) rotularCosa(k);
@@ -222,7 +228,9 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     const c: Cuenta = { marcas: Number(m.marcas) || 0, marcas_erroneas: Number(m.erroneas) || 0, desmarcados: Number(m.desmarcados) || 0 };
     const fotos = Number(m.fotos) || 0; // P10: only once a photo missed (the zeros of a quest that photographs come with its steps)
     if (fotos) c.fotos_erroneas = fotos;
-    return c.marcas || c.marcas_erroneas || c.desmarcados || fotos ? { cuenta: c } : {};
+    const q = Number(m.preguntas) || 0, qa = Number(m.aciertos) || 0, qf = Number(m.falladas) || 0; // P17: the questions answered (the three come together)
+    if (q || qf) { c.preguntas = q; c.aciertos_primera = qa; c.respuestas_erroneas = qf; }
+    return c.marcas || c.marcas_erroneas || c.desmarcados || fotos || q || qf ? { cuenta: c } : {};
   };
   // P4: what this player marked as evidence, in order (the server says; a thing's number is its place + 1). Each one wears a yellow
   // numbered plate over it on this page alone. Drawn again when the list changes (a number moves up when an earlier one is unmarked)
@@ -317,7 +325,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     /** U14 (4): your marks as the server decided them — tiene = people with «!», hecho = people with «✓», cosas = things
      * with «!» (ids). The same object until they change. */
     marcas: (): Readonly<Marcas> => marcas,
-    /** The mark over a person (`pnj`) or a quest thing (`misiones`) for you: "!", "✓" or "" (the map draws it). */
+    /** The mark over a person (`pnj`) or a quest thing (`misiones`) for you: "!", "?" (hand something in), "✓" or "" (the map draws it). */
     marcaDe,
     /** U14 (6): the quest things you have used (they show their used look for you, if they have one), by id. */
     usadas: (): string[] => [...usadas],
@@ -331,6 +339,14 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
       if (!v) return null;
       const pose = rep?.poseDe(pnj) ?? null;
       return pose ? { x: pose.x, y: pose.y, z: pose.z, escala: v.escala } : { x: v.x, y: v.y, z: v.z, escala: v.escala };
+    },
+    /** H2: the class totals per question, with no names (only for whoever may direct the world: anyone else is refused with the house message). `pedir` asks
+     * for them (an answer comes as `estado`), `reiniciar` starts from zero (a new class). Both are also what an agent calls. */
+    clase: {
+      estado: clase,
+      pedir: (): Res => M?.send("resultadosClase", {}) ?? sin(NO_ARRANCADA()),
+      reiniciar: (): Res => M?.send("reiniciarClase", {}) ?? sin(NO_ARRANCADA()),
+      alCambiar: (fn: () => void) => { oyentesClase.add(fn); return () => oyentesClase.delete(fn); },
     },
     /** Call `fn` when the book, the conversation or the on-screen note changes; returns how to stop. */
     alCambiar: (fn: (que: "libro" | "dialogo" | "nota") => void) => { oyentes.add(fn); return () => oyentes.delete(fn); },
@@ -417,6 +433,12 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
       ev.filas[Number(m.n)] = { tipo: m.tipo as FilaEvaluacion["tipo"], clave: String(m.clave), etiqueta: String(m.etiqueta), texto: String(m.texto), valor: Number(m.valor), resta: Number(m.resta) };
       avisar("libro");
     });
+    a.on("clase", (m) => { clase.filas = []; clase.minimo = Number(m.minimo) || 3; esperaClase.n = Number(m.preguntas) || 0; clase.listo = esperaClase.n === 0; if (clase.listo) avisarClase(); }); // H2: the header; its rows follow
+    a.on("claseFila", (m) => {
+      clase.filas[Number(m.n)] = { mision: String(m.mision), titulo: String(m.titulo), paso: String(m.paso), tema: String(m.tema), pocos: m.pocos === true, respondidas: Number(m.respondidas) || 0, primera: Number(m.primera) || 0, fallos: Number(m.fallos) || 0 };
+      if (clase.filas.filter(Boolean).length >= esperaClase.n) { clase.listo = true; avisarClase(); }
+    });
+    a.on("claseCero", () => { clase.filas = []; esperaClase.n = 0; clase.listo = true; avisarClase(); });
     a.on("aceptada", (m) => nota(tx(`New adventure: ${String(m.titulo)}`, `Aventura nueva: ${String(m.titulo)}`)));
     a.on("avance", (m) => nota(`✓ ${String(m.texto)}`));
     a.on("completada", (m) => nota(tx(`Adventure complete! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`, `¡Aventura completada! ${String(m.titulo)}${m.recompensa ? ` · ${String(m.recompensa)}` : ""}`)));

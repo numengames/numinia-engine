@@ -17,6 +17,7 @@
 import { FILTROS, filtro, valoresSvg, aplicarMatriz, marco, nombreArchivo, enlaceSitio, tomarSitioDeLaDireccion, rumboHacia, medidaPortada, PORTADA_CALIDAD, type Sitio, type Filtro } from "./foto-nucleo.ts";
 import { escribiendo } from "./escribiendo.ts";
 import { icono } from "./iconos.ts";
+import { destellosDePantalla } from "../../packages/feature/src/destellos.ts"; // V7: the photo's white flash asks the screen's limiter (≤ 3 per second)
 import "./foto.css";
 import { pideFoto } from "../../features/misiones/foto.ts"; // P10: pure; it travels with this chunk
 import { idiomaActivo, ligar, tx } from "../../packages/feature/src/idioma.ts";
@@ -298,7 +299,7 @@ export function montarFoto(o: FotoOpts) {
     if (view.vr.active) return dispararVR(); // the headset's view is not this page's canvas
     if (!activo && !abrir()) return { ok: false, error: tx("there is no photo mode here", "no hay modo foto aquí") };
     try {
-      if (!document.documentElement.classList.contains("menos-movimiento")) { destello.classList.remove("ya"); void destello.offsetWidth; destello.classList.add("ya"); }
+      if (!document.documentElement.classList.contains("menos-movimiento") && destellosDePantalla().pedir()) { destello.classList.remove("ya"); void destello.offsetWidth; destello.classList.add("ya"); }
       const c = capturar();
       const pose = poseDeCamara(); // P10: the camera as the picture just saw it
       await componer(c, filtro(filtroId));

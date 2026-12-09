@@ -41,9 +41,11 @@ test("north on the rim: up for a north-up map, swinging round as the map turns w
 test("the minimap builds the north button, draws no letter, and the button's pressing re-centres (code shape)", () => {
   const f = leer("apps/plaza/mapa.ts");
   assert.match(f, /id = "minimapa-norte"/);
-  assert.match(f, /icono\("compass"/, "a house Phosphor icon, not a painted letter");
+  assert.match(f, /class="letra"[^>]*>N</, "a readable N inside the button, not an icon you have to guess");
   assert.doesNotMatch(f, /fillText\("N"/, "the painted N is gone");
   assert.match(f, /bNorte\.addEventListener\("click"/);
   assert.match(f, /function recentrarMini\(\)[^}]*ponerZoom\(ZOOM_INICIAL\); ponerGiro\(false\)/, "pressing it: usual radius and north up");
-  assert.match(leer("apps/plaza/movil.css"), /#minimapa \.norte \{ display: none/, "the folded phone minimap has no second target");
+  const movil = leer("apps/plaza/movil.css");
+  assert.doesNotMatch(movil, /#minimapa \.norte \{ display: none/, "the N must stay visible on the folded phone minimap");
+  assert.match(movil, /#minimapa \.norte \{ width: 20px/, "smaller on the 62 px phone minimap, but there");
 });

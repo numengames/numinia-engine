@@ -24,7 +24,7 @@ const espera = (p, fn, arg, ms = 10000) => p.waitForFunction(fn, arg, { timeout:
 
 async function pasada(engine) {
   const browser = await launchers[engine]();
-  const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } });
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 600 }, locale: "es-ES" }); // the leg reads Spanish texts: the page language follows the browser's
   await ctx.addInitScript((v) => { try { localStorage.setItem("numinia.novedades.version", v); } catch {} }, JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version); // see constructor.mjs
   const errors = [], r = { engine, checks: {} };
   const open = async () => {
@@ -35,7 +35,7 @@ async function pasada(engine) {
     return p;
   };
   const ok = (k, v, extra) => { r.checks[k] = v; if (extra !== undefined) r[k] = extra; };
-  let idBloque = null;
+  let idBloque = null, busyQuieto = null;
   const a = await open(), b = await open();
   try {
     const B = await b.evaluate(() => globalThis.__numinia.session.entity);
@@ -48,28 +48,56 @@ async function pasada(engine) {
     await a.evaluate(() => globalThis.__numinia.mapa.minimapa.zoom(1));
     await a.waitForTimeout(600);
     const d0 = await a.evaluate(() => globalThis.__numinia.mapa.stats().mini.dibujos);
-    await a.waitForTimeout(2000);
+    // «nothing moves» = nothing the map shows moves: characters on their rounds (living people walk them) are redrawn when they move,
+    // so the quiet window also notes whether any marker changed place (sampled every 200 ms, exact): if one did, the redraws are bounded
+    // by the 5/s cap (like walking); if none did, the minimap must redraw nothing (2 allowed for a late first paint)
+    const movimientos = await a.evaluate(async () => {
+      const firma = () => globalThis.__numinia.mapa.marcadores().filter((m) => m.tipo !== "tu").map((m) => `${m.id}:${m.x}:${m.z}`).join("|");
+      let antes = firma(), cambios = 0;
+      for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 200)); const ahora = firma(); if (ahora !== antes) cambios++; antes = ahora; }
+      return cambios;
+    });
     const d1 = await a.evaluate(() => ({ n: globalThis.__numinia.mapa.stats().mini.dibujos, busy: globalThis.__numinia.view.busy(), p: globalThis.__numinia.session.selfPosition(1) }));
-    await a.keyboard.down("KeyW"); await a.waitForTimeout(2000); await a.keyboard.up("KeyW");
-    const d2 = await a.evaluate(() => ({ n: globalThis.__numinia.mapa.stats().mini.dibujos, p: globalThis.__numinia.session.selfPosition(1) }));
+    // walk: the spawn is random, so a wall or a creature may be right ahead: try the four directions until the avatar really moves
+    let d2 = d1, teclaAndada = "";
+    for (const tecla of ["KeyW", "KeyS", "KeyA", "KeyD"]) {
+      await a.keyboard.down(tecla); await a.waitForTimeout(2000); await a.keyboard.up(tecla); teclaAndada = tecla;
+      d2 = await a.evaluate(() => ({ n: globalThis.__numinia.mapa.stats().mini.dibujos, p: globalThis.__numinia.session.selfPosition(1) }));
+      if (Math.hypot(d2.p.x - d1.p.x, d2.p.z - d1.p.z) >= 1) break;
+    }
     const quieto = d1.n - d0, andando = d2.n - d1.n, metros = Math.round(Math.hypot(d2.p.x - d1.p.x, d2.p.z - d1.p.z) * 10) / 10;
-    ok("redibujo", quieto <= 2 && andando >= (metros > 1 ? 1 : 0) && andando <= 11 && !d1.busy, { quieto2s: quieto, andando2s: andando, metrosAndados: metros, busyQuieto: d1.busy });
+    // `view.busy()` is NOT asserted false here: living characters (idle breathing, animated clips within 40 m) legitimately keep the
+    // page drawing. What the map must not do is add to it: the reading just before opening the big map is compared with the one after (mapaNoOcupa).
+    busyQuieto = d1.busy;
+    ok("redibujo", quieto <= (movimientos > 0 ? 11 : 2) && andando >= (metros > 1 ? 1 : 0) && andando <= 11, { quieto2s: quieto, cambiosDeMarcadores: movimientos, andando2s: andando, metrosAndados: metros, tecla: teclaAndada, busyQuieto });
     // 3) a block placed 3 m in front of A is a marker with its name, in the list with its direction in words
     const n0 = await a.evaluate(() => globalThis.__numinia.session.features.stateOf("objetos").size);
     await a.evaluate(() => globalThis.__numinia.constructor.colocar("bloque"));
     await espera(a, (n) => { const g = globalThis.__numinia; return !!g.constructor.estado.seleccionado && g.session.features.stateOf("objetos").size > n; }, n0, 5000);
     idBloque = await a.evaluate(() => globalThis.__numinia.constructor.estado.seleccionado);
+    // map v2: objects are a layer that is OFF by default (noise), so the block is counted but neither drawn nor listed until the layer is on
+    const oculto = await a.evaluate((id) => { const m = globalThis.__numinia.mapa; return { cuenta: m.contarTodos().objeto ?? 0, visible: m.marcadores().some((x) => x.id === `c:objetos:${id}`), capa: m.capas.estado().objetos }; }, idBloque);
+    ok("objetosApagadosPorDefecto", oculto.capa === false && oculto.visible === false && oculto.cuenta > 0, oculto);
+    await a.evaluate(() => globalThis.__numinia.mapa.capas.poner("objetos", true));
     const marcador = await espera(a, (id) => globalThis.__numinia.mapa.marcadores().some((m) => m.id === `c:objetos:${id}` && m.tipo === "objeto" && m.nombre === "Bloque"), idBloque, 5000);
     ok("bloqueEsMarcador", marcador);
     // 4) M opens the big map; its picture of the zone is generated, has things in it, and has north up
+    const busyAntes = await a.evaluate(() => globalThis.__numinia.view.busy()); // read just before opening it: whatever else keeps the page drawing (living characters, the block just placed) is in this reading too
     await a.keyboard.press("KeyM");
     const abierto = await espera(a, () => document.getElementById("mapa-grande")?.open === true, null, 3000);
     const imagen = await espera(a, () => (globalThis.__numinia.mapa.imagen()?.conCosas ?? 0) > 100, null, 20000);
     const img = await a.evaluate(() => globalThis.__numinia.mapa.imagen());
-    const color = await a.evaluate(() => ({ ne: globalThis.__numinia.mapa.muestra(12.73, -12.73), se: globalThis.__numinia.mapa.muestra(12.73, 12.73) }));
-    const norte = !!color.ne && !!color.se && color.ne[2] > color.ne[1] && color.se[1] > color.se[2]; // NE pillar blue, SE pillar green
+    // the plaza has two landmark pillars (hitos-plaza.ts): the golden one 18 m EAST of the centre, the red one 18 m SOUTH. North up =
+    // the red one is found at +z and not at -z, the golden one at +x and not at -x.
+    const color = await a.evaluate(() => { const m = globalThis.__numinia.mapa; return { dorado: m.muestra(18, 0), rojo: m.muestra(0, 18), oeste: m.muestra(-18, 0), norte: m.muestra(0, -18) }; });
+    const esRojo = (c) => !!c && c[0] - c[1] >= 60 && c[0] - c[2] >= 50, esDorado = (c) => !!c && c[0] - c[2] >= 80 && c[1] - c[2] >= 50;
+    const norte = esRojo(color.rojo) && !esRojo(color.norte) && esDorado(color.dorado) && !esDorado(color.oeste);
     ok("mapaGrande", abierto && imagen, { imagen: img });
     ok("imagenNorteArriba", norte, { coloresPilares: color });
+    // the map adds nothing to what keeps the 3D page drawing: with the big map open and its picture made, view.busy() is no worse than just before
+    await a.waitForTimeout(500);
+    const busyAbierta = await a.evaluate(() => globalThis.__numinia.view.busy());
+    ok("mapaNoOcupa", busyAntes === true || busyAbierta === false, { busyQuieto, busyAntes, busyAbierta });
     // cost of the picture on this backend: the GPU path again (warm) and the footprints path
     r.costeImagen = await a.evaluate(async () => {
       const v = globalThis.__numinia.view, t0 = performance.now();
@@ -89,12 +117,13 @@ async function pasada(engine) {
     await a.locator(`${fila} .marcar`).focus();
     await a.keyboard.press("Enter");
     const marcado = await espera(a, (id) => globalThis.__numinia.mapa.destino()?.id === `c:objetos:${id}`, idBloque, 3000);
-    const enMapas = await espera(a, () => { const d = globalThis.__numinia.mapa.dibujado(); return d.mini.destino === 1 && d.grande.destino === 1; }, null, 3000);
+    const enMapas = await espera(a, () => { const d = globalThis.__numinia.mapa.dibujado(); return d.mini.destino === 1 && d.grande.destino === 1; }, null, 10000); // both maps redraw at most 5/s, and a busy machine takes longer
+    const trasMarcar = await a.evaluate(() => { const m = globalThis.__numinia.mapa, yo = globalThis.__numinia.session.selfPosition(1), d = m.destino(); return { dibujado: m.dibujado(), mini: m.minimapa.estado(), destino: d, yo: { x: yo.x, z: yo.z }, capas: m.capas.estado().objetos }; });
     const beacons1 = await a.evaluate(() => ({ n: globalThis.__numinia.view.beaconCount(), busy: globalThis.__numinia.view.busy(), boton: document.querySelector("#mapa-lista .marcar[aria-label^='Quitar']")?.getAttribute("aria-label") ?? "" }));
     await a.locator(`${fila} .marcar`).click();
     const quitado = await espera(a, () => globalThis.__numinia.mapa.destino() === null, null, 3000);
     const beacons2 = await a.evaluate(() => globalThis.__numinia.view.beaconCount());
-    ok("destino", marcado && enMapas && beacons1.n === beacons0 + 1 && quitado && beacons2 === beacons0, { balizas: [beacons0, beacons1.n, beacons2], botonActivo: beacons1.boton, busyConDestino: beacons1.busy });
+    ok("destino", marcado && enMapas && beacons1.n === beacons0 + 1 && quitado && beacons2 === beacons0, { marcado, enMapas, quitado, trasMarcar, balizas: [beacons0, beacons1.n, beacons2], botonActivo: beacons1.boton, busyConDestino: beacons1.busy });
     // 5b) C2: «Ir» (icon button) remembers where you were; «Volver» appears and, pressed, forgets the origin
     const sinOrigen = await a.evaluate(() => globalThis.__numinia.mapa.puedeVolver());
     await a.locator(`${fila} .ir`).click();
@@ -118,10 +147,11 @@ async function pasada(engine) {
       await a.evaluate(() => globalThis.__numinia.constructor.deshacer()).catch(() => {});
       r.checks.limpio = await espera(a, (id) => !globalThis.__numinia.session.features.stateOf("objetos").has(id), idBloque, 5000);
     }
+    await a.evaluate(() => globalThis.__numinia.mapa.capas.poner("objetos", false)).catch(() => {}); // the layer's choice is kept in the browser: leave it as found
     r.errors = errors;
     await browser.close();
   }
-  r.ok = !r.error && errors.length === 0 && Object.values(r.checks).every(Boolean) && Object.keys(r.checks).length >= 9;
+  r.ok = !r.error && errors.length === 0 && Object.values(r.checks).every(Boolean) && Object.keys(r.checks).length >= 11;
   return r;
 }
 

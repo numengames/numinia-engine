@@ -2,7 +2,7 @@
 // (no «pulsa E» on touch), chat states, long press, sizes, the «…» menu, the left third of the screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GLIFOS, ayudaDe, conGlifo, cercaDeAlguien, contextoDe, elegirAccion, siguienteChat, esPulsacionLarga, tamanoOk, entradasDelMenu, enZonaAndar, ZONA_ANDAR_MOVIL, ZONA_ANDAR_ANTES, esMovil, ultimaLinea, SALTAR, ZONA_SEGURA_SIMULADA } from "../packages/client/src/movil.ts";
+import { GLIFOS, ayudaDe, conGlifo, cercaDeAlguien, contextoDe, elegirAccion, siguienteChat, tocarPastilla, esPulsacionLarga, tamanoOk, entradasDelMenu, enZonaAndar, ZONA_ANDAR_MOVIL, ZONA_ANDAR_ANTES, esMovil, ultimaLinea, SALTAR, ZONA_SEGURA_SIMULADA } from "../packages/client/src/movil.ts";
 import { APARATOS } from "../packages/client/src/aparato.ts";
 import { readFileSync } from "node:fs";
 import { fijarIdioma } from "../packages/client/src/idioma.ts";
@@ -57,6 +57,15 @@ test("chat: hidden → one line → full; ▾ folds to the line, ✕ hides", () 
   assert.equal(siguienteChat("completo", "plegar"), "linea");
   assert.equal(siguienteChat("completo", "ocultar"), "oculto");
   assert.equal(siguienteChat("linea", "ocultar"), "oculto");
+});
+
+test("chat pill: the tap that opens the full chat focuses the text box in the same call, after showing it", () => {
+  const pasos: string[] = [];
+  assert.equal(tocarPastilla("linea", (e) => pasos.push(`mostrar:${e}`), () => pasos.push("enfocar")), "completo");
+  assert.deepEqual(pasos, ["mostrar:completo", "enfocar"]); // shown first (a hidden box cannot take focus), then focus, nothing deferred
+  pasos.length = 0;
+  assert.equal(tocarPastilla("oculto", (e) => pasos.push(`mostrar:${e}`), () => pasos.push("enfocar")), "linea");
+  assert.deepEqual(pasos, ["mostrar:linea"]); // an icon becoming one line is not typing: no keyboard
 });
 
 test("a long press needs time and a still finger", () => {

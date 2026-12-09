@@ -105,10 +105,10 @@ test("`seguir`: the person walks away and the AI stays within 3 m of them; `para
     assert.match(await m.usar("mirar"), /Sigues a alguien\./);
     for (let i = 0; i < 100 && m.entre(m.ai, ana.e) > 3; i++) await espera(50);
     assert.ok(m.entre(m.ai, ana.e) <= 3, `it caught up: ${m.entre(m.ai, ana.e).toFixed(2)} m`);
-    // the person walks 12 m along +x (4 m/s): the AI goes with them
+    // the person walks 12 m along +x (6 s at the walk's SPEED, 2 m/s): the AI goes with them
     const antes = m.donde(m.ai).x;
     ana.palo.x = 1;
-    await espera(3000);
+    await espera(6000);
     ana.palo.x = 0;
     await espera(1200); // the AI arrives at its distance
     assert.ok(m.donde(m.ai).x - antes > 8, `the AI walked with them: ${(m.donde(m.ai).x - antes).toFixed(1)} m`);
@@ -119,7 +119,7 @@ test("`seguir`: the person walks away and the AI stays within 3 m of them; `para
     await espera(300);
     const quieta = m.donde(m.ai);
     ana.palo.x = 1;
-    await espera(2000);
+    await espera(4000); // 8 m at 2 m/s
     ana.palo.x = 0;
     await espera(300);
     assert.ok(Math.hypot(m.donde(m.ai).x - quieta.x, m.donde(m.ai).z - quieta.z) < 0.5, "it did not move after `parar`");

@@ -1,7 +1,7 @@
 // e2e leg rediseño v2 story E (the VR wrist watch and menu, maquetas p6/p7): page A enters VR with IWER (Quest 3);
 // the left controller is turned so the back of the wrist faces the eyes (the head pitched down to look at it) → the
 // watch shows on the wrist with «Menú» and its four buttons; the right controller's ray on «Menú» + a trigger press
-// opens the menu panel still in front of you at ~1.2 m with the computer's seven sections; the ray on «Gente» changes
+// opens the menu panel still in front of you at ~0.5 m (within reach of a fingertip) with the computer's seven sections; the ray on «Gente» changes
 // section; B closes it; lowering the wrist hides the watch. Not a Quest: IWER only. Env: BASE, SERVER_HTTP
 // (tools/auto.sh e2e); CANVAS=<dir> also writes the watch's and the menu's canvases there (vr-reloj.png,
 // vr-menu-<section>.png) — IWER draws the scene poorly, so the pictures are the canvases themselves.
@@ -147,7 +147,7 @@ async function pierna() {
     const delOrdenador = await ctl(() => ["hud-personaje-abrir", "gente-abrir", "inventario-abrir", "misiones", "minimapa-abrir", "construir", "ajustes-abrir", "chat-boton"].map((id) => (document.getElementById(id)?.getAttribute("aria-label") || document.getElementById(id)?.textContent || "").replace(/\s*\(.\)\s*$/, "").replace(/\s*·.*$/, "").trim()));
     paso("el panel tiene las 7 secciones del ordenador y Chat", e.secciones.map((s) => s.nombre).join("·") === "Tú·Gente·Bolsa·Aventuras·Dónde estoy·Construir·Ajustes·Chat", { secciones: e.secciones });
     paso("y se llaman igual que los botones de la página (PC)", e.secciones.every((s, i) => delOrdenador[i].startsWith(s.nombre)), { vr: e.secciones.map((s) => s.nombre), pc: delOrdenador });
-    paso("el panel está a ~1,2 m y empieza en «Tú»", Math.abs(e.diagnostico.distanciaM - 1.2) < 0.25 && e.vista === "tu", { diag: e.diagnostico, vista: e.vista });
+    paso("el panel está a ~0,5 m (al alcance del dedo) y empieza en «Tú»", Math.abs(e.diagnostico.distanciaM - 0.5) < 0.15 && e.vista === "tu", { diag: e.diagnostico, vista: e.vista });
     await a.waitForTimeout(300); await lienzo("menu", "vr-menu-tu");
     // 3. the ray on «Gente» + trigger changes section
     await ctl(() => globalThis.__bajarMuneca()); await a.waitForTimeout(100);

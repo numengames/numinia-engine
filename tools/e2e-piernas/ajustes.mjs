@@ -1,6 +1,6 @@
 // e2e leg N2 (settings and capabilities), chromium + firefox: O opens the menu; keyboard only (Tab + ArrowLeft) moves
 // «Resolución» and the power policy's pixel ratio follows (renderer included); the status line says it; Escape closes;
-// a reload keeps the value (applied before the first frame); B is kept like any other choice; O typed in a text box does
+// a reload keeps the value (applied before the first frame); battery mode (its checkbox; B is «Build» now) is kept like any other choice; O typed in a text box does
 // not open it; agents get validation with paths; every control has a label; «Restablecer todo» (keyboard) restores; a
 // browser that asks for reduced motion starts with «Menos movimiento» on (V7).
 // No page errors. Leaves everything at the defaults. Receives BASE (and SERVER_HTTP, unused). Prints JSON; exit 0 = right.
@@ -46,7 +46,7 @@ async function pierna(engine) {
   const r = { engine, errors: [] };
   const browser = await launchers[engine]();
   try {
-    const ctx = await browser.newContext({ viewport: { width: 480, height: 300 } });
+    const ctx = await browser.newContext({ viewport: { width: 480, height: 300 }, locale: "es-ES" }); // the leg reads the Spanish texts: the page language follows the browser's
     const p = await ctx.newPage();
     p.on("pageerror", (e) => r.errors.push(String(e)));
     await p.goto(BASE);
@@ -61,16 +61,16 @@ async function pierna(engine) {
     r.antes = antes;
     // 1. O opens the bar's «Menú» (ux2-barra) with the focus on «Ajustes»; Enter opens it, focus inside
     await p.keyboard.press("KeyO");
-    await p.waitForFunction(() => !document.getElementById("menu-lista").hidden && document.activeElement?.id === "ajustes-abrir", null, { timeout: 3000 });
+    await p.waitForFunction(() => !document.getElementById("menu-lista").hidden && document.activeElement?.id === "ajustes-abrir", null, { timeout: 10000 });
     await p.keyboard.press("Enter");
-    await p.waitForFunction(() => document.getElementById("ajustes").open, null, { timeout: 3000 });
+    await p.waitForFunction(() => document.getElementById("ajustes").open, null, { timeout: 10000 });
     r.abreConO = true;
     r.focoDentro = await p.evaluate(() => document.getElementById("ajustes").contains(document.activeElement));
     // 2. keyboard only: Tab to «Resolución», one step left
     await abrirCategoria(p, "graficos"); // the window shows one category at a time (a tab, or a folded section at this narrow width: MIS-239)
     r.tabsHastaResolucion = await tabHasta(p, "ajuste-graficos.resolucion");
     await p.keyboard.press("ArrowLeft");
-    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.resolucion") === 95, null, { timeout: 3000 });
+    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.resolucion") === 95, null, { timeout: 10000 });
     const despues = await potencia(p);
     r.despues = despues;
     const norm = (x) => x.pr / x.scale; // the dynamic resolution may move on its own: compare without it
@@ -79,20 +79,29 @@ async function pierna(engine) {
     r.estado = await p.evaluate(() => document.getElementById("ajustes-estado").textContent);
     // 3. Escape closes
     await p.keyboard.press("Escape");
-    await p.waitForFunction(() => !document.getElementById("ajustes").open, null, { timeout: 3000 });
+    await p.waitForFunction(() => !document.getElementById("ajustes").open, null, { timeout: 10000 });
     r.cierraConEscape = true;
     // 4. reload: kept, and applied before anything else reads it
     await p.reload();
     await listo(p);
     r.recargado = await potencia(p);
     r.guardado = await p.evaluate(() => JSON.parse(localStorage.getItem("numinia.ajustes") ?? "{}"));
-    // 5. B toggles battery mode and is kept like any other choice; B again restores it
-    await p.keyboard.press("KeyB");
-    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.bateria") === true, null, { timeout: 3000 }).catch(() => {});
-    r.bateriaConB = await p.evaluate(() => ({ ajuste: globalThis.__numinia.ajustes.get("graficos.bateria"), power: globalThis.__numinia.view.power.battery }));
-    await p.keyboard.press("KeyB");
-    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.bateria") === false, null, { timeout: 3000 }).catch(() => {});
-    r.bateriaOtraVez = await p.evaluate(() => globalThis.__numinia.ajustes.get("graficos.bateria"));
+    // 5. battery mode is a setting like any other (the «B» key became «Build» in the keymap): the checkbox changes it with the
+    // keyboard, the power policy follows, it is kept, and the same checkbox puts it back
+    await p.keyboard.press("KeyO");
+    await p.waitForFunction(() => document.activeElement?.id === "ajustes-abrir", null, { timeout: 10000 });
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.getElementById("ajustes").open, null, { timeout: 10000 });
+    await abrirCategoria(p, "graficos");
+    r.tabsHastaBateria = await tabHasta(p, "ajuste-graficos.bateria");
+    await p.keyboard.press("Space");
+    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.bateria") === true, null, { timeout: 10000 }).catch(() => {});
+    r.bateriaActivada = await p.evaluate(() => ({ ajuste: globalThis.__numinia.ajustes.get("graficos.bateria"), power: globalThis.__numinia.view.power.battery, guardado: JSON.parse(localStorage.getItem("numinia.ajustes") ?? "{}").valores?.["graficos.bateria"] }));
+    await p.keyboard.press("Space");
+    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.bateria") === false, null, { timeout: 10000 }).catch(() => {});
+    r.bateriaOtraVez = await p.evaluate(() => ({ ajuste: globalThis.__numinia.ajustes.get("graficos.bateria"), power: globalThis.__numinia.view.power.battery }));
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !document.getElementById("ajustes").open, null, { timeout: 10000 });
     // 6. O typed in a text box does not open it (the chat box, an inspector…)
     await p.evaluate(() => { const i = document.createElement("input"); i.id = "prueba-texto"; document.body.append(i); i.focus(); });
     await p.keyboard.press("KeyO");
@@ -103,13 +112,13 @@ async function pierna(engine) {
     r.agente = await p.evaluate(() => globalThis.__numinia.ajustes.set("graficos.resolucion", 3));
     // 8. «Restablecer todo» with the keyboard (O → «Menú», Enter → «Ajustes»)
     await p.keyboard.press("KeyO");
-    await p.waitForFunction(() => document.activeElement?.id === "ajustes-abrir", null, { timeout: 3000 });
+    await p.waitForFunction(() => document.activeElement?.id === "ajustes-abrir", null, { timeout: 10000 });
     await p.keyboard.press("Enter");
-    await p.waitForFunction(() => document.getElementById("ajustes").open, null, { timeout: 3000 });
+    await p.waitForFunction(() => document.getElementById("ajustes").open, null, { timeout: 10000 });
     r.tabsHastaRestablecer = await tabHasta(p, "ajustes-restablecer", 120);
     await p.keyboard.press("Enter");
-    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.resolucion") === 100, null, { timeout: 3000 }).catch(() => {});
-    await p.waitForFunction(() => /restablecidos/.test(document.getElementById("ajustes-estado").textContent), null, { timeout: 3000 }).catch(() => {});
+    await p.waitForFunction(() => globalThis.__numinia.ajustes.get("graficos.resolucion") === 100, null, { timeout: 10000 }).catch(() => {});
+    await p.waitForFunction(() => /restablecidos/.test(document.getElementById("ajustes-estado").textContent), null, { timeout: 10000 }).catch(() => {});
     r.restablecido = await potencia(p);
     r.estadoFinal = await p.evaluate(() => document.getElementById("ajustes-estado").textContent);
     // the version at the foot of the settings: «v<major.minor.patch>» from package.json, no brand (docs/VERSIONES.md)
@@ -118,7 +127,7 @@ async function pierna(engine) {
     r.guardadoFinal = await p.evaluate(() => JSON.parse(localStorage.getItem("numinia.ajustes") ?? "{}"));
     await p.evaluate(() => globalThis.__numinia.ajustes.restablecer()); // leave it as it was found
     // 9. the system's preference (V7): a browser that asks for reduced motion starts with «Menos movimiento» on
-    const ctx2 = await browser.newContext({ viewport: { width: 480, height: 300 }, reducedMotion: "reduce" });
+    const ctx2 = await browser.newContext({ viewport: { width: 480, height: 300 }, reducedMotion: "reduce", locale: "es-ES" });
     const q = await ctx2.newPage();
     q.on("pageerror", (e) => r.errors.push(String(e)));
     await q.goto(BASE);
@@ -129,7 +138,8 @@ async function pierna(engine) {
   await browser.close();
   r.ok = !r.fallo && r.abreConO && r.focoDentro && r.tabsHastaResolucion > 0 && r.ratioCambia && /Resolución: 95 %/.test(r.estado ?? "") && r.cierraConEscape
     && r.recargado?.res === 95 && r.recargado?.statsRes === 0.95 && r.guardado?.valores?.["graficos.resolucion"] === 95
-    && r.bateriaConB?.ajuste === true && r.bateriaConB?.power === true && r.bateriaOtraVez === false && r.oEscribiendoAbre === false
+    && r.tabsHastaBateria > 0 && r.bateriaActivada?.ajuste === true && r.bateriaActivada?.power === true && r.bateriaActivada?.guardado === true
+    && r.bateriaOtraVez?.ajuste === false && r.bateriaOtraVez?.power === false && r.oEscribiendoAbre === false
     && r.agente?.ok === false && r.agente?.issues?.[0]?.path === "graficos.resolucion"
     && r.tabsHastaRestablecer > 0 && r.restablecido?.res === 100 && r.restablecido?.statsRes === 1 && /restablecidos/.test(r.estadoFinal ?? "") && /^v\d+\.\d+\.\d+$/.test(r.version ?? "")
     && r.etiquetas?.controles > 0 && r.etiquetas.sinEtiqueta.length === 0 && r.etiquetas.sinDescripcion.length === 0

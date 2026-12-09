@@ -65,7 +65,7 @@ test("server: the extra /metrics numbers and /metrics.prom in Prometheus text fo
     const m = await (await fetch(`${base}/metrics`)).json();
     for (const k of ["retrasoVentanaMs", "respuestaTickMs"]) assert.ok(m[k].p99 >= m[k].p50 && m[k].peor >= m[k].p99, k);
     assert.ok(m.respuestaTickMs.p99 >= m.tickMs.p99 - 0.01, "response = lateness + duration, never below the duration");
-    assert.deepEqual(Object.keys(m.conexiones).sort(), ["aceptadas", "cerradas", "rechazadasLlenas"]);
+    assert.deepEqual(Object.keys(m.conexiones).sort(), ["aceptadas", "cerradas", "rechazadasIp", "rechazadasLlenas"]);
     assert.ok(m.entorno.cpuModelo.length > 0 && m.entorno.nucleos >= 1);
     assert.ok(m.proceso.utilizacionBucle >= 0 && m.proceso.utilizacionBucle <= 1 && m.proceso.cpuSegundos > 0);
 

@@ -30,7 +30,7 @@ export type AjusteDecl = {
   min?: number; max?: number; paso?: number; unidad?: string;
   opciones?: Opcion[];
   requiere?: string[];   // capabilities it needs ("webgpu", "!tactil", "memoriaGB>=4"); hidden and not applied otherwise
-  nota?: string;         // shown under it, e.g. "Llega con H5" (honest about what does not work yet)
+  nota?: string;         // shown under it: a caveat that is true today (e.g. "Reloads the page when changed"); never a promise of what will come
   alcance?: Alcance;     // default: engine settings per device, features' and worlds' per world
   soloVer?: boolean;     // shown, not changeable (key bindings until remapping exists)
   preajuste?: Record<string, Record<string, Valor | null>>; // eleccion: choosing an option also sets these (null = back to default)

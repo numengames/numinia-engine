@@ -62,7 +62,14 @@ export function cicloCielo(solY: number): { ocaso: number; estrellas: number; lu
   const noche = 1 - suave(S(-10), S(2), solY);
   return { ocaso, estrellas: Math.max(noche, CIELO_ANALITICO.estrellasDeDia * dia), luna: noche };
 }
-/** The moon's direction for this sun: 40° up, opposite the sun's bearing (entorno.ts puts the night light there). */
+/** Where a moon hangs: its height over the horizon (°) and whether it keeps the sun's bearing (else it sits opposite it). ONE value per sky:
+ * the dome draws the moon there and entorno.ts points the night light there, so the light always comes from the moon you see. */
+export type PosicionLuna = { readonly grados: number; readonly mismoRumbo: boolean };
+/** The nature's crescent: 40° up, opposite the sun's bearing. */
+export const LUNA_CRECIENTE: PosicionLuna = { grados: 40, mismoRumbo: false };
+/** The espacio base's full moon: 24° up (it was 8°, so low that the on-foot frame never held it), at the sun's bearing, 20° to +x of it. */
+export const LUNA_BASE: PosicionLuna = { grados: 24, mismoRumbo: true };
+/** The moon's direction for this sun: by default 40° up, opposite the sun's bearing (entorno.ts puts the night light there). */
 export function direccionLuna(sol: THREE.Vector3, out = new THREE.Vector3(), grados = 40, mismoRumbo = false): THREE.Vector3 {
   const h = Math.hypot(sol.x, sol.z) || 1, c = Math.cos(grados * Math.PI / 180), s = Math.sin(grados * Math.PI / 180);
   const k = mismoRumbo ? 1 : -1; // H2b: the espacio base's moon keeps the (set) sun's bearing: at midnight it is due north, where the spawn's view of the mountain looks (opposite it fell behind the camera)
@@ -89,7 +96,7 @@ export function cieloAnalitico(u: EntradasCielo, C: typeof CIELO_E04 = CIELO_E04
   const ocasoU = uniform(0).onRenderUpdate(() => cicloCielo(u.solDir.value.y).ocaso);
   const estrellasU = uniform(0).onRenderUpdate(() => cicloCielo(u.solDir.value.y).estrellas);
   const lunaU = uniform(0).onRenderUpdate(() => cicloCielo(u.solDir.value.y).luna);
-  const lunaDir = uniform(lunaV).onRenderUpdate(() => direccionLuna(u.solDir.value, lunaV, o.lunaLlena ? 8 : 40, !!o.lunaLlena)); // H2b: the espacio base's full moon hangs low (8°; at 22° it fell above the on-foot frame): in view from the spawn looking at the mountain
+  const lunaDir = uniform(lunaV).onRenderUpdate(() => { const l = o.lunaLlena ? LUNA_BASE : LUNA_CRECIENTE; return direccionLuna(u.solDir.value, lunaV, l.grados, l.mismoRumbo); }); // the same place entorno.ts points the night light at (LUNA_BASE: the espacio base's full moon)
   const corteV = new THREE.Vector3(), derecha = new THREE.Vector3(), arriba = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const lunaCorte = uniform(corteV).onRenderUpdate(() => { // the crescent's cutting disc: the moon's centre nudged sideways (once per render)
     const l = direccionLuna(u.solDir.value, corteV);

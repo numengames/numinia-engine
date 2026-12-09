@@ -5,9 +5,11 @@ import { createAR, arSupported } from "./ar.ts";
 export { arSupported } from "./ar.ts";
 export type { ARState, JuegoAR, RayoAR } from "./ar.ts";
 export { potenciaDe, ESCALA_PLAZA } from "./dardos.ts";
-export type { DianaAR, Dardo3D } from "./dardos.ts";
+export type { DianaAR, Dardo3D, GestoAR, TiroAR } from "./dardos.ts";
+export { PASOS_GUIA } from "./dardos-guia.ts"; // the darts' start guide in AR (the page plays its «cling»)
 export { pintarDiana, caraAPixel, pixelACara, PINTADA } from "./diana.ts";
 import { createVR, vrSupported } from "./vr.ts";
+import { crearCambioXR, type SesionXR } from "./xr-cambio.ts";
 import { crearPuestos } from "./puestos.ts";
 import { crearVitrina } from "./vitrina.ts";
 export type { Vitrina } from "./vitrina.ts";
@@ -20,6 +22,7 @@ export type { Contenido as ContenidoMenuVR } from "./menu-invocado.ts";
 import type { Manos, EventoMano, Llevable, ResCambio, ResSoltar } from "./manos.ts";
 export type { EventoMano, Lado, Llevable, ResCambio, ResSoltar } from "./manos.ts";
 import { createPower, readCaps, checkCost, conClase } from "./power.ts";
+import { crearReguladorXR, pedirEscala, type CuadroXRLike } from "./regulador-xr.ts"; // E2: the image size inside an XR session
 export { createPower, readCaps, checkCost, conClase } from "./power.ts";
 export { limitesGraficos } from "./capacidades.ts"; // N2: max texture size for the capabilities
 export type { FrameCost } from "./power.ts";
@@ -48,6 +51,7 @@ export type { Movimiento } from "./avatares-politica.ts";
 export type { CatalogoAvatares } from "./avatares.ts";
 import type { CatalogoAvatares } from "./avatares.ts";
 import { createNombres, NOMBRE_VISIBLE_M } from "./nombres.ts";
+import { crearAlturaDePlaca, CAPSULA_MEDIA_ALTURA_M } from "./cabeza-placa.ts"; // J1b: the head-top function names, bubbles and labels sit on
 import type { Marca } from "./marca-mirada.ts";
 import { createAros } from "./aros.ts"; // ia-visible S5: a green ring on the floor under every AI (pooled, one shared geometry)
 import { arosMax } from "./ia-marca.ts";
@@ -59,6 +63,8 @@ import { createOrbesIA } from "./orbe-ia.ts"; // t_466efdb8: the «thinking» or
 import { orbesMax } from "./orbe-ia-forma.ts";
 import { createBurbujas } from "./burbujas.ts"; // ia-llamar S9: the action bubble of every AI (4 shapes; pooled, shared geometry and materials, capped)
 import { burbujasMax } from "./burbujas-politica.ts";
+import { crearNumeros } from "./numeros.ts"; // floating combat text (a blow's number rises from what was hit)
+import type { Numero } from "./numeros.ts";
 import { createPompas } from "./pompas.ts"; // condiciones/c5: the bubble over someone who is still reading the norms
 import { elegirMirado, escalaAcotada, nombreVisible, NOMBRE_ESCALA, yPlacaSobreCabeza, NOMBRE_GRADOS_MAX, type Mirable } from "./carteles.ts";
 import { apilar, acotarX, levantarSobre, escalaPlacaPx, opacidadPlaca, HUECO_NDC, MARGEN_PANTALLA, type Placa } from "./rotulos-apilar.ts";
@@ -80,7 +86,7 @@ import { vistaDados } from "./dados-vista.ts";
 import { crearDianas3D, crearDianaAR } from "./dardos.ts";
 import { crearPantallasWeb } from "./web.ts";
 import { crearSalon } from "./ancestros.ts";
-import type { DianaAR } from "./dardos.ts";
+import type { DianaAR, GestoAR, TiroAR } from "./dardos.ts";
 import { detalleAgua, LUCES_FUEGO, IMAGEN_PX } from "./calidad.ts";
 import type { Nivel as NivelCalidad } from "./calidad.ts";
 import { crearLotes } from "./lotes.ts";
@@ -100,6 +106,8 @@ import { crearTeletransporte } from "./teletransporte.ts";
 import { crearCaminos } from "./caminos.ts";
 import { crearPrecompilador, calentarOcultos, ESPERA_MAX_MS } from "./precompilar.ts";
 import { contarCompiles } from "./compilaciones.ts";
+import { crearVigilanteClaves, type ClavesEscena } from "./claves-escena.ts";
+import { crearSalidaDeTono } from "./salida-tono.ts";
 export { INSTANCIAR_DESDE, INSTANCIAR_DESDE_VR, instanciarDesde, lejosDeNiebla, tapadoPorNiebla } from "./dibujo-politica.ts";
 export { crearMedidorVivo, lineaMedidor, lineaMedidorCorta, lineasCenso, CATEGORIAS } from "./medidor-vivo.ts"; // MIS-200 t_ee19c84b: the live frame meter and the draw-call census
 export type { EntornoDatos } from "./entorno.ts";
@@ -166,15 +174,17 @@ async function leerGpu(renderer: THREE.WebGPURenderer, backend: Backend): Promis
   } catch { return ""; }
 }
 
-export async function createView(parent: HTMLElement, opts: { forceWebGL?: boolean; /** «reduce motion» (engine setting accesibilidad.menosMovimiento): freezes the paths' pulse */ movimientoReducido?: () => boolean; arMaxMs?: number; battery?: boolean; maxFps?: number; movil?: boolean; assetUrl?: (model: string) => string; lods?: (sha: string) => number; leer?: (url: string) => Promise<ArrayBuffer | null>; avatares?: { catalogo?: CatalogoAvatares; yo?: () => number; eleccion?: (clave: number | "yo") => number | undefined;
+export async function createView(parent: HTMLElement, opts: { forceWebGL?: boolean; /** «reduce motion» (engine setting accesibilidad.menosMovimiento): freezes the paths' pulse */ movimientoReducido?: () => boolean; arMaxMs?: number; battery?: boolean; maxFps?: number; movil?: boolean; assetUrl?: (model: string) => string; lods?: (sha: string) => number; leer?: (url: string) => Promise<ArrayBuffer | null>; avatares?: { catalogo?: CatalogoAvatares; yo?: () => number; mando?: () => boolean; eleccion?: (clave: number | "yo") => number | undefined;
     /** habitante@1 `apariencia`: the .glb of the world (sha256, size) this other player wears INSTEAD of an avatar, or undefined. Asked every sync(). */
     cuerpoPropio?: (id: number) => { sha: string; escala: number } | undefined } } = {}) {
   // U25: `movil` = the device class a forced profile declares (?aparato, development only); undefined = read the device
   const power = createPower(conClase(readCaps(), opts.movil), { battery: opts.battery, maxFps: opts.maxFps });
-  // XR on a WebGPU backend needs the session's "webgpu" feature (XRGPUBinding); Quest Browser 152 has neither (measured
-  // 16-10 over USB): there a WebGPU page can never enter VR or AR. Devices that can do XR but not XR-on-WebGPU draw
-  // with WebGL2 from the start (the backend cannot change later).
-  const xrSinGpu = typeof (globalThis as { XRGPUBinding?: unknown }).XRGPUBinding === "undefined" && (await vrSupported() || await arSupported());
+  // XR on a WebGPU backend needs the session's "webgpu" feature, and neither vr.ts nor ar.ts asks for it: a WebGPU page
+  // can never enter VR or AR (three: «WebGPU XR sessions require the "webgpu" session feature», the session ends at once).
+  // Quest Browser 152 had no XRGPUBinding (measured 16-10 over USB); a newer one has it (27-11, Quest 3S: AR closed 4 ms
+  // after opening, 3 times in a row). So every device that can do XR draws with WebGL2 from the start (the backend
+  // cannot change later), whatever XRGPUBinding says.
+  const xrSinGpu = await vrSupported() || await arSupported();
   const renderer = new THREE.WebGPURenderer({ antialias: !power.mobile, alpha: !power.mobile, /* H8: a transparent canvas lets a web screen's page show through the hole its panel punches (desktop only) */ forceWebGL: !!opts.forceWebGL || xrSinGpu, powerPreference: power.mobile ? "low-power" : "high-performance" });
   usarRenderer(renderer); // N22: KTX2 textures transcode to what this GPU takes
   await renderer.init();
@@ -190,7 +200,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   const compiles = contarCompiles((renderer as unknown as { backend: Parameters<typeof contarCompiles>[0] }).backend, undefined, () => firmaEscena());
   /** t_159e18d2: the scene's light set changed (a light made or removed: three re-keys EVERY lit material of the world). Start linking the world
    * for the new set now, off the frame (compileAsync, in parallel where the GPU can), instead of letting the next drawn frame do it. One call per tick. */
-  let lucesAvisadas = 0, lucesPendiente = false;
+  let lucesAvisadas = 0, lucesPendiente = false, salidaPendiente = false;
+  const regXR = crearReguladorXR(); let regXRSesion: unknown = null, regXRPedida = 1, regXRActivo = true, regXRDesdeMs = 0; // E2
   const camaraDeCompilar = (): THREE.Camera => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   /** The camera a headset frame is keyed by (an ArrayCamera of two eyes, RenderObject.getDynamicCacheKey hashes `cameras.length`): stand-in for compiling its variants before a session exists. */
   const ojosFalsos = new THREE.ArrayCamera([new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera()]);
@@ -211,20 +222,35 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     // both started before either is awaited: three reads the light set (and a light born hidden is made visible only for this call) when each compile starts
     await Promise.all([calentarOcultos([scene as never], c as never, false), calentarOcultos([lotes.raiz as never, fijados.raiz as never, ...(extra as never[]), ...(ocultosDelMundo() as never[])], c as never)]);
   }
-  let pausaLuz = 0; // draws held back while the programs for a new light set link (see luzCambiada)
-  function luzCambiada(): void {
-    lucesAvisadas++;
+  let pausaLuz = 0; // draws held back while the programs for a new light set (or a new environment key, H12c) link (see luzCambiada)
+  function luzCambiada(conSalida = false): void {
+    lucesAvisadas++; if (conSalida) salidaPendiente = true;
     if (lucesPendiente) return; lucesPendiente = true;
+    // The hold starts NOW, not in the microtask: the environment changes inside the frame loop (a bake, an apply) and the draw that
+    // follows in the same task must not be the one that links the world for the new state.
+    pausaLuz++;
+    let fin = false; const soltar = () => { if (!fin) { fin = true; pausaLuz--; } };
     queueMicrotask(() => {
       lucesPendiente = false;
       // three keeps ONE render object per mesh, whatever the key: linking the new light set re-keys it, and a frame drawn meanwhile (still keyed by the old set or the new)
       // flips it back and links again. So the screen keeps its last picture until the world's programs for the new set are ready (at most ESPERA_MAX_MS).
-      pausaLuz++;
       let listo: Promise<unknown>;
-      try { listo = compilarMundo(camaraDeCompilar()); } catch { listo = Promise.resolve(); }
-      let fin = false; const soltar = () => { if (!fin) { fin = true; pausaLuz--; } };
+      const salida = salidaPendiente; salidaPendiente = false; // H12c: a new tone curve also needs the full-screen output pass linked (not in the scene)
+      try { listo = Promise.all([compilarMundo(camaraDeCompilar()), salida ? salidaDeTono.preparar() : null]); } catch { listo = Promise.resolve(); }
       void Promise.race([listo.catch(() => {}), new Promise((ok) => setTimeout(ok, ESPERA_MAX_MS))]).then(soltar);
     });
+  }
+  /** H12c: the scene-wide facts three keys every material by, as they are now (claves-escena.ts decides when one changed). */
+  function clavesDeEscena(): ClavesEscena {
+    const f = scene.fog, e = scene.environment, b = scene.background;
+    return {
+      tono: renderer.toneMapping,
+      niebla: f ? "fog" : scene.fogNode ? "nodo" : "no",
+      luzEntorno: !e ? "no" : (e as THREE.CubeTexture).isCubeTexture ? "cubo" : "2d",
+      sombra: sun.castShadow ? (sun.shadow.autoUpdate && sun.shadow.intensity > 0 ? "viva" : "parada") : "no",
+      fondo: !b ? "no" : (b as THREE.Color).isColor ? "color" : "textura",
+      xr: renderer.xr.isPresenting,
+    };
   }
   /** The scene-wide state three keys every material by (compilaciones.ts names it on each late compile). */
   function firmaEscena(): string {
@@ -278,7 +304,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   world.add(selfMesh);
   const others = new Map<number, THREE.Mesh>();
   const cuerposPropios = new Map<number, { marcha: Marcha; rumboFijo?: number }>(), sinCuerpo = new Map<number, THREE.Mesh>(); let antesPropios = -1; // habitante@1 `apariencia`: who wears a .glb of the world, and the others for the VRM pass
-  const hablaHasta = new Map<number, number>(); // Pablo 11-11: until when an entity's words are being said (its bubble), for a body's talking clip
+  const hablaHasta = new Map<number, number>(); // 11-11: until when an entity's words are being said (its bubble), for a body's talking clip
   // N1: the camera (mouse, keys, touch, gamepad; play and build modes) — packages/render/src/camara.ts
   const cam = createCamara(camera, renderer.domElement, { enXR: () => renderer.xr.isPresenting });
   const feet = { x: 0, y: 0, z: 0 };
@@ -359,6 +385,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     estado: () => manosReal?.estado() ?? { izq: null, der: null },
   };
   const ar = createAR({ renderer, scene, world, domOverlayRoot: document.getElementById("hud") ?? undefined, maxMs: opts.arMaxMs, manos,
+    menuApunta: (l) => vr.apuntaAlMenu(l), alTerminar: () => vr.terminarAR(), // the wrist watch and menu live in AR too (vr.ts)
     maqueta: { // J8b: the live plaza in miniature on your table
       yo: () => selfXZ,
       *otros() { for (const m of others.values()) yield { x: m.position.x, z: m.position.z, y: m.position.y - 0.85 }; },
@@ -366,7 +393,20 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       *cosas() { for (const [k, s] of things) yield [k, s.want] as [string, { x: number; y: number; z: number }]; },
     } });
 
-  const vr = createVR({ renderer, scene, camera, manos, alEntrar: () => { const ojos = renderer.xr.getCamera(); void renderer.compileAsync(scene, ojos, scene).catch(() => {}); }, ocupado: () => loading > 0 || precompilar.pendientes() > 0 }); // MIS-200: the VR extras wait for the world's loading work
+  const vr = createVR({ renderer, scene, camera, manos, alEntrar: () => { const ojos = renderer.xr.getCamera(); void renderer.compileAsync(scene, ojos, scene).catch(() => {}); }, ocupado: () => loading > 0 || precompilar.pendientes() > 0,
+    // 2026-12-01: the wrist menu is the one place to go between AR, VR and the flat page; the AR session lends it its hands
+    ar: { enSesion: () => ar.enSesion, visor: () => ar.visor, salir: () => ar.exit() },
+    cambiarXR: (a) => { void xr.cambiar(a); }, otroXR: (desde) => (desde === "ar" ? soportaXR.vr : soportaXR.ar) }); // MIS-200: the VR extras wait for the world's loading work
+  // Flat page ⇄ AR ⇄ VR (xr-cambio.ts): end the session we are in, then start the other one in the same press; when the browser refuses
+  // (it wants a click on the flat page) the change stays pending: `view.xr.pendiente` and `view.xr.reanudar()` (the page's big button).
+  const soportaXR = { vr: false, ar: false };
+  void vrSupported().then((v) => { soportaXR.vr = v; }, () => {}); void arSupported().then((a) => { soportaXR.ar = a; }, () => {});
+  const xr = crearCambioXR({
+    actual: (): SesionXR => (vr.state !== "off" ? "vr" : ar.state !== "off" ? "ar" : "plano"),
+    salir: (de) => (de === "vr" ? vr.exit() : ar.exit()),
+    entrar: (a) => (a === "vr" ? vr.enter() : ar.enter()),
+    fallo: (a) => (a === "vr" ? vr.lastError : ar.lastError),
+  });
   // where XR exists, the hands' code is fetched a few seconds after start, so entering VR/AR does not wait for it
   void Promise.all([vrSupported(), arSupported()]).then(([v, a]) => { if (v || a) setTimeout(() => { void cargarManos().catch(() => {}); }, 3000); });
   // MIS-200: once the hands are in and the world has stopped loading, link the programs only VR draws (rig, panels, vignette, watch, hands) while hidden,
@@ -416,11 +456,32 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   // N1b: the solid boxes in metres (view.solidos): the camera does not go through them, avatars stand on them
   let cajasM: ArrayLike<number> = [], cajasFx: Int32Array | null = null;
   let sueloT: SueloTerreno | null = null; // a world with relieve: the ground the simulation walks on (view.sueloTerreno); null = the plaza and the boxes
-  const avs = createAvatares({ world, mobile: power.mobile, xr: () => renderer.xr.isPresenting, catalogo: opts.avatares?.catalogo, yo: opts.avatares?.yo, compilar: (o) => renderer.compileAsync(o, camera, scene),
+  /** avatares/suelo-relieve + QA Pico 01-12 (punto 3): metres from the collision mesh up (or down) to the DRAWN ground under (x, z): the nature's
+   * terrain when it is on, else the espacio base's lines and fill (coarser than the collision on every tier, so a slope's foot buried the feet
+   * and, in VR, the eyes). Used by the avatars and by the VR rig; 0 on boxes, without relieve or with nothing drawn. */
+  function asentarVista(x: number, z: number, y: number): number {
+    if (!sueloT) return 0;
+    const nat = naturaleza.terreno?.alturaDibujadaEn;
+    if (nat) return asentadoEn(sueloT, nat, x, z, y);
+    return espacioBase.activa ? asentadoEn(sueloT, dibujadoBase, x, z, y) : 0;
+  }
+  const dibujadoBase = (x: number, z: number): number => espacioBase.alturaDibujadaEn(x, z) ?? NaN;
+  /** The VR rig's floor: your feet as the simulation has them, lifted or lowered onto the drawn ground (asentarVista). One object, reused. */
+  const selfVR = { x: 0, y: 0, z: 0 };
+  const sueloVR = (s: { x: number; z: number; y?: number } | null): { x: number; z: number; y: number } | null => {
+    if (!s) return null;
+    const y = s.y ?? 0;
+    selfVR.x = s.x; selfVR.z = s.z; selfVR.y = y + asentarVista(s.x, s.z, y);
+    return selfVR;
+  };
+  const avs = createAvatares({ world, mobile: power.mobile, xr: () => renderer.xr.isPresenting, catalogo: opts.avatares?.catalogo, yo: opts.avatares?.yo, mando: opts.avatares?.mando, compilar: (o) => renderer.compileAsync(o, camera, scene), reducido: () => opts.movimientoReducido?.() ?? false,
     suelo: sueloDeVista(() => cajasM, () => sueloT),
-    asentar: (x, z, y) => { const dib = sueloT && naturaleza.terreno?.alturaDibujadaEn; return dib ? asentadoEn(sueloT!, dib, x, z, y) : 0; }, eleccion: opts.avatares?.eleccion });
+    asentar: asentarVista, eleccion: opts.avatares?.eleccion });
+  /** H12c: when the environment changes one of those keys after the loading screen, the world's programs for the new state link BEFORE it is drawn. */
+  const vigilanteClaves = crearVigilanteClaves({ leer: clavesDeEscena, listo: () => compiles.estado().cargaLista, alCambiar: (motivos) => luzCambiada(motivos.some((m) => m.startsWith("tono:") || m.startsWith("xr:"))) });
+  const salidaDeTono = crearSalidaDeTono({ renderer, compilar: (o, c) => compilarComoSeDibuja(o, c) });
   // H4 + H12: sky, sun, light, fog, wind and ground come from data (features/entorno), quality from the device tier
-  const entorno = crearEntorno({ renderer, scene, world, camera, hemi, sun, ground, grid, hitos, aparato: { mobile: power.mobile, deviceMemoryGB: readCaps().deviceMemoryGB, saveData: readCaps().saveData }, foco: () => selfXZ,
+  const entorno = crearEntorno({ renderer, scene, world, camera, hemi, sun, ground, grid, hitos, aparato: { mobile: power.mobile, deviceMemoryGB: readCaps().deviceMemoryGB, saveData: readCaps().saveData }, foco: () => selfXZ, alCambiarClaves: () => { vigilanteClaves.revisar(); },
     fichero: (f) => { const i = f.lastIndexOf("."); return (opts.assetUrl ?? ((m: string) => `/a/${m}.glb`))(f.slice(0, i)).replace(/\.glb$/, f.slice(i)); } });
   const elementos = vistaElementos({ renderer, scene, world, camera, entorno, luzCambiada }); // H4/H8: water, fire, smoke, dust (lazy)
   const caminos = crearCaminos({ padre: world, nivel: () => entorno.nivel, yo: () => selfXZ, reducido: () => opts.movimientoReducido?.() ?? false }); entorno.alAplicar((v) => caminos.aplicar(v)); // the glowing paths of the world's entorno.json (one draw call; builds nothing without `caminos`)
@@ -439,6 +500,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   const labelGeo = new THREE.PlaneGeometry(1.6, 0.4);
   const meshOf = (t: Target): THREE.Mesh | undefined => (t === "self" ? (selfMesh.visible ? selfMesh : undefined) : others.get(t));
   const nombres = createNombres({ world, camera, avatarOf: meshOf }); // J3: names over heads and speech bubbles
+  const cabezaScratch = new THREE.Vector3();
+  nombres.setTop(crearAlturaDePlaca((c, out) => avs.cabeza(c, out), cabezaScratch)); // J1b: names, bubbles and labels at the real head of each VRM (capsule top for a capsule)
   const aros = createAros({ world, avatarOf: (t) => meshOf(t), camera, max: () => arosMax(power.mobile) }); // ia-visible S5: nothing is made until the first AI
   // P15: the one ring over the thing «E: …» speaks about. Its code (marca-mirada.ts) is fetched when the first thing is offered, not with the
   // first frame: a world where nothing is ever near never downloads it.
@@ -446,6 +509,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   const ojosIA = createOjosIA({ world, cuerpo: (t) => meshOf(t), visible: (t) => (t === "self" ? selfMat.visible : true), cabeza: (t, out) => avs.cabeza(t === "self" ? "yo" : t, out), rumbo: (t) => avs.rumbo(t === "self" ? "yo" : t), camera, max: () => ojosMax(power.mobile) });
   const orbesIA = createOrbesIA({ world, cuerpo: (t) => meshOf(t), visible: (t) => (t === "self" ? selfMat.visible : true), encima: (t, c) => nombres.above(t, c), camera, max: () => orbesMax(power.mobile), nivel: () => entorno.nivel });
   const burbujas = createBurbujas({ world, avatarOf: (t) => meshOf(t), yo: () => selfXZ ? { x: selfXZ.x, y: selfXZ.y ?? 0, z: selfXZ.z } : null, max: () => burbujasMax(power.mobile, renderer.xr.isPresenting) }); // ia-llamar S9: nothing is made until the first AI
+  const numeros = crearNumeros({ world }); // floating combat text: nothing alive = nothing runs
   const pompas = createPompas({ world, avatarOf: (t) => meshOf(t) }); // condiciones/c5: a bubble around whoever is reading the norms (one shared sphere)
   const formas = vistaFormas({ world }); // mundo-hermes: the espejo's shapes (nothing is fetched until the first one is asked for)
   // pesca v1: rods, lines and floats of whoever fishes near (lazy: packages/render/src/pesca.ts). "self" hides in first person, so the rod uses the capsule's place anyway
@@ -548,6 +612,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       d.mesh.quaternion.copy(camera.quaternion); // always faces whoever looks
     }
     updateRotulos(now);
+    numeros.update(now);
     pompas.update(now);
     aros.update();
     marcaR?.update();
@@ -1104,7 +1169,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   // warm colour: something for you now; «✓» in green: done). Its canvas is drawn again only when its text or mark
   // changes — a new position just moves it — so standing still costs nothing (tagDraws() counts the canvases drawn).
   type Rotulo = { s: THREE.Sprite; firma: string; x: number; y: number; z: number; marca: boolean; /** mundo-hermes: a flat plate (white outline on black) that keeps clear of its figure (`tope`, m) and stacks with its neighbours; `siempre` = shown when near without looking at it */ plano?: boolean; tope?: number; siempre?: boolean; /** t_159e18d2: 0 = its pipeline was never asked for, 1 = linking (compileAsync), 2 = linked: a plate is shown only once linked, so no draw ever links one */ listo: 0 | 1 | 2 };
-  type DatosRotulo = { text: string; x: number; y: number; z: number; sub?: string; mark?: "!" | "✓" | ""; plano?: boolean; tope?: number; siempre?: boolean };
+  type DatosRotulo = { text: string; x: number; y: number; z: number; sub?: string; mark?: "!" | "?" | "✓" | ""; plano?: boolean; tope?: number; siempre?: boolean };
   const tags = new Map<string, Rotulo>();
   // A name over a placed model (same key, e.g. `pnj:brainiac`) sits NOMBRE_SOBRE_CABEZA_M over the top of that model, measured once
   // when it has loaded (relative to its origin, so a walking person keeps it); anything else keeps the height its feature gave.
@@ -1182,7 +1247,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   }
   /** The mark as shapes (no font needs to have «✓»), with a dark edge so it reads over any sky or floor: a warm «!» (a
    * tapered bar and a dot) or a green tick. `h` = its height in px. */
-  function dibujarMarca(g: CanvasRenderingContext2D, mark: "!" | "✓", cx: number, cy: number, h: number): void {
+  function dibujarMarca(g: CanvasRenderingContext2D, mark: "!" | "?" | "✓", cx: number, cy: number, h: number): void {
     g.save(); g.lineJoin = "round"; g.lineCap = "round"; g.strokeStyle = "rgba(16,12,6,0.92)";
     if (mark === "!") {
       const top = cy - h / 2, alto = h * 0.64, r = h * 0.12;
@@ -1191,6 +1256,13 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       g.moveTo(cx + r, cy + h / 2 - r); g.arc(cx, cy + h / 2 - r, r, 0, Math.PI * 2);
       g.lineWidth = h * 0.13; g.stroke();
       g.fillStyle = "#ffb21e"; g.fill();
+    } else if (mark === "?") { // J15: something to hand in — a hook over a dot, in the same warm colour (shapes, no font)
+      const r = h * 0.12, cy2 = cy + h / 2 - r;
+      g.beginPath();
+      g.arc(cx, cy - h * 0.17, h * 0.2, Math.PI * 1.05, Math.PI * 2.25); g.quadraticCurveTo(cx + h * 0.12, cy + h * 0.08, cx, cy + h * 0.08); g.lineTo(cx, cy + h * 0.1);
+      g.lineWidth = h * 0.26; g.stroke(); g.strokeStyle = "#ffb21e"; g.lineWidth = h * 0.14; g.stroke();
+      g.beginPath(); g.moveTo(cx + r, cy2); g.arc(cx, cy2, r, 0, Math.PI * 2);
+      g.strokeStyle = "rgba(16,12,6,0.92)"; g.lineWidth = h * 0.13; g.stroke(); g.fillStyle = "#ffb21e"; g.fill();
     } else {
       g.beginPath(); g.moveTo(cx - h * 0.38, cy + h * 0.02); g.lineTo(cx - h * 0.1, cy + h * 0.32); g.lineTo(cx + h * 0.42, cy - h * 0.34);
       g.lineWidth = h * 0.32; g.stroke();
@@ -1204,7 +1276,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     const c = document.createElement("canvas"); c.width = ROT_ANCHO; c.height = arriba + ROT_NOMBRE + (sub ? ROT_SUB : 0);
     const g = c.getContext("2d")!;
     if (t.plano) { g.fillStyle = "#000000"; g.fillRect(0, arriba, ROT_ANCHO, c.height - arriba); g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.strokeRect(4, arriba + 4, ROT_ANCHO - 8, c.height - arriba - 8); } // mundo-hermes: pure black plate, white outline (contrast on any ground)
-    // Pablo 11-11: no plate behind a name (the «plano» look keeps its own); the letters carry a dark outline so they read anywhere
+    // 11-11: no plate behind a name (the «plano» look keeps its own); the letters carry a dark outline so they read anywhere
     g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; const contorno = !t.plano;
     g.strokeStyle = "rgba(14,12,10,0.85)";
     g.fillStyle = "#f9ebdc"; g.font = "600 44px system-ui, sans-serif"; g.lineWidth = 10;
@@ -1428,7 +1500,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     selfMat.visible = renderer.xr.isPresenting || !cam.primeraPersona(); // N1: in first person your body is not drawn
     editor.frame();
     entorno.actualizar(); naturaleza.actualizar(dtSeconds); espacioBase.actualizar(dtSeconds); elementos.actualizar(dtSeconds); tele.actualizar(dtSeconds); caminos.actualizar(dtSeconds); graboso3d?.actualizar(dtSeconds); ancestros.actualizar(dtSeconds, selfXZ); formas.actualizar();
-    if (renderer.xr.isPresenting) { cam.planoVR(); ar.update(dtSeconds); vr.update(selfXZ, dtSeconds); cuerpoEnVR(); pesca.actualizar(dtSeconds); dardosVR.actualizar(dtSeconds); pincelVR.actualizar(dtSeconds); colocarLlevados(); puestos.actualizar(); web.actualizar(); oyente?.actualizar(); dibujarCuadro(); return; } // S5: tras vr.update, el oyente lee la pose de la cabeza de este cuadro // N4: after the hands moved, so a held rod does not trail a frame
+    if (renderer.xr.isPresenting) { cam.planoVR(); ar.update(dtSeconds); vr.update(sueloVR(selfXZ), dtSeconds); cuerpoEnVR(); pesca.actualizar(dtSeconds); dardosVR.actualizar(dtSeconds); pincelVR.actualizar(dtSeconds); colocarLlevados(); puestos.actualizar(); web.actualizar(); oyente?.actualizar(); dibujarCuadro(); return; } // S5: tras vr.update, el oyente lee la pose de la cabeza de este cuadro // N4: after the hands moved, so a held rod does not trail a frame
     pesca.actualizar(dtSeconds); dardos.actualizar(dtSeconds); dados3d.actualizar(dtSeconds);
     if (selfXZ) { feet.x = selfXZ.x; feet.y = selfXZ.y ?? 0; feet.z = selfXZ.z; } // N1b: the height too (jumps, floors)
     cam.update(dtSeconds, selfXZ ? feet : null);
@@ -1449,6 +1521,27 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     scene,
     /** T1: the graphics chip as the browser names it ("" when it hides it). Read once at start (B3), then remembered. */
     gpu(): Promise<string> { return gpuNombre; },
+    /**
+     * E2 (quality ladder): the image size inside an XR session. `cuadro` once per drawn XR frame; it asks the headset for a
+     * smaller viewport only when frames arrive late and the pixels are what is slow (regulador-xr.ts). Costs nothing while
+     * the scale is 1. `activo = false` holds full size (QA).
+     */
+    reguladorXR: {
+      cuadro(dtMs: number, cpuMs: number): void {
+        const ses = renderer.xr.getSession() as unknown as { frameRate?: number; visibilityState?: string } | null;
+        if (!renderer.xr.isPresenting || !ses) return;
+        if (ses !== regXRSesion) { regXRSesion = ses; regXR.reiniciar(); regXRPedida = 1; }
+        const e = regXRActivo ? regXR.cuadro(dtMs, cpuMs, ses.frameRate ?? 72, (ses.visibilityState ?? "visible") === "visible") : 1;
+        regXRDesdeMs += dtMs;
+        if (e === regXRPedida && (e === 1 || regXRDesdeMs < 2000)) return; // re-asked every 2 s while under 1: a new set of views starts at full size
+        if (pedirEscala(renderer.xr.getFrame?.() as unknown as CuadroXRLike, renderer.xr.getReferenceSpace?.(), e)) regXRPedida = e;
+        regXRDesdeMs = 0;
+      },
+      get activo() { return regXRActivo; },
+      set activo(v: boolean) { regXRActivo = v; },
+      get escala() { return renderer.xr.isPresenting ? regXRPedida : 1; },
+      get stats() { return { ...regXR.stats, pedida: regXRPedida, activo: regXRActivo }; },
+    },
     /** T1: refresh rate of the XR session (Hz); 0 outside XR or when the browser does not say. */
     xrHz(): number {
       const s = renderer.xr.getSession() as unknown as { frameRate?: number } | null;
@@ -1456,6 +1549,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     },
     ar,
     arSupported,
+    /** Change between the flat page, AR and VR without a gesture: `cambiar("vr" | "ar" | "plano")`; `pendiente`/`reanudar()` when the browser asks for a click. */
+    xr,
     vr,
     vrSupported,
     /** H4 + H12: the environment (aplicar, estado, calidad, capacidades) — packages/render/src/entorno.ts. */
@@ -1488,7 +1583,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     ancestros,
     /** dardos v1 in AR: enter immersive-ar with a real-size board for your wall (dardos.ts crearDianaAR); null if the
      * session could not start. Press/hold/release throws: `alLanzar` gets aim (board radii) and strength. */
-    async dardosAR(o: { alLanzar: (x: number, y: number, fuerza: number) => void; alColocar?: (pared: boolean) => void; zona?: number; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null> {
+    async dardosAR(o: { alLanzar: (x: number, y: number, fuerza: number) => void; alColocar?: (pared: boolean) => void; zona?: number; tiro?: (g: GestoAR) => TiroAR; idioma?: () => string; alPie?: () => void; alBoton?: (abajo: boolean) => void; alGuia?: (paso: number, saltada?: boolean) => void; guiaVista?: () => boolean; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null> {
       const j = (o.envolver ?? ((x: DianaAR) => x))(crearDianaAR(o)); // AR-D3: the duel wraps the wall board (dardos-duelo-ar.ts)
       return (await ar.jugar(j)) ? j : null;
     },
@@ -1528,7 +1623,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
           if (!k) { k = { marcha: nuevaMarcha() }; cuerposPropios.set(id, k); }
           seguir(k.marcha, m.position.x, m.position.z, dtC);
           m.layers.mask = 0; // the capsule's way of saying «something else draws this one» (avatares.ts does the same)
-          // Pablo 11-11: a body of its own lives like a person of the world (vida.ts): its idle clip (respira/idle), its talking clip
+          // 11-11: a body of its own lives like a person of the world (vida.ts): its idle clip (respira/idle), its talking clip
           // (habla/talk) while its words are on screen, its walking clip (camina/walk) while it moves; a model without clips stays still (animate:false: only an idle clip of its own makes the loader animate it, so a clipless body stays baked/LOD).
           const anda = k.marcha.velocidad > 0.3, ry = (!anda && k.rumboFijo !== undefined ? k.rumboFijo : k.marcha.rumbo) / RAD;
           this.place(`cuerpo:${id}`, { model: c.sha, x: m.position.x, y: m.position.y - 0.85, z: m.position.z, rx: 0, ry, rz: 0, sx: c.escala, sy: c.escala, sz: c.escala, ...peticionCuerpoPropio(id, hablaHasta.get(id) ?? 0, now, anda) });
@@ -1564,6 +1659,10 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       world.add(mesh);
       labels.set(t, { mesh, until: performance.now() + ms });
     },
+    /** A blow's number rising from a point of the world (floating combat text, numeros.ts); `quieto` = «reduce motion»: it only fades. */
+    numero(p: Numero): void { numeros.poner(p, performance.now()); },
+    /** For checks: floating numbers alive now. */
+    numeros(): number { return numeros.cuantos(); },
     /** Make an avatar hop for `ms` milliseconds. */
     bounce(t: Target, ms: number): void { bounces.set(t, performance.now() + ms); },
     /** A column of light with a text at a world point for `ms` milliseconds. */
@@ -1690,7 +1789,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       const d = selfXZ ? Math.hypot(m.position.x - selfXZ.x, m.position.z - selfXZ.z) : 0;
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, m: d };
     },
-    /** Pablo 11-11: where a point of the world is on the screen (CSS pixels), for a box that stays beside someone who is
+    /** 11-11: where a point of the world is on the screen (CSS pixels), for a box that stays beside someone who is
      * not a player (a person of the world, pnj); null when it is behind the camera. */
     puntoEnPantalla(x: number, y: number, z: number): { x: number; y: number } | null {
       const r = renderer.domElement.getBoundingClientRect();
@@ -1784,7 +1883,11 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     veloVR() { return { activo: velo !== null, ultimo: ultimoVelo }; },
     /** t_159e18d2: shader pipelines linked inside a drawn frame instead of through compileAsync (compilaciones.ts): `tardias` counts those after
      * the loading screen came down (must stay 0 while walking), with the last few named in `recientes`. */
-    compiles() { const luces: string[] = []; scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) luces.push(`${o.name || o.type}${(o as THREE.Light).intensity ? "" : ":0"}`); }); return { ...compiles.estado(), lucesAvisadas, luces }; },
+    compiles() { const luces: string[] = []; scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) luces.push(`${o.name || o.type}${(o as THREE.Light).intensity ? "" : ":0"}`); }); return { ...compiles.estado(), lucesAvisadas, luces, claves: vigilanteClaves.estado() }; },
+    /** H12c: switch the pre-linking of an environment change off/on (checks and the bench: measure the hitch it removes). */
+    precompilarEntorno(si: boolean): void { vigilanteClaves.activar(si); },
+    /** H12c: the output passes (tone curves) linked ahead of a change. */
+    salidasPreparadas() { return salidaDeTono.estado(); },
     /** The loading screen came down: from here a pipeline linked by a draw counts as late. */
     cargaOculta(): void { compiles.cargaLista(); },
     /** Zero the late counters (a check starts a walk). */
@@ -1848,6 +1951,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     hablando(clave: string | null): void { if (hablando !== clave) { hablando = clave; rotulosPendiente = true; } },
     /** J3: names and bubbles the page holds, and whether each is drawn now (for checks). */
     nameTags() { return nombres.nameTags(); },
+    /** J1b, for checks: world y of the top of the head under the names (the VRM's head, or the capsule's top), or null when nobody is drawn for `t`. */
+    cabezaDe(t: Target): number | null { const m = meshOf(t); if (!m) return null; const c = avs.cabeza(t === "self" ? "yo" : t, new THREE.Vector3()); return c ? c.y : m.position.y + CAPSULA_MEDIA_ALTURA_M; },
     /** MIS-265: runs `f` with the people's name plates and bubbles hidden (a picture for a public cover carries nobody's name). */
     sinRotulos<T>(f: () => T): T { return nombres.sinRotulos(f); },
     /** ia-visible S4: this avatar is an AI (`activa`|`dormida`) or no longer (`null`): its plate is always on, green, with an «IA» chip (and a moon asleep). `ojos` (t_5096d6f4) = the colour and shape of its model-size step, drawn on its face. */
@@ -1885,7 +1990,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     verOcultos(si: boolean): void { verOcultos = si; for (const s of things.values()) placeGroup(s); },
     /** MIS-200 (t_9687b5fc): the world still loads models or shaders: the entry buttons wait (the same gate as the VR entry, not busy()). */
     cargando(): boolean { return loading > 0 || precompilar.pendientes() > 0; },
-    busy(): boolean { return mediosSonando || labels.size > 0 || bounces.size > 0 || beacons.length > 0 || animatingNear || vivosCerca || girosCerca || reacciones.size > 0 || loading > 0 || precompilar.pendientes() > 0 || cam.ocupada() || editor.activo() || avs.busy() || nombres.busy() || pompas.busy() || aros.busy() || marcaR?.busy() || ojosIA.busy() || orbesIA.busy() || burbujas.busy() || verTodos || rotulosPendiente || entorno.ocupado() || caminos.ocupado() || elementos.ocupado() || pesca.ocupado() || dados3d.ocupado() || tele.ocupado() || graboso.visible() || ancestros.ocupado(selfXZ) || formas.ocupado(); },
+    busy(): boolean { return pausaLuz > 0 || mediosSonando || labels.size > 0 || numeros.busy() || bounces.size > 0 || beacons.length > 0 || animatingNear || vivosCerca || girosCerca || reacciones.size > 0 || loading > 0 || precompilar.pendientes() > 0 || cam.ocupada() || editor.activo() || avs.busy() || nombres.busy() || pompas.busy() || aros.busy() || marcaR?.busy() || ojosIA.busy() || orbesIA.busy() || burbujas.busy() || verTodos || rotulosPendiente || entorno.ocupado() || caminos.ocupado() || elementos.ocupado() || pesca.ocupado() || dados3d.ocupado() || tele.ocupado() || graboso.visible() || ancestros.ocupado(selfXZ) || formas.ocupado(); },
     /** Apply the power policy's current pixel ratio (call after `power.reportCost` returns true or battery changes). */
     applyPixelRatio(): void { if (renderer.xr.isPresenting) return; renderer.setPixelRatio(power.pixelRatio()); renderer.setSize(innerWidth, innerHeight); power.paron(2); }, // B4: the next frames pay the resize
     /** What the last draw cost: draw calls and triangles (three's own counters; no screen needed). */

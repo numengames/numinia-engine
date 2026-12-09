@@ -1,6 +1,6 @@
 // espacios — declaration (v1, Y50+Y51: «a corner of the world that is yours: private by default, with a guest list, and
-// things you place by simple rules»). A piece (pieza) any world turns on with a file: `entorno/espacios.json` lists its
-// spaces. The SERVER decides everything (R-1): who owns a space, who may be inside, and whether a thing may be placed.
+// things you place by simple rules»). A piece (pieza) any world turns on with a SWITCH (Entorno panel, Y50b) or with a file:
+// `entorno/espacios.json` lists its spaces (`activa: false` = off; no file = off). The SERVER decides everything (R-1): who owns a space, who may be inside, and whether a thing may be placed.
 //   · The game master (who directs or rules the world) ASSIGNS a space to a person (`asignar`) and takes it back
 //     (`liberar`). One space per person. A space nobody owns is open and holds nothing.
 //   · The owner names it (`nombrar`), invites people (`invitar`) and removes them (`quitar`). An owned space is PRIVATE:
@@ -39,7 +39,7 @@ export const espacios = defineFeature({
   version: 1,
   level: "base",
   describe: "Espacios propios: un rincón que quien dirige asigna a una persona. Privado: solo entran su dueño, sus invitados y quien dirige; a los demás el servidor los saca del borde. El dueño le pone nombre, invita y coloca cosas con reglas que comprueba el servidor (suelo o sitio debajo, tipo permitido, tope; no se quita lo que tiene algo encima). Todo con órdenes o por chat (/espacio). Los nombres son texto no fiable.",
-  store: { describe: "Por espacio: dueño, invitados, nombre y cosas. Sobrevive a reinicios; nunca llega a las páginas." },
+  store: { describe: "Por espacio (e:<id>): dueño, invitados, nombre y cosas. Sin carpeta del mundo donde escribir espacios.json, también si los espacios están encendidos y su lista (`estado`). Sobrevive a reinicios; nunca llega a las páginas." },
   state: {
     describe: "Un espacio por clave (su id): nombre y duenoNombre (texto no fiable), dónde (x, z; y = suelo, m), radio (m), estado (libre o privado), cosas colocadas, tope e invitados.",
     fields: {
@@ -53,6 +53,7 @@ export const espacios = defineFeature({
     radius: ALCANCE_M,
   },
   intents: {
+    encender: { describe: "Encender o apagar los espacios del mundo (activa = true/false): sin ellos encendidos no hay espacios, ni privacidad, ni /espacio. Solo quien dirige aquí (rol, /dueño o llevando el báculo) o quien manda. Encendido por primera vez sin espacios: el servidor pone uno cerca de quien lo enciende y lo guarda en espacios.json. Apagado, los espacios, sus dueños y sus cosas se guardan y no cambian.", spoken: "encender o apagar los espacios", fields: { activa: { kind: "bool" } }, rate: { perSecond: 1, burst: 6 } },
     asignar: { describe: "Quien dirige da un espacio libre (id) a una persona (quien = su entidad); solo uno por persona.", spoken: "asignar el espacio", fields: { id: ID, quien: QUIEN }, rate: { perSecond: 2, burst: 8 } },
     liberar: { describe: "Quien dirige quita el dueño a un espacio (id): se vacía y vuelve a ser abierto.", spoken: "liberar el espacio", fields: { id: ID }, rate: { perSecond: 2, burst: 8 } },
     nombrar: { describe: "El dueño pone nombre a su espacio (id); texto no fiable, se limpia y se corta.", spoken: "poner nombre al espacio", fields: { id: ID, nombre: NOMBRE }, rate: { perSecond: 2, burst: 8 } },
@@ -64,6 +65,9 @@ export const espacios = defineFeature({
     mirar: { describe: "El dueño (o quien dirige) pide los invitados y las cosas de su espacio (id).", spoken: "mirar el espacio", fields: { id: ID }, rate: { perSecond: 2, burst: 4 } },
   },
   events: {
+    permiso: { describe: "A ti solo: si puedes encender y apagar piezas del mundo (los espacios, los dados…): quien dirige o manda. Con eso la página muestra o no su interruptor.", fields: { encender: { kind: "bool" } }, announce: "silent" },
+    encendido: { describe: "A todos (al entrar y cuando cambia): si los espacios están encendidos en este mundo; la página lo usa para el interruptor y el panel.", fields: { activa: { kind: "bool" } }, announce: "silent" },
+    tuyo: { describe: "A ti solo (al entrar, al identificarte y cuando cambia): el espacio que es tuyo (id vacío = no tienes), su nombre y los nombres de tus invitados, uno por línea (texto no fiable: la página los pinta como texto). Con eso el panel te enseña tu espacio sin adivinarlo por el nombre.", fields: { id: { kind: "text", maxBytes: 16, default: "" }, nombre: { kind: "text", maxBytes: 64, default: "" }, invitados: { kind: "text", maxBytes: 512, default: "" } }, announce: "silent" },
     aviso: { describe: "A ti solo: lo que pasó con tu orden sobre un espacio.", fields: { id: ID, texto: TEXTO }, announce: { text: "{texto}", sound: "suave", importance: 1 } },
     concedido: { describe: "A ti solo: te dieron un espacio o te invitaron a uno.", fields: { id: ID, texto: TEXTO }, announce: { text: "{texto}", sound: "exito", importance: 2 } },
     rechazado: { describe: "Tu orden no se hizo, o el espacio es privado: el motivo.", fields: { motivo: { kind: "text", maxBytes: 200 } }, announce: { text: "{motivo}", sound: "error", importance: 2 } },

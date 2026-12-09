@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { leerHud, claseDePaso } from "../apps/plaza/hud-personaje.ts";
-import { fuentesDeLucha, casillas, habilidadDeTecla, usar } from "../apps/plaza/combate.ts";
+import { fuentesDeLucha, casillas, habilidadDeTecla, usar, REPETIR_RECARGA_MS } from "../apps/plaza/combate.ts";
+import { textoEnfriamiento, restanteMs } from "../features/lucha/client.ts";
 import { HABILIDADES, ECLIPSE } from "../features/lucha/habilidades.ts";
 import { MARCOS_PLAZA, validarMarcos, marcosVisibles, cajaDe } from "../packages/client/src/densidad.ts";
 
@@ -94,9 +95,43 @@ test("P2: using a slot only ASKS (the intent goes out with the ability's key); a
   usar({ habilidad: () => ({ ok: false, why: "no hay ninguna criatura cerca" }) }, "corte-breve", (t) => { (dichas as string[]).push(t); });
   assert.deepEqual(dichas, ["No hay ninguna criatura cerca."]);
 });
+test("cooldown: a cooling slot is not lit, says «Recharging, N s» in its label and carries what is left; a ready one says nothing", () => {
+  const enf = (k: string) => (k === "corte-breve" ? { restanteMs: 400, totalMs: 1000 } : k === "discontinuidad" ? { restanteMs: 6100, totalMs: 8000 } : { restanteMs: 0, totalMs: 4000 });
+  const c = casillas(60, enf);
+  assert.deepEqual(c.map((x) => [x.lista, x.enfriaMs, x.totalMs]), [[false, 400, 1000], [true, 0, 4000], [false, 6100, 8000]]);
+  assert.ok(c[0].etiqueta.endsWith("Recharging, 0.4 s"), c[0].etiqueta);
+  assert.ok(c[2].etiqueta.endsWith("Recharging, 7 s"), c[2].etiqueta);
+  assert.ok(!c[1].etiqueta.includes("Recharging") && !c[1].etiqueta.includes("Not enough"));
+  assert.deepEqual(casillas(60).map((x) => x.enfriaMs), [0, 0, 0], "no cooldown source = nothing cools");
+});
+test("cooldown: pressing a cooling slot sends nothing and says so at most once a second per slot; other refusals are said every time", () => {
+  const dichas: string[] = [], dichos = new Map<string, number>();
+  const enfriando = { habilidad: () => ({ ok: false as const, enfriando: true, why: "Corte Breve se está recargando (0,4 s)" }) };
+  usar(enfriando, "corte-breve", (t) => dichas.push(t), dichos, 1000);
+  usar(enfriando, "corte-breve", (t) => dichas.push(t), dichos, 1300);
+  usar(enfriando, "corte-breve", (t) => dichas.push(t), dichos, 2000 + REPETIR_RECARGA_MS);
+  assert.deepEqual(dichas, ["Corte Breve se está recargando (0,4 s).", "Corte Breve se está recargando (0,4 s)."]);
+  const lejos = { habilidad: () => ({ ok: false as const, why: "no hay ninguna criatura cerca" }) };
+  usar(lejos, "corte-breve", (t) => dichas.push(t), dichos, 2001 + REPETIR_RECARGA_MS);
+  usar(lejos, "corte-breve", (t) => dichas.push(t), dichos, 2002 + REPETIR_RECARGA_MS);
+  assert.equal(dichas.length, 4);
+});
+test("cooldown: the seconds left read whole from 1 s up and in tenths below, with the language's decimal mark", () => {
+  assert.equal(textoEnfriamiento(0), "");
+  assert.equal(textoEnfriamiento(7999, "en"), "8");
+  assert.equal(textoEnfriamiento(1000, "es"), "1");
+  assert.equal(textoEnfriamiento(999, "en"), "1", "never «1.0»: tenths only below one second");
+  assert.equal(textoEnfriamiento(900, "en"), "0.9");
+  assert.equal(textoEnfriamiento(401, "es"), "0,5");
+  assert.equal(textoEnfriamiento(30, "en"), "0.1");
+  assert.equal(restanteMs(undefined, 1000, 5), 0);
+  assert.equal(restanteMs(1000, 1000, 1600), 400);
+  assert.equal(restanteMs(1000, 1000, 9000), 0);
+  assert.equal(restanteMs(1000, 1000, 0), 1000, "a clock that went back never shows more than the whole cooldown");
+});
 test("P2: wiring — main.ts plugs the hooks into __numinia and mounts the slots; the placeholder left objetivo.ts; Escape/layers are asked before a key acts", () => {
   const main = leer("apps/plaza/main.ts");
-  assert.ok(main.includes("montarCombate({ lucha })") && main.includes("estado: fuentesLucha.estado, carga: fuentesLucha.carga"));
+  assert.ok(main.includes("montarCombate({ lucha, reducido:") && main.includes("estado: fuentesLucha.estado, carga: fuentesLucha.carga"));
   assert.ok(!leer("apps/plaza/objetivo.ts").includes("Próximamente\""), "objetivo.ts no longer draws the placeholder slots");
   const c = leer("apps/plaza/combate.ts");
   assert.ok(c.includes("capas.arriba()") && c.includes("escribiendo(e)"), "typing and open layers own the digits");
@@ -104,7 +139,7 @@ test("P2: wiring — main.ts plugs the hooks into __numinia and mounts the slots
   assert.ok(!/numinia/i.test(c.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")), "no brand in the UI text");
 });
 
-test("ux2 integration (Pablo: «nada de Próximamente»): the card and the skill bar leave out what the page does not receive", () => {
+test("ux2 integration (live QA: «nada de Próximamente»): the card and the skill bar leave out what the page does not receive", () => {
   const code = (f: string) => leer(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
   for (const f of ["apps/plaza/hud-personaje.ts", "apps/plaza/combate.ts"]) assert.ok(!/Próximamente/i.test(code(f)), `${f} draws no «Próximamente»`);
   assert.ok(/<section id="habilidades"[^>]*\bhidden\b/.test(leer("apps/plaza/index.html")), "the skill bar starts hidden");

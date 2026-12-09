@@ -24,10 +24,10 @@ test("the Taller speaks English by default and its Spanish translation is only w
   assert.match(leerLeemeIA(dir).texto ?? "", /^# LEEME-IA · this world/);
   // every English file of the template has its Spanish translation, and it differs from the English one in words only
   const idiomas = readdirSync(join(dir, "idiomas")).sort();
-  const base = [...readdirSync(join(dir, "misiones")).map((f) => `misiones/${f}`), ...readdirSync(join(dir, "pnj")).map((f) => `pnj/${f}`), "ficha.json", "LEEME-IA.md"];
+  const base = [...readdirSync(join(dir, "misiones")).map((f) => `misiones/${f}`), ...readdirSync(join(dir, "pnj")).map((f) => `pnj/${f}`), "ficha.json", "LEEME-IA.md", "entorno/disparadores.json"];
   assert.deepEqual(idiomas, base.map((r) => rutaTraducida("es", r).replace("idiomas/", "")).sort());
   for (const r of base.filter((x) => x.endsWith(".json"))) {
-    const t = JSON.parse(readFileSync(join(dir, rutaTraducida("es", r)), "utf8")), b = JSON.parse(readFileSync(join(dir, r), "utf8"));
+    const t = JSON.parse(readFileSync(join(dir, rutaTraducida("es", r)), "utf8")), b = JSON.parse(readFileSync(r.startsWith("entorno/") ? join(TALLER, r) : join(dir, r), "utf8")); // entorno/ sits beside aventura/ in the template
     assert.deepEqual(paridad(b, t), [], r);
     assert.notDeepEqual(b, t, `${r} is really translated`);
   }
@@ -55,4 +55,11 @@ test("paridad: ids, kinds and numbers must be the same in every language; a bad 
   assert.match(paridad(en, { id: "a", pasos: en.pasos })[0], /titulo: missing in the translation/);
   assert.equal(validarFicha({ formato: "ficha@1", nombre: "X", idioma: "es" }).ok, true);
   assert.equal(validarFicha({ formato: "ficha@1", nombre: "X", idioma: "Español" }).ok, false);
+});
+
+test("paridad: the sheet's own `idioma` (which language the world plays in) need not be repeated in its translation", () => {
+  const en = { nombre: "The workshop", descripcion: "Build here", idioma: "es" };
+  assert.deepEqual(paridad(en, { nombre: "El taller", descripcion: "Construye aquí" }), [], "es.ficha.json without `idioma` is faithful");
+  assert.deepEqual(paridad(en, { nombre: "El taller", descripcion: "Construye aquí", idioma: "es" }), [], "repeating it is fine too");
+  assert.match(paridad({ a: { idioma: "es" } }, { a: {} })[0], /\/a\/idioma: missing in the translation/, "only the sheet's top-level `idioma` is exempt");
 });

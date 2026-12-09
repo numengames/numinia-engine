@@ -10,7 +10,7 @@
     "x": 2.5,
     "z": -3
   },
-  "giro": 150,
+  "giro": -27,
   "radio": 3,
   "dialogo": {
     "entradas": [
@@ -474,5 +474,5 @@
       }
     }
   },
-  "notas": "Cerca de la aparición (0,0). Da cada misión al hablarle al acabar la anterior; en la 11 revisa el reto (sin IA). Lumen es el robot de la casa SIN `modelo`: con un hash propio el motor no aplica el factor 0,4 y el cartel (2,25 × escala) queda a media altura del cuerpo (el GLB mide 4,46 m a escala 1). Escala 1 ≈ 1,8 m (Pablo 2026-11-11: un 20 % más pequeña que la 1,25 de antes)."
+  "notas": "Cerca de la aparición (0,0). Da cada misión al hablarle al acabar la anterior; en la 11 revisa el reto (sin IA). Lumen es el robot de la casa SIN `modelo`: con un hash propio el motor no aplica el factor 0,4 y el cartel (2,25 × escala) queda a media altura del cuerpo (el GLB mide 4,46 m a escala 1). Escala 1 ≈ 1,8 m (2026-11-11: un 20 % más pequeña que la 1,25 de antes)."
 }

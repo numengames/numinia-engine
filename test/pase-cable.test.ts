@@ -40,7 +40,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // ---------- the message ----------
 test("PASE: type 12, additive — the wire format number and IDENTITY's cap (200 characters since ADR-080's a2 ticket) are untouched", () => {
   assert.equal(MSG.PASE, 12);
-  assert.equal(WIRE_FORMAT, 2, "an additive type does not bump the wire format");
+  assert.equal(WIRE_FORMAT, 4, "an additive type does not bump the wire format by itself (4 since the push rides the snapshot)");
   assert.equal(PASE_MAX, 2048);
   assert.equal(WS_FRAME_MAX, 1024);
   assert.equal(decodeIdentityRequest(new Uint8Array(202).fill(65).fill(MSG.IDENTITY, 0, 1)), null, "IDENTITY still stops at 201 bytes");

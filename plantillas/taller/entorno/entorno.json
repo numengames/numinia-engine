@@ -1,0 +1,8 @@
+{
+  "schema": "numinia-engine/entorno@1",
+  "hora": { "valor": 0, "mueveElSol": true, "cicloMinutos": 0 },
+  "sol": { "intensidad": 8, "color": "#b4c8ff" },
+  "luz": { "ambiente": 4 },
+  "aparicion": { "x": 1, "z": 0, "radio": 1, "giro": 153 },
+  "notas": "The Taller is born at midnight: hora 0 with the sun following the clock, so the engine draws the full moon and lights the world FROM it (sol.altura / sol.rumbo are the clock's: do not set them). sol.intensidad and luz.ambiente are the night's key and fill, scaled down by the engine at night (see esquema): they are raised so a dark avatar reads. sol.color is the moonlight's blue-white. People appear a few steps from Lumen (aparicion, giro 153 = looking at her: the heading of the pnj@1 convention, 0 = +z, 180 = -z) and Lumen looks back at them."
+}

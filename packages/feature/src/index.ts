@@ -315,6 +315,8 @@ export type ServerHost = {
   hecho?(tipo: string, datos?: Record<string, unknown>): void;
   /** asiento: is this avatar seated (the simulation's MODO_SENTADO, which a stick or a jump ends by itself)? (none = false) */
   sentado?(entity: number): boolean;
+  /** impulso: is this avatar standing on its floor (not rising, not falling)? (none = true: nobody is known to be in the air) */
+  enSuelo?(entity: number): boolean;
   /** burbujas: the voice relay asks this per frame (none = no bubbles: voice by nearness only). */
   vozBurbujas?(v: VozBurbujas | null): void;
 };
@@ -343,8 +345,10 @@ export type BienFirmable = { id: string; objeto: { id: string; nombre: string; d
 /** A receipt read: valid (its payload, its sha256 and whether THIS world signed it) or why not. */
 export type ReciboLeido = { ok: true; recibo: BienFirmable & { v: 1; tipo: "bien"; mundo: string; emisor: string }; huella: string; nuestro: boolean } | { ok: false; motivo: string };
 /** Who gets an event: everyone, one player, the players near a player or a point, or (J3) "server": no page, only
- * the server-side listeners of other features (`api.listen`), e.g. a command typed in the chat. */
-export type Scope = "all" | "server" | { to: number } | { all: true; except: number[] } | { near: number | { x: number; z: number }; radius?: number; except?: number[] }; // F1 `except`: these players never get it (someone they blocked)
+ * the server-side listeners of other features (`api.listen`), e.g. a command typed in the chat. `only` (J3b): exactly
+ * these players (those not connected are skipped), one encoded message for all of them; `silent: true` = the
+ * server-side listeners do not hear it again (they already heard this line when it was first emitted). */
+export type Scope = "all" | "server" | { to: number } | { only: readonly number[]; silent?: boolean } | { all: true; except: number[] } | { near: number | { x: number; z: number }; radius?: number; except?: number[] }; // F1 `except`: these players never get it (someone they blocked)
 export const LISTEN_DEPTH = 4;            // J3: events that trigger events that trigger events… stop here
 export type HttpRequest = { method: "GET" | "POST"; path: string; params: Record<string, string>; query: Record<string, string>; body: string };
 /** `cache`: qué poner en `cache-control` (S6: una tabla que no cambia mientras el motor vive se puede guardar un
@@ -449,6 +453,8 @@ export type ServerApi = {
   hecho(tipo: string, datos?: Record<string, unknown>): void;
   /** asiento: is this person seated now? The simulation stands them up by itself on a stick or a jump (or a push): a feature that seats people asks this to know they left the seat. */
   sentado(entity: number): boolean;
+  /** impulso: is this person standing on the floor (the simulation's `onFloor`: not rising, not falling)? The jump and the air dash ask it. true on a server that cannot tell. */
+  enSuelo(entity: number): boolean;
   /** burbujas: tell the voice relay which bubble each person is in (null = none: the relay is as it always was). The relay decides, per frame, on this table; the feature keeps it up to date once per tick. */
   vozBurbujas(v: VozBurbujas | null): void;
   /** M6 h13: every player within `radio` metres (3D, feet to feet+y) of a point — the house's hand for "who is near
@@ -605,6 +611,7 @@ export class ServerRuntime {
   }
   private recipients(scope: Scope): number[] {
     if (scope === "server") return [];
+    if (typeof scope === "object" && "only" in scope) return scope.only.filter((e) => !!this.host.position(e)); // J3b: a list chosen by the feature (chat's crowd cap)
     if (typeof scope === "object" && "to" in scope) return this.host.position(scope.to) ? [scope.to] : []; // in the world = connected; no list scan (J3 sends names one by one)
     const all = this.host.players();
     if (scope === "all") return all.slice();
@@ -688,7 +695,7 @@ export class ServerRuntime {
         const to = this.recipients(scope);
         if (to.length) { const bytes = encodeFeatureMessage(e.index, e.fields, v.value); for (const p of to) this.host.send(p, bytes); }
         this.stats.events++;
-        return to.length + this.tell(`${id}.${event}`, v.value);
+        return to.length + (typeof scope === "object" && "only" in scope && scope.silent === true ? 0 : this.tell(`${id}.${event}`, v.value));
       },
       state: {
         get: (key) => table.get(key)?.value,
@@ -773,6 +780,7 @@ export class ServerRuntime {
       leyendoNormas: (e) => { try { return this.host.leyendoNormas?.(e) ?? false; } catch { return false; } },
       hecho: (tipo, datos) => { try { this.host.hecho?.(tipo, datos); } catch { /* the book never breaks a feature */ } },
       sentado: (e) => { try { return this.host.sentado?.(e) ?? false; } catch { return false; } },
+      enSuelo: (e) => { try { return this.host.enSuelo?.(e) ?? true; } catch { return true; } },
       vozBurbujas: (v) => { try { this.host.vozBurbujas?.(v); } catch (x) { log(`vozBurbujas: ${String((x as Error)?.message ?? x)}`); } },
       overlapSphere: (x, y, z, radio) => this.overlapSphere(x, y, z, radio),
       zona: (forma) => { const zid = `z${++this.zonaSeq}`; this.zonas.set(zid, { ...forma }); this.zonaDentro.set(zid, new Set()); return zid; },
@@ -1011,6 +1019,8 @@ export type ViewHooks = {
   forma?(key: string, f: { forma: "reloj" | "cubo" | "losa" | "suelo" | "perfil" | "uso" | "estante" | "tableta" | "tablero" | "proyecto" | "guia"; x: number; z: number; estado: "off" | "starting" | "on" | "fail"; rumbo?: number; mano?: number; ancho?: number; fondo?: number; discontinuo?: boolean; luces?: boolean[]; nivel?: number; columnas?: { n: number; top: string[] }[] } | null): void;
   /** mundo-hermes M6: move a flat shape that is already there (the guide walks) without rebuilding it. */
   moverForma?(key: string, x: number, z: number, rumbo: number): void;
+  /** A blow's number rising from a point of the world and fading (floating combat text); `grande` = a critical, `quieto` = «reduce motion» (it does not rise). Optional: a view that cannot draw it skips it. */
+  numero?(p: { x: number; y: number; z: number; texto: string; color?: string; grande?: boolean; quieto?: boolean }): void;
   /** J3: the name over an avatar (null takes it away). The page decides from how far it is drawn. */
   nameTag?(entity: number, text: string | null): void;
   /** J3: a speech bubble over an avatar for `ms` (several lines; the latest replaces the one before). */
@@ -1018,7 +1028,7 @@ export type ViewHooks = {
   /** J5: a name that stays over a thing (a person you can talk to), facing whoever looks; `null` takes it away. U14 (4),
    * optional: `sub` = a second, smaller line under the name (a person's trade); `mark` = «!» (something for you now) or
    * «✓» (done) above it. The page redraws a label only when its text or mark changes. */
-  tag?(key: string, t: { text: string; x: number; y: number; z: number; sub?: string; mark?: "!" | "✓" | ""; plano?: boolean; tope?: number; siempre?: boolean } | null): void;
+  tag?(key: string, t: { text: string; x: number; y: number; z: number; sub?: string; mark?: "!" | "?" | "✓" | ""; plano?: boolean; tope?: number; siempre?: boolean } | null): void;
   /** P4: an evidence marker over a thing — a yellow plate with a black number (1–16) that always faces whoever looks, drawn on this
    * page only, from (x, y, z) up (its tip points at that spot); `null` takes it away. Same number = only moved. */
   marcador?(key: string, t: { n: number; x: number; y: number; z: number } | null): void;
@@ -1038,6 +1048,8 @@ export type ViewHooks = {
   /** J7b: play a move on an avatar (its clips by name, how it ends), or stop it (`null`). Returns false when this view
    * cannot play it there (no VRM for that avatar): the feature then shows a label instead. */
   movimiento?(entity: number, m: MovimientoVista | null): boolean;
+  /** Ask for these moves' clips ahead (the page fetches a clip only when someone first plays it): a feature that is about to play a move often calls this once. */
+  precargarMovimientos?(clips: readonly string[]): void;
   /** asiento: make a standing avatar face `rumbo` (radians, atan2(dx, dz)); `undefined` = walk-driven again. */
   orientar?(entity: number, rumbo: number | undefined): void;
   /** S6: play a house sound the SERVER chose (features/sonido): its catalogue id, the seed every page shares (same
@@ -1247,6 +1259,15 @@ export class ClientRuntime {
     this.host.send(encodeFeatureMessage(e.index, e.fields, v.value));
     this.stats.sent++;
     return { ok: true };
+  }
+
+  /** U1R: the page joined the world AGAIN (a reconnection): what it mirrors is forgotten, each forgotten entry told to its feature as a deletion, because the
+   * server is about to send the whole shared state afresh and anything that was taken away while the page was cut off must not stay. Events, listeners and the
+   * catalog stay as they are (the new CATALOG replaces the catalog). */
+  reiniciar(): void {
+    const antes = [...this.mirror].map(([f, t]) => [f, [...t.keys()]] as const);
+    this.mirror.clear(); this.stateVersion++;
+    for (const [f, claves] of antes) for (const k of claves) for (const fn of this.changes.get(f) ?? []) { try { fn(k, undefined); } catch { this.stats.errors++; } }
   }
 
   /** CATALOG, FEATURE or STATE from the server. Returns false if it is not one of those. */

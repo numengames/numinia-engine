@@ -1,0 +1,20 @@
+{
+  "schema": "numinia-engine/lucha@1",
+  "criaturas": [
+    {
+      "id": "muneco-1",
+      "especie": "muneco-entrenamiento",
+      "x": 14,
+      "y": 0,
+      "z": -10
+    },
+    {
+      "id": "muneco-2",
+      "especie": "muneco-armadura",
+      "x": 17.5,
+      "y": 0,
+      "z": -10
+    }
+  ],
+  "notas": "Training yard north-east of the entry point: two dummies that only receive (one bare, one with 40 % armour). They never strike back and count the damage of every blow and ability. No other creatures."
+}

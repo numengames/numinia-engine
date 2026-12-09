@@ -8,6 +8,7 @@
 import { escribiendo } from "./escribiendo.ts";
 import { teclas } from "./teclas.ts";
 import { botonVisible, cabeEnPantalla, derechaDelMenu, entradasVisibles, siguienteEntrada } from "./menu-logica.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 /** P8: the least space (CSS px) a drop-down leaves between itself and the screen's edge. */
 const MARGEN_PANTALLA = 8;
 
@@ -112,7 +113,7 @@ export function montarMenuBarra(o: {
     e.preventDefault();
     m.alternar(true);
   });
-  setInterval(() => m.sincronizar(), 500); // an entry that hides (XR, permissions) can hide the whole button
+  cadaVisible(() => m.sincronizar(), 500); // an entry that hides (XR, permissions) can hide the whole button
   m.sincronizar();
   todos.push(m);
   return m;

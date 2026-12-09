@@ -20,7 +20,13 @@ export const AR_MAX_VISOR_MS = 20 * 60_000;
 /** A minigame in AR on a phone (a turn of darts takes a while): longer than the miniature, still bounded. */
 export const AR_JUEGO_MS = 5 * 60_000;
 /** A ray in the session's reference space (metres), from a tap, the trigger or a pinch. */
-export type RayoAR = { origen: THREE.Vector3; dir: THREE.Vector3 };
+export type RayoAR = { origen: THREE.Vector3; dir: THREE.Vector3; /** which hand pressed ("left" | "right" | "none") */ lado?: string; /** a headset's controller or hand (tracked-pointer), not a tap */ visor?: boolean };
+/** A headset hand's grip this frame (a controller in your hand, or a tracked hand): pose in the session's space. */
+export type ManoAR = { lado: string; grip: THREE.Matrix4; mano: boolean; /** a tracked hand: the point between the thumb's and the index finger's tips */ pinza?: THREE.Vector3;
+  /** the hand is closed: a fist or a pinch (a tracked hand), the grip button or the trigger (a controller) */ cerrada?: boolean;
+  /** the five finger tips (a tracked hand) */ dedos?: THREE.Vector3[];
+  /** where a held thing points: along the index finger (a hand) or the controller's ray */ apunta?: THREE.Vector3;
+  /** the palm's centre (the middle finger's knuckle, a tracked hand): a held thing must not go through it */ palma?: THREE.Vector3 };
 /** A minigame that takes an AR session (see the header). Every hook gets the XR camera. */
 export type JuegoAR = {
   readonly root: THREE.Object3D;
@@ -29,6 +35,8 @@ export type JuegoAR = {
   pulsar(rayo: RayoAR | null, cam: THREE.Camera): void;
   soltar(rayo: RayoAR | null, cam: THREE.Camera): void;
   update(dt: number, cam: THREE.Camera): void;
+  /** Optional, every frame on a headset: where each hand's grip is (a thrown dart reads the hand's real motion). */
+  mandos?(m: ManoAR[], t: number): void;
   /** The session ended (any reason). */
   fin(): void;
 };
@@ -92,6 +100,11 @@ export type ARHooks = {
   manos?: ManosXR;
   maqueta?: Maqueta;
   onChange?: (state: ARState) => void;
+  /** The wrist watch / menu (vr.ts `apuntaAlMenu`) live in AR too: is this hand's ray on them right now? A press that starts there is the
+   * menu's — it never places the plaza nor reaches a minigame (a dart must not fly because you pressed «Ir a VR»). */
+  menuApunta?: (lado: string) => boolean;
+  /** The session is over (the watch and menu that lived in it are put away). */
+  alTerminar?: () => void;
 };
 
 export function createAR(h: ARHooks) {
@@ -221,11 +234,16 @@ export function createAR(h: ARHooks) {
       const p = ev?.frame && ref ? ev.frame.getPose(ev.inputSource.targetRaySpace, ref) : null;
       if (!p) return null;
       const m = new THREE.Matrix4().fromArray(p.transform.matrix);
-      return { origen: new THREE.Vector3().setFromMatrixPosition(m), dir: new THREE.Vector3(0, 0, -1).transformDirection(m) };
+      return { origen: new THREE.Vector3().setFromMatrixPosition(m), dir: new THREE.Vector3(0, 0, -1).transformDirection(m), lado: String(ev.inputSource.handedness ?? "none"), visor: ev.inputSource.targetRayMode === "tracked-pointer" };
     } catch { return null; }
   };
-  const pulsado = (ev: any) => { juego?.pulsar(rayoDe(ev), h.renderer.xr.getCamera()); };
-  const soltado = (ev: any) => { juego?.soltar(rayoDe(ev), h.renderer.xr.getCamera()); };
+  const delMenu = new Set<string>(); // hands whose current press went to the wrist menu
+  const ladoDe = (ev: any): string => String(ev?.inputSource?.handedness ?? "none");
+  const empezado = (ev: any): boolean => { const l = ladoDe(ev); if (l === "none" || !h.menuApunta?.(l)) return false; delMenu.add(l); return true; };
+  const terminado = (ev: any): boolean => delMenu.delete(ladoDe(ev));
+  const pulsado = (ev: any) => { if (empezado(ev)) return; juego?.pulsar(rayoDe(ev), h.renderer.xr.getCamera()); };
+  const soltado = (ev: any) => { if (terminado(ev)) return; juego?.soltar(rayoDe(ev), h.renderer.xr.getCamera()); };
+  const colocando = (ev: any) => { if (terminado(ev)) return; place(); };
 
   let lastError = "", lastErrorName = ""; // why the last enter() failed (T1 report + mensajeFalloAR for people)
   /** Enter AR with a minigame instead of the miniature (true if the session started). */
@@ -276,15 +294,16 @@ export function createAR(h: ARHooks) {
       sinHitTest = false;
     } catch { source = null; sinHitTest = true; } // no hit-test here: the plaza goes in front of you
     if (juego) { root.add(juego.root); session.addEventListener("selectstart", pulsado); session.addEventListener("selectend", soltado); }
-    else session.addEventListener("select", place); // a tap, the trigger or a pinch: put the plaza where the ring is (again = move it)
+    else { session.addEventListener("selectstart", empezado); session.addEventListener("select", colocando); session.addEventListener("selectend", terminado); } // a tap, the trigger or a pinch: put the plaza where the ring is (again = move it); a press on the wrist menu is not that
     session.addEventListener("end", () => {
       clearTimeout(timer);
-      session = null; source = null; anchor = null; hitMatrix = null; lastHit = null; moveX = moveZ = 0;
+      session = null; source = null; anchor = null; hitMatrix = null; lastHit = null; moveX = moveZ = 0; delMenu.clear();
       h.scene.background = savedBg; h.scene.fog = savedFog; h.world.visible = true; root.visible = false;
       reticle.visible = false; base.visible = false; h.renderer.xr.enabled = false;
       h.manos?.montar(null);
       if (juego) { root.remove(juego.root); const j = juego; juego = null; j.fin(); }
       audio().siesta(); // S1: out of the session, the audio graph sleeps (battery); the next gesture wakes it
+      try { h.alTerminar?.(); } catch { /* the page's hook must not keep the session from ending */ }
       set("off");
     });
     empezo = performance.now(); visor = false; limiteMs = maxMs ?? h.maxMs ?? AR_MAX_MS;
@@ -303,7 +322,8 @@ export function createAR(h: ARHooks) {
     // a headset (tracked controllers or hands) may stay longer than a phone
     if (!visor && [...(session.inputSources ?? [])].some((s: { targetRayMode?: string }) => s.targetRayMode === "tracked-pointer")) {
       visor = true;
-      if (h.maxMs === undefined && !juego) { clearTimeout(timer); limiteMs = AR_MAX_VISOR_MS; timer = setTimeout(() => { void exit(); }, Math.max(1000, limiteMs - (performance.now() - empezo))); }
+      // a game on a headset too (Quest 3S, 28-11: the darts board vanished after 5 min, the phone's cap): the headset's limit
+      if (h.maxMs === undefined) { clearTimeout(timer); limiteMs = AR_MAX_VISOR_MS; timer = setTimeout(() => { void exit(); }, Math.max(1000, limiteMs - (performance.now() - empezo))); }
     }
     if (anchor) {
       const p = frame.getPose(anchor.anchorSpace, ref);
@@ -320,6 +340,29 @@ export function createAR(h: ARHooks) {
     if (juego) { // the minigame draws its own reticle and board; no miniature, no sticks
       reticle.visible = false;
       const cam = h.renderer.xr.getCamera();
+      if (juego.mandos) { // a headset's grips (controllers or hands), for a game that reads the hand's own motion
+        const m: ManoAR[] = [];
+        for (const src of session.inputSources ?? []) {
+          if (src.targetRayMode !== "tracked-pointer" || !src.gripSpace) continue;
+          const p = frame.getPose(src.gripSpace, ref);
+          if (!p) continue;
+          let pinza: THREE.Vector3 | undefined, palma: THREE.Vector3 | undefined, cerrada = false, dedos: THREE.Vector3[] | undefined, apunta: THREE.Vector3 | undefined;
+          const j = (n: string): THREE.Vector3 | null => { const q = src.hand?.get(n) && frame.getJointPose?.(src.hand.get(n), ref); return q ? new THREE.Vector3(q.transform.position.x, q.transform.position.y, q.transform.position.z) : null; };
+          try { // a tracked hand: hold the dart between the thumb and the index finger
+            const i = j("index-finger-tip"), d = j("thumb-tip");
+            if (i && d) pinza = i.clone().add(d).multiplyScalar(0.5);
+            dedos = ["thumb-tip", "index-finger-tip", "middle-finger-tip", "ring-finger-tip", "pinky-finger-tip"].map(j).filter((v): v is THREE.Vector3 => !!v);
+            const mu = j("wrist"), me = j("middle-finger-tip"), ip = j("index-finger-phalanx-proximal");
+            cerrada = !!((i && d && i.distanceTo(d) < 0.025) || (mu && me && mu.distanceTo(me) < 0.11)); // a pinch or a fist
+            if (ip && i) apunta = i.clone().sub(ip).normalize();
+            palma = j("middle-finger-metacarpal") ?? undefined;
+          } catch { /* no joints here */ }
+          if (!src.hand) { const b = src.gamepad?.buttons; cerrada = !!(b?.[0]?.pressed || b?.[1]?.pressed);
+            const r = frame.getPose(src.targetRaySpace, ref); if (r) apunta = new THREE.Vector3(0, 0, -1).transformDirection(new THREE.Matrix4().fromArray(r.transform.matrix)); }
+          m.push({ lado: String(src.handedness ?? "none"), grip: new THREE.Matrix4().fromArray(p.transform.matrix), mano: !!src.hand, pinza, cerrada, dedos, apunta, palma });
+        }
+        juego.mandos(m, performance.now());
+      }
       juego.superficie(hitMatrix, cam, sinHitTest); juego.update(dtSeconds, cam);
       h.manos?.update(cam);
       return;
@@ -359,6 +402,10 @@ export function createAR(h: ARHooks) {
   return {
     enter: () => enter(), exit, update, jugar,
     get state() { return state; },
+    /** True while THIS module's AR session presents (a mixed-reality VR session is not it). The wrist menu asks. */
+    get enSesion() { return !!session; },
+    /** True once the session has tracked hands or controllers (a headset), false on a phone. */
+    get visor() { return visor; },
     /** True while a minigame (not the miniature) has the session. */
     get jugando() { return !!juego && !!session; },
     /** True whenever the room shows through (mixed reality), by this module's own session or someone else's. */

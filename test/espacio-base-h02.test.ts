@@ -116,6 +116,23 @@ test("collision: the espacio base's mesh is alturaBase; real instance: people ar
   assert.ok(peor < 0.3, `never floats or sinks: ${peor}`);
 });
 
+test("QA Pico 01-12: with naturaleza.json switched off beside espacio-base.json, the PAGE also walks up the base's hills (it walked flat through them)", async () => {
+  const leer = ((f: string) => (f === "espacio-base.json" ? { semilla: 42 } : f === "naturaleza.json" ? { activa: false } : undefined)) as never;
+  const inst = new Instance({ seed: 7, capacity: 4, k: 50, snapshotEvery: 2, features: conMundo(funciones, leer, () => {}) });
+  const claves = [...inst.features.allState()].map(([k]) => k);
+  assert.ok(claves.indexOf("naturaleza:mundo") >= 0 && claves.indexOf("naturaleza:mundo") < claves.indexOf("espacio-base:mundo"), `the nature's entry comes first, as on the real world: ${claves.join(", ")}`);
+  const t = inst.join(0); const sesion = new ClientSession(t, { features: clientes, view: new Proxy({}, { get: () => () => {} }) as never });
+  const pump = (n = 1, mx = 0, mz = 0) => { for (let k = 0; k < n; k++) { t.flush(); sesion.tick(mx, mz, 0); t.flush(); inst.tick(); t.flush(); } };
+  pump(3); await new Promise((r) => setTimeout(r, 50)); pump(2);
+  assert.ok(sesion.sueloTerreno(), "the page built the base's collision mesh");
+  const U = FX_ONE, e = sesion.entity, local = (sesion as unknown as { local: { tf: { cols: { x: Int32Array; y: Int32Array; z: Int32Array } } } }).local;
+  let alto = 0;
+  for (let k = 0; k < 40; k++) { pump(25, 127, 40); alto = Math.max(alto, local.tf.cols.y[e] / U); }
+  const x = local.tf.cols.x[e] / U, z = local.tf.cols.z[e] / U;
+  assert.ok(Math.hypot(x, z) > RADIO_MESETA + 5 && Math.abs(local.tf.cols.y[e] / U - alturaBase(42, x, z)) < 0.5, `the page's feet follow the hill: (${x.toFixed(1)}, ${z.toFixed(1)}) y ${(local.tf.cols.y[e] / U).toFixed(2)} vs ${alturaBase(42, x, z).toFixed(2)}`);
+  assert.ok(alto > 1, `it climbed: highest ${alto.toFixed(2)} m`);
+});
+
 test("a world with espacio-base.json and no entorno.json is born at night; with its own entorno.json, the world's own clock rules", () => {
   const hora = (leer: (f: string) => unknown) => {
     const inst = new Instance({ seed: 7, capacity: 4, k: 50, snapshotEvery: 2, features: conMundo(funciones, leer as never, () => {}) });

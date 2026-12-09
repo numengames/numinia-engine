@@ -1,0 +1,46 @@
+{
+  "schema": "numinia-engine/entorno@1",
+  "preset": "propio",
+  "cielo": {
+    "tipo": "degradado",
+    "arriba": "#5B9BD5",
+    "horizonte": "#EAF1F7",
+    "nubes": 0.2
+  },
+  "sol": {
+    "altura": 48,
+    "rumbo": 150,
+    "intensidad": 3,
+    "color": "#FFF3E0"
+  },
+  "luz": {
+    "hdr": "",
+    "ambiente": 0.65,
+    "cielo": "#DCE8F3",
+    "suelo": "#7A7064"
+  },
+  "niebla": {
+    "cerca": 120,
+    "lejos": 420,
+    "color": "#EAF1F7",
+    "delCielo": true
+  },
+  "suelo": {
+    "tipo": "liso",
+    "color": "#B9B1A3",
+    "escala": 1
+  },
+  "tono": {
+    "curva": "neutro",
+    "exposicion": 1
+  },
+  "hitos": false,
+  "rejilla": true,
+  "aparicion": {
+    "x": 0,
+    "z": 2,
+    "radio": 1,
+    "giro": 0
+  },
+  "notas": "QA Range: the clear day and plain ground of the blank world, with the 1 m grid on so distances read. People appear between the zones: the movement course to the west, the parkour circuit to the north-west, the colour wall to the north, materials to the east, contrast floors to the south."
+}

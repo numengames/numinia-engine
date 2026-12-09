@@ -133,7 +133,7 @@ export function crearLimitador(minMs = 200) {
 }
 
 // ---------- markers and their kinds (a registry: an adventure adds its own) ----------
-export type Forma = "flecha" | "punto" | "cuadrado" | "rombo" | "estrella" | "anillo" | "triangulo" | "exclamacion" | "visto" | "rombo-hueco" | "hexagono" | "portal" | "pantalla" | "libro" | "agenda";
+export type Forma = "flecha" | "punto" | "cuadrado" | "rombo" | "estrella" | "anillo" | "triangulo" | "exclamacion" | "interrogacion" | "visto" | "rombo-hueco" | "hexagono" | "portal" | "pantalla" | "libro" | "agenda";
 /** How a kind of marker looks and behaves. Shape AND colour: colour alone never tells kinds apart. */
 export type Tipo = {
   nombre: string;    // the legend's word, and what a screen reader says
@@ -157,6 +157,8 @@ export const TIPOS_BASE: Readonly<Record<string, Tipo>> = {
   // U14 (4): a person (or quest thing) the server marks for you: «!» something for you now (drawn over an objective's
   // star, whose points still show), «✓» you are done with them
   "para-ti": { get nombre() { return tx("Something for you", "Algo para ti"); }, color: "#ffb21e", forma: "exclamacion", tam: 5.5, orden: 92, enLista: true, alBorde: false, icono: "scroll" },
+  // J15: «?» a person you hand something in to (a step of yours to do now is `entrega`); drawn like «!» but with the hook
+  entrega: { get nombre() { return tx("Something to hand in", "Algo que entregar"); }, color: "#ffb21e", forma: "interrogacion", tam: 5.5, orden: 93, enLista: true, alBorde: false },
   hecho: { get nombre() { return tx("Done", "Ya hecho"); }, color: "#2f9e44", forma: "visto", tam: 5, orden: 75, enLista: true, alBorde: false, icono: "check" },
   // Map v2: the points a world declares (aventura/ficha.json `mapa.puntos`, mapa-interes.ts): one kind each, shape AND colour
   "poi-zona": { get nombre() { return tx("Island or zone", "Isla o zona"); }, color: "#4338ca", forma: "hexagono", tam: 7, orden: 85, enLista: true, alBorde: false, icono: "map-pin" },

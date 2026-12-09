@@ -1,4 +1,4 @@
-// N1b (Pablo, 16-10, in the Torre: «no sabe subir bien las escaleras, se queda como saltando en el aire»): walking up
+// N1b (16-10, in the Torre: «no sabe subir bien las escaleras, se queda como saltando en el aire»): walking up
 // and down a stair keeps you on the ground on every tick, and the avatar's «in the air» is measured from the ground
 // under it, not from the plaza (on a roof you walk).
 import { test } from "node:test";
@@ -34,13 +34,13 @@ function andar(z0: number, mz: number, ticks: number) {
 }
 
 test("N1b: up the stair, every tick on the ground, to the top", () => {
-  const r = andar(12, -127, 130); // 6.5 s walking north (3 m/s, sim 4): onto the top step (z −7.4)
+  const r = andar(12, -127, 200); // 10 s walking north (2 m/s, sim 8): onto the top step (z −7.4)
   assert.equal(r.enElAire, 0, "never in the air going up");
   assert.ok(Math.abs(r.maxY - PELDANOS * SUBIDA) < 0.01, `reaches the top step: ${r.maxY}`);
 });
 
 test("N1b: down the stair, every tick on the ground (snap-to-ground), to the bottom", () => {
-  const r = andar(11 - FONDO * (PELDANOS - 1), 127, 163); // from the top step, walking south (3 m/s, sim 4)
+  const r = andar(11 - FONDO * (PELDANOS - 1), 127, 248); // from the top step, walking south (2 m/s, sim 8)
   assert.equal(r.enElAire, 0, "never in the air going down");
   assert.ok(r.y < 0.01, `reaches the plaza: ${r.y}`);
 });

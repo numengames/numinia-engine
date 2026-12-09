@@ -7,6 +7,7 @@ import { teclas } from "./teclas.ts";
 import type { HostMapa } from "./mapa.ts";
 import { crearPuerta } from "./puerta.ts";
 import { escribiendo } from "./escribiendo.ts";
+import { TIPOS_BASE } from "../../packages/client/src/mapa.ts"; // pure arithmetic and the base kinds: already in the start bundle (gemelos.ts reads it)
 
 type Real = ReturnType<typeof import("./mapa.ts").montarMapa>;
 type Sitio = { id: string; nombre: string; x: number; z: number };
@@ -32,6 +33,7 @@ export function montarMapaPuerta(h: HostMapa): MapaPuerta {
   return {
     registrar: (id, t) => luego((r) => r.registrar(id, t)),
     rol: (role, tipo) => luego((r) => r.rol(role, tipo)),
+    tipo: (id) => puerta.real()?.tipo(id) ?? TIPOS_BASE.otro,
     fuente: (id, f) => luego((r) => r.fuente(id, f)),
     quitarFuente: (id) => luego((r) => r.quitarFuente(id)),
     marcadores: () => puerta.real()?.marcadores() ?? [],

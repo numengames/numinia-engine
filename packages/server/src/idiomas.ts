@@ -56,10 +56,29 @@ export function paridad(base: unknown, traduccion: unknown, camino = "", clave =
   }
   if (base && traduccion && typeof base === "object" && typeof traduccion === "object") {
     const a = base as Record<string, unknown>, b = traduccion as Record<string, unknown>, out: string[] = [];
-    for (const k of Object.keys(a)) if (!(k in b)) out.push(`${camino}/${k}: missing in the translation`);
+    for (const k of Object.keys(a)) if (!(k in b) && !(camino === "" && k === "idioma")) out.push(`${camino}/${k}: missing in the translation`); // the sheet's `idioma` says which file is read: a translation need not repeat it
     for (const k of Object.keys(b)) if (!(k in a)) out.push(`${camino}/${k}: not in the English file`);
     for (const k of Object.keys(a)) if (k in b) out.push(...paridad(a[k], b[k], `${camino}/${k}`, k));
     return out;
   }
   return Object.is(base, traduccion) ? [] : [`${camino || "/"}: must be the same value in every language`];
+}
+
+const conId = (x: unknown): x is { id: string } => !!x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string";
+
+/** `nuevo` (data as a translated world holds it) with every WORD put back from `base` (the English file): used when a translated world
+ * saves, so the English file keeps its English words and the translation keeps the new data. Lines pair by `id` (lists without ids pair by
+ * place, only when both lists have the same length); a line or key the English file does not have comes in as it is. Pure, never throws. */
+export function palabrasDe(base: unknown, nuevo: unknown, clave = ""): unknown {
+  if (typeof nuevo === "string") return typeof base === "string" && CLAVES_DE_TEXTO.has(clave) ? base : nuevo;
+  if (Array.isArray(nuevo)) {
+    if (!Array.isArray(base)) return nuevo;
+    const porId = new Map(base.filter(conId).map((x) => [x.id, x]));
+    return nuevo.map((n, i) => conId(n) ? (porId.has(n.id) ? palabrasDe(porId.get(n.id), n, clave) : n) : base.length === nuevo.length && !conId(base[i]) ? palabrasDe(base[i], n, clave) : n);
+  }
+  if (nuevo && typeof nuevo === "object") {
+    if (!base || typeof base !== "object" || Array.isArray(base)) return nuevo;
+    return Object.fromEntries(Object.entries(nuevo).map(([k, v]) => [k, palabrasDe((base as Record<string, unknown>)[k], v, k)]));
+  }
+  return nuevo;
 }

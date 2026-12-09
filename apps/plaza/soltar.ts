@@ -36,7 +36,7 @@ export type OpcionesSoltar = {
   billete(): string | null;  // the guest token the page keeps (localStorage numinia.invitado)
 };
 
-const CSS = ` // i18n-ok: CSS, not text
+const CSS = `/* // i18n-ok: CSS, not text (a CSS comment: a JS one inside the literal swallowed the first rule) */
 #soltar { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10; pointer-events: none;
   background: rgba(201, 182, 255, .28); border: 4px dashed #6b4fd8; color: #23303b; font-size: 22px; font-weight: 600; }
 #soltar.activo { display: flex; }

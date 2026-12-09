@@ -18,7 +18,7 @@ const FUENTES: Record<string, string> = {
   "100Avatars_051_Polybot.vrm": "https://github.com/PolygonalMind/100Avatars/blob/ff07c2ad0017819c4e5366656ee1e5bcc4029bd4/100Avatars_051/100Avatars_051_Polybot.vrm",
   "Nomad_for_The_Oracles.vrm": "https://github.com/numengames/numinia-assets/blob/7ac28c6833cdabd5a6ffb69b59306265423f5e2d/content/avatars/nomad_for_the_oracles.vrm",
 };
-// Pablo, 2026-11-11: everyone arrives as the Nomad until they choose. The house default goes FIRST in the catalogue,
+// 2026-11-11: everyone arrives as the Nomad until they choose. The house default goes FIRST in the catalogue,
 // because a player who has not chosen wears model 0 (packages/render/src/avatares-politica.ts elegirAvatar).
 const POR_DEFECTO = "Nomad_for_The_Oracles.vrm";
 
@@ -43,7 +43,7 @@ for (const [nombre, c] of Object.entries(conv.clips)) {
 }
 const catalogo = {
   schema: "numinia-engine/avatares@1",
-  describe: `Avatares VRM y animaciones .vrma de la casa (J1). Cada fichero por su sha256; el servidor lo sirve en /a/<sha256>.vrm|.vrma. Solo CC0 (licencia comprobada dentro del fichero y en su fuente: LICENCIAS.md) y como mucho ${TRIANGULOS_MAX_VRM} triángulos. pasoPorCadera = velocidad natural del ciclo en alturas de cadera por segundo. Lo escribe tools/avatares-catalogo.ts; test/avatares-biblioteca.test.ts lo comprueba.`,
+  describe: `Avatares VRM y animaciones .vrma de la casa (J1). Cada fichero por su sha256; el servidor lo sirve en /a/<sha256>.vrm|.vrma. Solo CC0 (licencia comprobada dentro del fichero y en su fuente: LICENCIAS.md; la única excepción es el clip «brioso», CC BY 4.0 con crédito, en activos/animaciones/LICENCIAS.md) y como mucho ${TRIANGULOS_MAX_VRM} triángulos. pasoPorCadera = velocidad natural del ciclo en alturas de cadera por segundo. Lo escribe tools/avatares-catalogo.ts; test/avatares-biblioteca.test.ts lo comprueba.`,
   animacionesFuente: conv.fuente,
   modelos, animaciones,
 };

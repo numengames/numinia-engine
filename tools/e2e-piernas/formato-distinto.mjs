@@ -1,0 +1,54 @@
+// e2e leg «formato-distinto» (J2b): the server's WELCOME carries another wire format than this page (the first connection is rewritten in
+// flight to say format 1). The page must show «The world was updated: reload the page» with a button (role=alert, assertive), must NOT
+// join (no avatar), and the button reloads: the second connection is left alone, so the reloaded page joins normally.
+// Gets BASE (?webgl2&server=…) from tools/auto.sh e2e. Prints JSON; exit 0 only when all is right.
+import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
+const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
+const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell";
+const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
+if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
+const { chromium } = createRequire(import.meta.url)(PW);
+const MSG_WELCOME = 5;
+const browser = await chromium.launch({ executablePath: CHROME, args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
+const out = { ok: false };
+let p = null, consola = [], urls = [], conexiones = 0, reescrita = 0, vistos = [];
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  p = await ctx.newPage();
+  const errores = []; p.on("pageerror", (e) => errores.push(String(e))); p.on("console", (m) => consola.push(m.type() + ": " + m.text().slice(0, 200)));
+  await p.routeWebSocket(/^wss?:\/\/127\.0\.0\.1:\d+\/?(\?.*)?$/, (ws) => {
+    const quien = ++conexiones; urls.push(ws.url());
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    let primera = true;
+    server.onMessage((m) => {
+      if (vistos.length < 6) vistos.push(`${quien}:${typeof m === "string" ? "txt" : m.length + "b#" + m[0]}`);
+      if (quien === 1 && primera && typeof m !== "string" && m[0] === MSG_WELCOME) { primera = false; const b = Buffer.from(m); b[b.length - 1] = 1; reescrita++; ws.send(b); return; }
+      ws.send(m);
+    });
+    server.onClose(() => ws.close());
+  });
+  await p.goto(BASE);
+  await p.waitForFunction(() => { const c = document.getElementById("formato-distinto"); return c && !c.hidden; }, null, { timeout: 100000 });
+  out.aviso = await p.evaluate(() => {
+    const c = document.getElementById("formato-distinto"), b = c.querySelector("button"), r = c.getBoundingClientRect();
+    return { texto: c.querySelector("p").textContent, boton: b.textContent, rol: c.getAttribute("role"), vivo: c.getAttribute("aria-live"), servidor: c.dataset.servidor, pagina: c.dataset.pagina,
+      enfocado: document.activeElement === b, visible: r.width > 100 && r.height > 40 && r.left >= 0 && r.right <= innerWidth, entidad: globalThis.__numinia?.session.entity ?? null };
+  });
+  out.reescrita = reescrita;
+  const a = out.aviso;
+  const bien1 = /updated.*reload/i.test(a.texto) && /reload/i.test(a.boton) && a.rol === "alert" && a.vivo === "assertive" && a.servidor === "1" && a.enfocado && a.visible && (a.entidad === -1 || a.entidad === null) && reescrita === 1;
+  // the button reloads; the second connection is untouched, so this time the page joins
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.locator("#formato-distinto button").click()]);
+  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0, null, { timeout: 100000 });
+  out.trasRecargar = await p.evaluate(() => ({ oculto: document.getElementById("formato-distinto").hidden, entidad: globalThis.__numinia.session.entity }));
+  out.errores = errores;
+  out.ok = bien1 && out.trasRecargar.oculto === true && out.trasRecargar.entidad >= 0 && errores.length === 0;
+} catch (e) {
+  out.error = String(e).split("\n")[0]; out.urls = urls; out.vistos = vistos; out.conexiones = conexiones; out.reescrita = reescrita; out.consola = consola.slice(-15);
+  try { out.estado = await p.evaluate(() => ({ caja: (() => { const c = document.getElementById("formato-distinto"); return c ? { hidden: c.hidden, texto: c.textContent } : null; })(), entidad: globalThis.__numinia?.session?.entity ?? "sin __numinia", formato: globalThis.__numinia?.session?.formatoDistinto ?? null, hud: document.getElementById("hud")?.textContent?.slice(0, 120) })); } catch (e2) { out.estado = String(e2).slice(0, 100); }
+}
+await browser.close();
+console.log(JSON.stringify(out));
+process.exit(out.ok ? 0 : 1);

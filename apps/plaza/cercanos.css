@@ -1,0 +1,16 @@
+/* V4: the nearby list opened as a panel (key T or the bar's «Lo cercano»): a column on the left, over the world, never over the bar */
+#cercanos.panel-cercanos { position: fixed; left: 12px; top: 64px; bottom: 96px; width: min(340px, calc(100vw - 24px)); z-index: 40; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden;
+  background: var(--cr, rgba(20, 17, 15, .82)); color: var(--n-texto, #F9EBDC); border: 1px solid var(--cr-borde, rgba(166, 218, 213, .2)); border-radius: 10px; -webkit-backdrop-filter: var(--cr-blur, none); backdrop-filter: var(--cr-blur, none); }
+#cercanos.panel-cercanos header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#cercanos.panel-cercanos h2 { margin: 0; font-size: 16px; }
+#cercanos.panel-cercanos h2:focus { outline: none; }
+#cercanos.panel-cercanos ul { list-style: none; margin: 0; padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+#cercanos.panel-cercanos li { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 8px; background: var(--n-elev, #292420); }
+#cercanos.panel-cercanos li > span { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+#cercanos.panel-cercanos li button { min-height: 36px; padding: 6px 12px; text-align: left; font-size: 14px; }
+#cercanos.panel-cercanos li button[aria-pressed="true"] { outline: 2px solid var(--n-ambar, #EFA517); }
+#cercanos.panel-cercanos li { flex-flow: row wrap; align-items: center; }
+#cercanos.panel-cercanos li > span { flex: 1 1 100%; }
+#cercanos.panel-cercanos #cercanos-vacio { margin: 0; color: var(--n-texto2, #C4B5A6); }
+@media (max-width: 600px) { #cercanos.panel-cercanos { top: 56px; bottom: 120px; } }
+@media (prefers-reduced-motion: no-preference) { #cercanos.panel-cercanos { transition: opacity .12s; } }

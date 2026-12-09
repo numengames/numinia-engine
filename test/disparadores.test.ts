@@ -304,8 +304,9 @@ test("D-041 h5: a lock that opens fires the cable's «senal» (cerradura.abierta
   cCli.cerradura.abrir("cofre", "1234"); pump(3);
   assert.equal(cCli.cerradura.estado.ultimaAbierta, "cofre");
   // S6: el receptor del disparador por señal suena, y lo que llega es el fichero del catálogo (campana → cuenta atrás)
-  assert.equal(eventos(s, "sonido", "suena").length, 1, "the senal disparador fired its own receiver (suena)");
-  assert.equal(eventos(s, "sonido", "suena").at(-1)?.msg.sonido, "ui-cuenta-atras");
+  // S6f-1: the lock's own click (at the lock) now comes from the server too, next to the cable's receiver
+  const ids = eventos(s, "sonido", "suena").map((e) => e.msg.sonido).sort();
+  assert.deepEqual(ids, ["cerradura", "ui-cuenta-atras"], "the senal disparador fired its own receiver (suena), and the lock sounded at its spot");
 });
 
 test("D-041 h5: a movedor's arrival fires the cable's «senal» (movedores.llegada.evento)", () => {
@@ -319,8 +320,11 @@ test("D-041 h5: a movedor's arrival fires the cable's «senal» (movedores.llega
   const s = new ClientSession(t, { identity: keeper(), features: [...dCli.parts, sCli.part] });
   const pump = (n = 2) => { for (let i = 0; i < n; i++) { t.flush(); inst.tick(); t.flush(); } };
   pump(10); // vaiven rides A→B on its own (duracion 0.2 s = 4 ticks)
-  assert.equal(eventos(s, "sonido", "suena").length, 1, "the movedor's own arrival rang the cable, no button or zone involved");
-  assert.equal(eventos(s, "sonido", "suena").at(-1)?.msg.sonido, "ui-pulsar"); // S6: «paso» es el nombre de casa; el fichero es ui-pulsar
+  // S6: «paso» es el nombre de casa; el fichero es ui-pulsar. S6f-2: the machine's own arrival sound (at where it stops) comes with it
+  // (the vaiven keeps riding, so the machine sounds on every arrival; the cable's trigger is single-use: once)
+  const ids = eventos(s, "sonido", "suena").map((e) => e.msg.sonido);
+  assert.equal(ids.filter((i) => i === "ui-pulsar").length, 1, "the movedor's own arrival rang the cable, no button or zone involved");
+  assert.ok(ids.includes("maquina"), "and the machine sounded where it stopped");
 });
 
 // ---- Historia A (cable sin JSON): crearDisparador / borrarDisparador en vivo ----

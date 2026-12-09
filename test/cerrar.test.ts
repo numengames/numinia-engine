@@ -1,4 +1,4 @@
-// One close control everywhere (Pablo, 2026-11-11): X + «Close» (+ an Esc key cap), never «Close (J)» / «Close (Esc)»
+// One close control everywhere: only an X (its name «Close» for screen readers), never «Close (J)» / «Close (Esc)»
 // variants; and Escape with nothing on top leaves build mode (cajones.ts queCierraEscape → "salir").
 import { test } from "node:test";
 import assert from "node:assert/strict";

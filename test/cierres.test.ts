@@ -9,7 +9,7 @@ import { startServer } from "../packages/server/src/server.ts";
 import { MOTIVOS_CIERRE, motivoDeCierre, cierresVacios } from "../packages/server/src/metrics.ts";
 
 test("motivoDeCierre: every code lands in one bucket; goodbye-less = sin_despedida + silencio", () => {
-  const casos: [number, string][] = [[1000, "limpio"], [1001, "limpio"], [1005, "sin_codigo"], [1006, "sin_despedida"], [4005, "silencio"], [4003, "expulsado"],
+  const casos: [number, string][] = [[1000, "limpio"], [1001, "limpio"], [1005, "sin_codigo"], [1006, "sin_despedida"], [4005, "silencio"], [4003, "expulsado"], [4007, "lento"],
     [1002, "protocolo"], [1009, "protocolo"], [1011, "protocolo"], [4004, "otro"], [3000, "otro"], [0, "otro"]];
   for (const [c, m] of casos) assert.equal(motivoDeCierre(c), m, String(c));
   assert.deepEqual(Object.keys(cierresVacios()), [...MOTIVOS_CIERRE]);

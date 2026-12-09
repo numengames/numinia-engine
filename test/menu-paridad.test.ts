@@ -12,12 +12,12 @@ import { SECCIONES, ETIQUETAS, ICONOS, BOTONES_RELOJ, NOMBRES_RELOJ } from "../p
 import { pathsIcono } from "../apps/plaza/iconos.ts";
 
 const leer = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const FUENTES = ["main.ts", "gente.ts", "gente-comun.ts", "avisos.ts", "mapa.ts", "movil.ts", "graboso.ts", "pantalla.ts", "voz.ts", "xr-menu.ts"].map((f) => leer(`apps/plaza/${f}`)).join("\n") + leer("apps/plaza/index.html");
+const FUENTES = ["main.ts", "gente.ts", "gente-comun.ts", "avisos.ts", "cercanos.ts", "mapa.ts", "movil.ts", "graboso.ts", "pantalla.ts", "voz.ts", "xr-menu.ts"].map((f) => leer(`apps/plaza/${f}`)).join("\n") + leer("apps/plaza/index.html");
 
 /** The exceptions: a section of the computer or the phone that VR does not have. Adding one means editing this list
  * AND giving it a reason in menu-secciones.ts (`sinVR`). `debe: true` = VR still owes it (the pending list). */
 const EXCEPCIONES = {
-  camara: false, compartir: false, pantalla: false, teclas: true, interactuar: false, ar: false, vr: false,
+  camara: false, compartir: false, pantalla: false, teclas: true, interactuar: false, ar: false, vr: false, cercanos: false,
 } as const;
 
 test("the list is well formed: unique ids and order, both languages, a real icon, a key that looks like one", () => {
@@ -56,7 +56,7 @@ test("the seven sections of the computer's menu are the VR panel's first rows, i
   assert.deepEqual(idsPanelVR(), [...sieteDelOrdenador, "chat"]);
   for (const id of sieteDelOrdenador) {
     const s = seccion(id);
-    // «Construir» is the one left off the phone: a phone walks and talks (Pablo, 2026-10-22)
+    // «Construir» is the one left off the phone: a phone walks and talks (2026-10-22)
     assert.deepEqual([...s.aparatos], id === "construir" ? ["pc", "vr"] : ["pc", "movil", "vr"], `${id} exists where it should`);
     assert.equal(ETIQUETAS[id as keyof typeof ETIQUETAS], s.es);
     assert.equal(ICONOS[id as keyof typeof ICONOS], s.icono);
@@ -89,6 +89,7 @@ test("every section's button exists in the page, and every button of the bar is 
     ...[...main.matchAll(/botonBarra\("([^"]+)"/g)].map((m) => m[1]),
     ...[...leer("apps/plaza/avisos.ts").matchAll(/boton\.id = "([^"]+)"/g)].map((m) => m[1]),
     ...[...leer("apps/plaza/gente.ts").matchAll(/id: "(gente-abrir)"/g)].map((m) => m[1]),
+    ...[...leer("apps/plaza/cercanos.ts").matchAll(/b\.id = "([^"]+)"/g)].map((m) => m[1]), // V4: the nearby list's button
   ];
   assert.ok(enLaBarra.length >= 8, `found ${enLaBarra.join(",")}`);
   const conocidos = new Set(SECCIONES_MUNDO.flatMap((s) => [...s.botones]));

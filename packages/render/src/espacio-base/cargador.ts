@@ -19,6 +19,7 @@ export function crearEspacioBasePerezoso(h: HEspacioBase) {
     dispose(): void { real?.dispose(); },
     get activa(): boolean { return real?.activa ?? false; },
     alturaEn: (x: number, z: number): number | null => real?.alturaEn(x, z) ?? null,
+    alturaDibujadaEn: (x: number, z: number): number | null => real?.alturaDibujadaEn(x, z) ?? null,
     get grupo(): THREE.Group | null { return real?.grupo ?? null; },
   };
 }

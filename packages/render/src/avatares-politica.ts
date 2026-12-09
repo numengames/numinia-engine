@@ -29,7 +29,7 @@ export const EN_EL_AIRE_M = 0.15;
 /** The height of the ground under (x, z) for feet at `y` (metres), as the simulation finds it (sim groundHeight): the
  * plaza (0) or the highest top of a solid box (metres, [x0 y0 z0 x1 y1 z1] each) not more than 0.4 m over the feet,
  * under any part of the body's footprint (the square of half-side `CUERPO_RADIO_M` around (x, z)), like the simulation.
- * «In the air» is measured from THIS, not from y 0: on a stair or a roof you walk, you do not fly (Pablo, 16-10). */
+ * «In the air» is measured from THIS, not from y 0: on a stair or a roof you walk, you do not fly (16-10). */
 export function sueloBajo(x: number, z: number, y: number, cajas: ArrayLike<number>): number {
   let g = 0;
   const r = CUERPO_RADIO_M;
@@ -60,9 +60,11 @@ export function asentadoEn(ts: SueloTerreno, dibujado: (x: number, z: number) =>
 const ASENTAR_MAX_M = 4, SIN_SUELO_M = -100;
 /** Crossfade between clips (s). */
 export const FUNDIDO_S = 0.2;
+/** Crossfade from any clip into the idle when the body has stopped (s): shorter, so the legs do not keep stepping on the spot. */
+export const FUNDIDO_PARADA_S = 0.12;
 
 export type Estado = "quieto" | "andar" | "correr" | "saltar";
-export type Clip = "quieto" | "andar" | "trotar" | "correr" | "saltar";
+export type Clip = "quieto" | "andar" | "brioso" | "trotar" | "correr" | "saltar";
 
 export function cupoVRM(c: { mobile: boolean; xr: boolean }): number {
   return c.xr ? CUPO_VRM.visor : c.mobile ? CUPO_VRM.movil : CUPO_VRM.escritorio;
@@ -73,7 +75,7 @@ export function distanciaVRM(c: { mobile: boolean; xr: boolean }): number {
 }
 
 /** Which of the `n` house avatars a player who has not chosen one wears: the house default, the first of the catalogue
- * (Pablo, 2026-11-11: everyone arrives as the Nomad; tools/avatares-catalogo.ts puts it first). It was one per entity id
+ * (2026-11-11: everyone arrives as the Nomad; tools/avatares-catalogo.ts puts it first). It was one per entity id
  * (id mod n) until then; `id` stays in the signature so every caller keeps asking per player. -1 = no catalogue. */
 export function elegirAvatar(_id: number, n: number): number {
   return n > 0 ? 0 : -1;
@@ -93,27 +95,39 @@ export function estadoPor(velocidad: number, altura: number): Estado {
  */
 export function clipPara(estado: Estado, velocidad: number, cadera: number, natural: Partial<Record<Clip, number>>, hay: (c: Clip) => boolean, duracion: Partial<Record<Clip, number>> = {}): { clip: Clip; ritmo: number } | null {
   const orden: Clip[] = estado === "quieto" ? ["quieto"] : estado === "saltar" ? ["saltar", "quieto"]
-    : estado === "correr" ? ["correr", "trotar", "andar", "quieto"] : elegirPaso(velocidad / Math.max(0.1, cadera), natural);
+    : estado === "correr" ? ["correr", "trotar", "brioso", "andar", "quieto"] : elegirPaso(velocidad / Math.max(0.1, cadera), natural);
   const clip = orden.find(hay);
   if (!clip) return null;
   const n = natural[clip] ?? 0, h = Math.max(0.1, cadera);
   let ritmo = n > 0 && clip !== "quieto" && clip !== "saltar" ? velocidad / (n * h) : 1; // the feet stay still on the ground
-  // N1b (Pablo, 16-10: «va como corriendo despacito»): the house jog and sprint loops take 2 long steps per loop, so
+  // N1b (16-10: «va como corriendo despacito»): the house jog and sprint loops take 2 long steps per loop, so
   // played at the speed that keeps the feet still they bound in slow motion (≈ 90 steps a minute at 4 m/s). Meet a
   // natural step rate half way (geometric mean): `CADENCIA` steps a second for hips of 0.9 m, faster for shorter legs
   // (∝ 1/√hips, like a pendulum); the feet slide a little, the gait stops floating.
   const d = duracion[clip] ?? 0;
-  if ((clip === "trotar" || clip === "correr") && d > 0 && ritmo > 0) {
+  if (clip === "trotar" && d > 0) ritmo = velocidad / (TROTAR_PLANTADO * h); // 4-12: the stance foot does move at this speed, so no feet slide at any pace (see TROTAR_PLANTADO)
+  else if (clip === "correr" && d > 0 && ritmo > 0) {
     const porCadencia = (CADENCIA[clip] * Math.sqrt(0.9 / h)) / (2 / d);
-    ritmo = Math.sqrt(ritmo * porCadencia);
+    ritmo = Math.sqrt((velocidad / (CORRER_PLANTADO * h)) * porCadencia); // the planted pace, not the catalogue's (which includes toe-off): see CORRER_PLANTADO
   }
   if (clip !== "quieto" && clip !== "saltar") ritmo = Math.min(2, Math.max(0.5, ritmo));
   return { clip, ritmo };
 }
-/** Steps a second a person of hips 0.9 m takes jogging and sprinting (our choice, ≈ 165 and 190 steps a minute). */
-export const CADENCIA = { trotar: 2.75, correr: 3.15 } as const;
+/** The ground speed of the jog loop, in hip heights a second, measured on the foot that is planted (tools/vrma/medir-paso.mjs: 2.5–2.8 m/s over hips 0.909 m, both feet).
+ * The catalogue's `pasoPorCadera` (5.18) is a different thing: the converter measures the ball of the foot close to its lowest point, which includes toe-off, and
+ * reads the jog at 4.7 m/s. Played at that pace the feet slid and the body drifted in slow motion; at this one they stay on the ground. */
+export const TROTAR_PLANTADO = 2.92;
+/** The ground speed of the sprint loop, in hip heights a second, measured on the planted feet (tools/vrma/medir-paso.mjs: 3.52 m/s over hips 0.909 m). The
+ * catalogue's `pasoPorCadera` (7.77) includes toe-off, as the jog's did; meeting the step rate half way from THAT left the stance foot sliding ~46 cm a step
+ * at 6 m/s, from this one ~10 cm. */
+export const CORRER_PLANTADO = 3.87;
+/** The step rate a person of hips 0.9 m is met half way at (geometric mean with the planted pace), jogging and sprinting. The sprint's figure is lower than
+ * the steps a second you see: it comes out at ~2.8 steps a second and a ~2.1 m stride at 6 m/s (measured on the real avatar, docs/RUNLOG.md). With 3.15 the
+ * run read as «fast little legs» (3.6 steps a second, a 1.7 m stride); 3 steps a second slid the planted foot ~16 cm a stance, this one under 10 cm. */
+export const CADENCIA = { trotar: 2.75, correr: 1.8 } as const;
 function elegirPaso(relativa: number, natural: Partial<Record<Clip, number>>): Clip[] {
-  const a = natural.andar ?? 0.8, t = natural.trotar ?? 5.2;
+  const a = natural.andar ?? 0.8, t = natural.trotar ?? 5.2, b = natural.brioso ?? 0;
+  if (b > 0) return relativa < Math.sqrt(a * b) ? ["andar", "brioso", "trotar", "quieto"] : relativa < Math.sqrt(b * t) ? ["brioso", "andar", "trotar", "quieto"] : ["trotar", "brioso", "andar", "quieto"];
   return relativa < Math.sqrt(a * t) ? ["andar", "trotar", "quieto"] : ["trotar", "andar", "quieto"];
 }
 
@@ -132,30 +146,101 @@ export function elegirCercanos(yo: { x: number; z: number } | null, otros: { id:
   return new Set(orden.slice(0, plazas).map((o) => o.id));
 }
 
-/** Smoothed horizontal speed and facing from position deltas (per avatar). */
-export type Marcha = { x: number; z: number; vx: number; vz: number; velocidad: number; rumbo: number; listo: boolean };
-export const nuevaMarcha = (): Marcha => ({ x: 0, z: 0, vx: 0, vz: 0, velocidad: 0, rumbo: 0, listo: false });
-const TAU_VELOCIDAD = 0.15, TAU_GIRO = 0.12;
+/** Smoothed horizontal speed and facing from position deltas (per avatar).
+ * `vx`/`vz` = the last real direction of travel (unit vector, kept while standing); `objetivo` = the speed the body really has
+ * now (m/s, 0 once it stood still for `PARADA_S`); `quietoS` = time since the position last changed. */
+export type Marcha = { x: number; z: number; vx: number; vz: number; velocidad: number; rumbo: number; listo: boolean; objetivo: number; quietoS: number;
+  /** seconds left of the hold after a reversal: the speed does not fall (see GIRO_RETIENE_S) */ giroS: number };
+export const nuevaMarcha = (): Marcha => ({ x: 0, z: 0, vx: 0, vz: 0, velocidad: 0, rumbo: 0, listo: false, objetivo: 0, quietoS: 0, giroS: 0 });
+/** Turning towards the direction of travel; the speed rises with SUBE_S and falls with BAJA_S (a body that stops must not keep walking). */
+const SUBE_S = 0.12, BAJA_S = 0.04;
+/** While a key or the stick is held the speed falls this slowly: a reversal passes through a stopped tick (the speed really dips for ~0.1 s), and a gait that
+ * followed the dip dropped to the stroll and back (two clip changes). Letting go is not affected: it falls with `BAJA_S` as before. */
+const BAJA_AGARRADO_S = 0.2;
+/** The body faces where it goes: within TAU_GIRO of a change of direction (90 % in 2.3 × this, ~0.08 s; was 0.12 s: 0.3 s to face a turn), never faster than
+ * GIRO_MAX_RAD_S (~1260°/s, so a half turn takes ~0.14 s and no frame swings it more than ~21°: quick, never a snap). */
+export const TAU_GIRO = 0.035, GIRO_MAX_RAD_S = 22;
+/** The position of the body changes in steps (the simulation runs at 20 Hz): a pause shorter than this is the gap between two steps, not a stop.
+ * Yourself: your own body is drawn blended between two ticks, so it moves every frame until it really stops. While you hold a direction a pause can
+ * still be the body turning round through zero speed (a tick or two without moving), so it waits `yoMandando` (as before); once you let go, a couple
+ * of frames of stillness is a stop (`yo`: the legs no longer run on ~0.15 s after the body). Others (their positions arrive in network steps): a bit over a network update. */
+export const PARADA_S = { yo: 0.04, yoMandando: 0.09, otros: 0.16 } as const;
+/** A change of position below this (m) is rounding, not movement; above `SALTO_MS` (m/s) it is a teleport, not a run. */
+const MOVIMIENTO_MIN_M = 1e-4, SALTO_MS = 40;
+/** A direction reversal (A right after D) passes through a dip: the body stops for a tick and takes two to be back at speed (the simulation's own push). A gait that
+ * followed the dip dropped to the stroll and back within 0.2 s (two clip changes); the speed is held for this long after a reversal from at least `GIRO_RETIENE_MS` (the
+ * legs of a person turning round do not stop). It never holds a stop: once nothing moves any more the speed falls as usual. */
+export const GIRO_RETIENE_S = 0.25, GIRO_RETIENE_MS = 1;
 
-/** Feed a new position after `dt` seconds. Facing turns towards the direction of movement while moving. */
-export function seguir(m: Marcha, x: number, z: number, dt: number): Marcha {
+/**
+ * Feed a new position after `dt` seconds. The speed is the distance of each step over the time since the last step (so a body
+ * drawn in 20 Hz steps still reads 3 m/s at 60 fps), it falls fast once the steps stop (`esperaS`), and a turn round keeps
+ * its speed (the direction is taken from the last step, not from a smoothed velocity that passes through zero). Facing turns
+ * towards the direction of travel while moving.
+ */
+export function seguir(m: Marcha, x: number, z: number, dt: number, esperaS: number = PARADA_S.otros, agarrado = false): Marcha {
   if (!m.listo || dt <= 0 || dt > 1) { // first sample, or a long pause (tab hidden): no speed from a jump in time
-    m.x = x; m.z = z; m.listo = true; if (dt > 1) { m.vx = 0; m.vz = 0; m.velocidad = 0; } return m;
+    m.x = x; m.z = z; m.listo = true; if (dt > 1) { m.vx = 0; m.vz = 0; m.velocidad = 0; m.objetivo = 0; m.quietoS = 0; } return m;
   }
-  const k = 1 - Math.exp(-dt / TAU_VELOCIDAD);
-  m.vx += ((x - m.x) / dt - m.vx) * k;
-  m.vz += ((z - m.z) / dt - m.vz) * k;
+  const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz);
   m.x = x; m.z = z;
-  m.velocidad = Math.hypot(m.vx, m.vz);
-  if (m.velocidad >= QUIETO_MS) m.rumbo = girarHacia(m.rumbo, Math.atan2(m.vx, m.vz), dt, TAU_GIRO);
+  m.quietoS += dt;
+  if (d > MOVIMIENTO_MIN_M) {
+    const v = d / Math.min(m.quietoS, 0.15); // distance of this step over the time since the last one (at most one slow network update)
+    m.quietoS = 0;
+    if (v > SALTO_MS) { m.objetivo = 0; m.velocidad = 0; } // a teleport: no burst of speed, no turn
+    else {
+      if (m.velocidad >= GIRO_RETIENE_MS && m.vx * dx + m.vz * dz < -0.5 * d) m.giroS = GIRO_RETIENE_S; // a reversal of at least 120°
+      m.objetivo = v; m.vx = dx / d; m.vz = dz / d;
+    }
+  } else if (m.quietoS > esperaS) { m.objetivo = 0; m.giroS = 0; }
+  m.giroS = Math.max(0, m.giroS - dt);
+  if (m.giroS > 0 && m.objetivo > 0 && m.objetivo < m.velocidad) m.objetivo = m.velocidad; // held through the dip, not through a stop
+  const tau = m.objetivo >= m.velocidad ? SUBE_S : agarrado && m.quietoS < 0.25 ? BAJA_AGARRADO_S : BAJA_S;
+  m.velocidad += (m.objetivo - m.velocidad) * (1 - Math.exp(-dt / tau));
+  if (m.velocidad < 0.005) m.velocidad = 0;
+  if (m.objetivo > 0 && (m.vx !== 0 || m.vz !== 0)) m.rumbo = girarHacia(m.rumbo, Math.atan2(m.vx, m.vz), dt, TAU_GIRO, GIRO_MAX_RAD_S);
   return m;
 }
 
-/** Turn `actual` towards `objetivo` (radians, shortest way) with time constant `tau`. */
-export function girarHacia(actual: number, objetivo: number, dt: number, tau: number): number {
+// ---- the air: a second jump, and landing (client only; the simulation is not asked) ----
+/** An ordinary jump (sim JUMP_V) peaks about 1.5 m over where it started: a body still rising above this is in a second jump. */
+export const ALTURA_SALTO_M = 1.62;
+/** What the page keeps of one body's flight: where it last stood (`suelo`), its smoothed vertical speed, and whether it already flipped. */
+export type Vuelo = { y: number; suelo: number; vy: number; quietoS: number; listo: boolean; volteretaDesde: number | null };
+export const nuevoVuelo = (): Vuelo => ({ y: 0, suelo: 0, vy: 0, quietoS: 0, listo: false, volteretaDesde: null });
+/**
+ * Feed the body's height (m) after `dt` seconds, `enAire` = the policy's «in the air». True on the one frame a second jump is
+ * recognised: still rising (the sign of the vertical speed cannot be fooled by the 20 Hz steps) and higher over where the flight
+ * began than an ordinary jump goes. A fall from a roof never counts (it does not rise); a jump from a roof does not either (it is
+ * measured from the roof). Rests on the ground: the next flight starts clean.
+ */
+export function seguirVuelo(v: Vuelo, y: number, dt: number, enAire: boolean): boolean {
+  if (!v.listo || dt <= 0 || dt > 1) { v.y = y; v.suelo = y; v.listo = true; v.vy = 0; v.quietoS = 0; v.volteretaDesde = null; return false; }
+  const dy = y - v.y; v.y = y; v.quietoS += dt;
+  if (!enAire) { v.suelo = y; v.vy = 0; v.quietoS = 0; v.volteretaDesde = null; return false; }
+  if (Math.abs(dy) > 1e-4) {
+    const vy = dy / Math.min(v.quietoS, 0.15); v.quietoS = 0;
+    v.vy += (vy - v.vy) * (1 - Math.exp(-Math.min(dt, 0.1) / 0.06));
+  }
+  if (v.volteretaDesde === null && v.vy > 1 && y - v.suelo > ALTURA_SALTO_M) { v.volteretaDesde = 0; return true; }
+  return false;
+}
+/** Playback rate of the flip clip so it lasts about as long as the second jump is in the air (s). */
+export const ritmoVoltereta = (duracionClip: number, aireS = 1.05): number => (duracionClip > 0 ? Math.min(2.5, Math.max(1, duracionClip / aireS)) : 1);
+/** The squat when a body lands without running on (s), and the speed (m/s) above which it just runs on. */
+export const ATERRIZAJE_S = 0.16, ATERRIZAJE_SIN_CARRERA_MS = 2.5;
+/** Crossfade into the jump pose (s): quicker than a normal change, so the take-off reads at once. */
+export const FUNDIDO_SALTO_S = 0.08;
+
+/** Turn `actual` towards `objetivo` (radians, shortest way) with time constant `tau`, by at most `maxRad` radians a second when given. */
+export function girarHacia(actual: number, objetivo: number, dt: number, tau: number, maxRad = Infinity): number {
   let d = objetivo - actual;
   d = Math.atan2(Math.sin(d), Math.cos(d));
-  return actual + d * (1 - Math.exp(-dt / tau));
+  let paso = d * (1 - Math.exp(-dt / tau));
+  const tope = maxRad * Math.max(0, dt);
+  if (paso > tope) paso = tope; else if (paso < -tope) paso = -tope;
+  return actual + paso;
 }
 
 /**
@@ -251,3 +336,56 @@ export function suavizarApoyo(actual: number, meta: number, dt: number): number 
   if (Math.abs(d) < 0.0005) return meta;
   return actual + d * (1 - Math.exp(-APOYO_RITMO * Math.max(0, dt)));
 }
+
+// Walking polish (live QA, 4-12: «va por la luna, a saltitos», «los brazos más pegados», «mueve la cabeza como un niño saltando a la
+// comba», «se entierra»). The house loops are a stroll (andar, ≈ 0.7 m/s) and a long-striding jog (trotar, hips rise and fall 24 cm per step);
+// the walk is 1.6 m/s and the run 6 m/s, and what lies between (a start, a stop, half a stick) is a blend of the loops (marcha-mezcla.ts). Where the jog is
+// still drawn (the top of a walk, the way to a run) its bounce is tamed; the arms are held in, the head is steadied and the soles are kept out of the
+// ground, and the body leans a few degrees into a start, a stop and a turn. Everything is a constant here, nothing per avatar.
+/** The clips that are a gait (the polish below applies to them only; a wave, a dance or a sit is left exactly as authored). */
+export const esMarcha = (clip: string | undefined): boolean => clip === "andar" || clip === "brioso" || clip === "trotar" || clip === "correr";
+/** Share of the jog's vertical bounce that is kept below `REBOTE_LENTO_MS` (0 = the hips glide, 1 = as authored). The step stays planted: the bounce is
+ * squeezed towards the clip's lowest hips (where the foot is on the ground), never away from it. Full bounce again from `REBOTE_RAPIDO_MS` (a run). */
+export const REBOTE_LENTO = 0.3, REBOTE_LENTO_MS = 3.5, REBOTE_RAPIDO_MS = 5.5;
+export function reboteDe(clip: string | undefined, velocidad: number, reducido = false): number {
+  let k = 1;
+  if (clip === "trotar") {
+    const t = Math.min(1, Math.max(0, (velocidad - REBOTE_LENTO_MS) / (REBOTE_RAPIDO_MS - REBOTE_LENTO_MS)));
+    k = REBOTE_LENTO + (1 - REBOTE_LENTO) * t;
+  } else if (clip === "andar" || clip === "brioso") k = REBOTE_ANDAR;
+  else if (clip === "correr") k = REBOTE_CORRER;
+  else return 1;
+  return reducido ? k * 0.5 : k;
+}
+/** The same for the walk and the sprint loops (head bounce measured in the world: the walk 8.8 cm and the sprint 16 cm, asked ≤ 6 cm both): a walk keeps
+ * this share of its hips bounce, a sprint this one. */
+export const REBOTE_ANDAR = 0.35, REBOTE_CORRER = 0.2;
+/** How far the upper arms are pulled in towards the body while walking (rad ≈ 15°; asked 8–15°). */
+export const BRAZOS_PEGADOS_RAD = 0.26;
+/** Head and neck: how much of the clip's own quick turning is replaced by its slow average (0 = as authored, 1 = frozen), and that average's time constant (s). */
+export const CABEZA_QUIETA = 0.65, CABEZA_TAU_S = 0.25;
+/** The body leans into a start and back into a stop (pitch) and into a turn (roll): at most this many radians (≈ 5° and ≈ 5°), reached at the sim's own
+ * acceleration (`INCLINAR_ACEL`, m/s²) and at a turn of `LADEAR_GIRO_MS` (rad/s × m/s), smoothed with `INCLINAR_TAU_S`. Off with reduced motion. */
+export const INCLINAR_MAX_RAD = 0.09, LADEAR_MAX_RAD = 0.09, INCLINAR_ACEL = 20, LADEAR_GIRO_MS = 12, INCLINAR_TAU_S = 0.15;
+const acotar1 = (x: number): number => (x < -1 ? -1 : x > 1 ? 1 : x);
+/** The pitch (rad, positive = forward) the body wants while its speed changes by `acel` m/s². */
+export const inclinarMeta = (acel: number, reducido = false): number => (reducido || !Number.isFinite(acel) ? 0 : acotar1(acel / INCLINAR_ACEL) * INCLINAR_MAX_RAD);
+/** The roll (rad, positive = to the body's left) the body wants while it turns left at `giro` rad/s (positive = left) at `velocidad` m/s: into the turn. */
+export const ladearMeta = (giro: number, velocidad: number, reducido = false): number => (reducido || !Number.isFinite(giro) ? 0 : acotar1((giro * velocidad) / LADEAR_GIRO_MS) * LADEAR_MAX_RAD);
+/** How fast the polish fades in and out when the gait starts or stops (1/s): no pop at the crossfade. */
+export const MARCHA_RITMO = 8;
+/** The most the soles are lifted to keep them out of the ground (m), how fast the lift grows when a sole sinks and how fast it relaxes (1/s). */
+export const SUELA_MAX_M = 0.12, SUELA_SUBE = 120, SUELA_BAJA = 10;
+/** While a gait plays, the lift relaxes this slowly (1/s): it rides on the deepest sink of the stride instead of following each step up and down
+ * (that follow was itself a bounce of the whole body, ~10 cm at a run). */
+export const SUELA_BAJA_MARCHA = 0.6;
+/** Metres to lift the body so the lowest sole point (`suela`, over the avatar's own root; negative = below the ground) is not under the ground. */
+export function levantarSuela(actual: number, suela: number, dt: number, baja = SUELA_BAJA): number {
+  const meta = Number.isFinite(suela) ? Math.min(SUELA_MAX_M, Math.max(0, -suela)) : 0;
+  const d = meta - actual;
+  if (Math.abs(d) < 0.0005) return meta;
+  return actual + d * (1 - Math.exp(-(d > 0 ? SUELA_SUBE : baja) * Math.max(0, dt)));
+}
+/** One frame of an exponential approach (1/s `ritmo`), frame-rate independent. */
+export const acercarA = (actual: number, meta: number, dt: number, ritmo: number): number =>
+  Math.abs(meta - actual) < 0.001 ? meta : actual + (meta - actual) * (1 - Math.exp(-ritmo * Math.max(0, dt)));

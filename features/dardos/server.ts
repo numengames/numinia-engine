@@ -87,7 +87,7 @@ export function aterrizaje(x: number, y: number, fuerza: number, u: [number, num
   const abre = TEMBLOR + e * (d > 0 ? ABRE_FUERTE : ABRE_FLOJO);
   const ang = u[0] * Math.PI * 2, mag = abre * Math.sqrt(u[1]); // uniform over the disc
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  return { x: r3(Math.max(-3, Math.min(3, x + Math.cos(ang) * mag))), y: r3(Math.max(-3, Math.min(3, y + vertical + Math.sin(ang) * mag))) };
+  return { x: r3(Math.max(-6, Math.min(6, x + Math.cos(ang) * mag))), y: r3(Math.max(-6, Math.min(6, y + vertical + Math.sin(ang) * mag))) };
 }
 /** A board without its own rumbo faces the plaza's centre (the origin), so you throw from the square. Degrees. */
 export const rumboHaciaElCentro = (x: number, z: number): number => (Math.hypot(x, z) < 1 ? 0 : Math.round((Math.atan2(-x, -z) * 180) / Math.PI * 10) / 10);
@@ -320,7 +320,7 @@ export const crearDardos = (opts: { sitios?: Sitio[] } = {}) => serverPart(dardo
     const P = idDuelo ? partidas.get(idDuelo) : undefined;
     if (P) { P.puntos[P.jug.indexOf(e)] += r.puntos; P.ultimo = tick; }
     // the thrower always hears their own dart (a remote one is far from the board), and in a duel so does the rival
-    difundir("dardo", { quien: e, sitio: id, numero: n, x: cae.x, y: cae.y, sector: r.sector, anillo: r.anillo, multiplicador: r.multiplicador, puntos: r.puntos, tirada: t.puntos, texto: textoDe(r) }, s, P ? jugadoresDe(P) : [e]);
+    difundir("dardo", { quien: e, sitio: id, numero: n, x: cae.x, y: cae.y, sector: r.sector, anillo: r.anillo, multiplicador: r.multiplicador, puntos: r.puntos, tirada: t.puntos, texto: textoDe(r), sx: s.x, sz: s.z }, s, P ? jugadoresDe(P) : [e]);
     if (n >= DARDOS_TURNO) terminar(e);
     if (!P) return;
     if (n < DARDOS_TURNO) return emitirDuelo(P);

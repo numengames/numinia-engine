@@ -31,6 +31,7 @@ Se detecta por capacidad, nunca por nombre de navegador.
 | Memoria con 1.000 conectados | 169 MB (15-10): **no cuadra** con lo que ya ocupa en vacío; hay que volver a medirlo | **sin informe guardado** |
 | Conectar 500 bots | ~0,4 s (15-10) | **sin informe guardado** |
 | Personas por instancia, un hilo | PC de desarrollo: 100 medidas el 18-10 con `tools/swarm.sh` (tick p99 3,3–4,2 ms; informes guardados fuera del repo, en la carpeta de la ola 1 de rendimiento); 1.000 el 15-10 **sin informe guardado**. VPS-1 ~500, VPS-2 ~1.000 | medido hasta 100; 1.000 sin informe; VPS estimado |
+| Conexiones por dirección de red (O4a) | **20** a la vez por dirección (`connections_per_ip` en `limits.json`); `MOTOR_MAX_CONN_IP=<n>` lo cambia, `0` lo quita. Pasado el tope, la puerta se cierra con el código **4006** y el motivo «too many connections from your address (max N): close other tabs or devices, or raise MOTOR_MAX_CONN_IP»; la página lo dice en su idioma y `/metrics` cuenta `rechazadasIp` (`result="rejected_ip"` en `/metrics.prom`). Detrás de un proxy: la dirección es la última de `X-Forwarded-For` si el socket es local o si `MOTOR_PROXY_CONFIABLE=si`; un socket local sin esa cabecera (desarrollo, bots, pruebas) no cuenta; IPv6 cuenta por /64 | **ajuste** del código (`packages/server/src/tope-ip.ts`); `test/tope-ip.test.ts` prueba que se cierra, nadie ha medido cuántas personas comparten una dirección |
 | Voz por cercanía (relé WebSocket, U10 + M17 trozo 1) | 30 m y área de interés; como mucho 8 voces por oyente (`voz_tope`); el escenario llega a todos. Ancho de banda de bajada por oyente (Opus 32 kbit/s, 86 B/trama con cabecera): **34,4 kbit/s por voz**, 8 voces = **275,2 kbit/s** como máximo (12 hablantes sin tope serían 412,8); una voz de escenario, 34,4 | medido (`test/voz.test.ts`, 30-10) |
 | Voz por cercanía (LiveKit, M17 trozo 2) | 230 suscripciones por núcleo | estimado (LiveKit) |
 
@@ -92,10 +93,28 @@ Cada función (gestos, y las que vengan) vive en `features/<id>/` y entra por el
 | Ritmo por defecto de cada intento | 4 por segundo y jugador, ráfaga de 8 (cada intento puede declarar el suyo) |
 | Intentos en espera por jugador | 32 por tick; el resto se tira y se cuenta |
 | Alcance por defecto de un evento «cerca» | 32 m |
+| Chat cercano en multitud (J3b) | cada oyente recibe como mucho **4 líneas por segundo** (`CERCA_TOPE`, ventana de 20 ticks), las de quienes están más cerca; la propia vuelve al momento. Con 200 hablando a la vez a menos de 20 m, el peor cliente recibe 495 B de chat en la ventana (sin tope: 20.200 B). **Medido** (`test/chat.test.ts`, «crowd (J3b)») |
 | Campo de texto | hasta 512 bytes |
 | Petición a una ruta de función (POST) | hasta 4 KB |
 | Estado compartido | sin sitio, a todos; con sitio (`at`), solo a quien está cerca (J9); se guarda si se declara (S4) |
 | Coste si no hay funciones | ninguno: no viaja ningún mensaje nuevo y los de antes no cambian |
+
+### Estado derribado y muerte segura (Y45, Y46, Y47, Y45b)
+
+Caer no es morir (pieza `derribado`, `docs/extender/derribado.md`). Apagada, no cuesta nada y la caída es la de siempre. Todo son **ajustes** (constantes de
+`features/derribado/feature.ts` y del fichero del mundo) que comprueban `test/derribado.test.ts` y `test/derribado-pagina.test.ts`:
+
+| Dato | Valor |
+|---|---|
+| Interruptor | fila «Estado derribado» en Entorno (quien dirige o manda); se guarda en `entorno/derribado.json` (`activa`). Sin fichero, apagada |
+| Quién cae | la persona a la que la criatura quita toda la vida, y la golpeada en PVP hasta Aletargado (la misma pieza; sin ella, 5 s y 10 s como antes) |
+| Tiempo derribado | 30 s por defecto; el mundo lo fija entre 5 y 120 s (`tiempoS`) |
+| Alcance de quien levanta | 2,5 m (más la holgura de interacción); «E», el botón «Levantar» (el derribado más cercano a su alcance) o `levantar` de un agente |
+| Qué se avisa y a quién | a 40 m: cae, ayuda, levanta, reaparece; a la persona: «Estás derribado» |
+| Llamar a ayuda | una vez cada 5 s por persona |
+| `muerteSegura` | `true` por defecto: **no se pierde nada** al caer ni al reaparecer (Y49). `false` solo lo declara (la tarjeta y el aviso lo dicen): el motor no quita nada, así que lo que un mundo pierda lo implementa y lo cuenta en su propia ficha |
+| Punto de reaparición | `reaparicion { x, y?, z }` en `derribado.json`; sin él, el último punto seguro |
+| Coste sin derribados | ninguno: el gancho del tic sale a la primera línea; la huella de la simulación no cambia |
 
 ## Objetos del mundo (H1, paridad con Hyperfy2)
 
@@ -176,6 +195,7 @@ en Quest entra en todo.
 | Descarga por zona | ≤ 60 MB | ≤ 40 MB | ≤ 30 MB | ≤ 15 MB |
 | Hasta poder jugar | ≤ 15 MB | ≤ 12 MB | ≤ 10 MB | ≤ 6 MB |
 | fps objetivo | 60 | 72 | 30 | 30 |
+| Imagen en una sesión XR: escala mínima por lado (regulador XR, `xr_viewport_scale_min`, igual en todos) | ≥ 0,6 | ≥ 0,6 | ≥ 0,6 | ≥ 0,6 |
 
 ## Ajustes (N2)
 

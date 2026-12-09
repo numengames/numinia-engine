@@ -13,7 +13,7 @@ import type { Atmosfera } from "../entorno.ts";
 import { alturaBase, SEMILLA_BASE_DEFECTO } from "../../../relieve/src/espacio-base.ts";
 import { ocultarSuelo, ocultarHitosCompartido, ponerAtmosfera } from "../suelo-compartido.ts";
 import { atmosferaEspacioBase } from "./atmosfera.ts";
-import { construirMalla, LLAMADAS } from "./malla.ts";
+import { alturaDibujada, construirMalla, LLAMADAS } from "./malla.ts";
 import type { Malla } from "./malla.ts";
 import { crearMaterialBase, crearMaterialPuntos, crearMaterialRelleno } from "./material.ts";
 
@@ -116,6 +116,8 @@ export function crearEspacioBase(h: HEspacioBase) {
     get activa(): boolean { return real !== null; },
     /** The ground's height at a point (the very function the collision uses); null while off. For walking tests and photos. */
     alturaEn: (x: number, z: number): number | null => (real ? alturaBase(real.datos.semilla, x, z) : null),
+    /** The height of the ground AS DRAWN on this tier (malla.ts `alturaDibujada`); null while off. The avatars and the VR rig stand on it (avatares-politica `asentadoEn`). */
+    alturaDibujadaEn: (x: number, z: number): number | null => (real ? alturaDibujada(real.m, x, z) : null),
     get grupo(): THREE.Group | null { return real?.grupo ?? null; },
   };
 }

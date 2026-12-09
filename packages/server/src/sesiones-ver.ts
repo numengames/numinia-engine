@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 type Rec = Record<string, any>;
-export type Fila = { sesion: string; inicio: string; duracionS: number | null; entrada: Rec | null; pulsos: Rec[]; xr: Rec[]; errores: Rec[]; sale: Rec | null };
+export type Fila = { sesion: string; inicio: string; duracionS: number | null; entrada: Rec | null; pulsos: Rec[]; xr: Rec[]; errores: Rec[]; avisos?: Rec[]; sale: Rec | null };
 
 /** Group JSONL lines into sessions, oldest first. Bad lines are skipped. */
 export function agrupar(lines: string[]): Fila[] {
@@ -19,6 +19,7 @@ export function agrupar(lines: string[]): Fila[] {
     else if (r.k === "pulso") f.pulsos.push(r);
     else if (r.k === "xr") f.xr.push(r);
     else if (r.k === "error") f.errores.push(r);
+    else if (r.k === "aviso") (f.avisos ??= []).push(r);
     else if (r.k === "sale") { f.sale = r; f.duracionS = Number(r.duracionS ?? 0); }
   }
   return [...by.values()].sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -46,6 +47,8 @@ export function describir(f: Fila): string {
     `  batería: ${batIni === undefined ? "el navegador no la da" : `${Math.round(batIni * 100)} % → ${batFin === undefined ? "?" : Math.round(batFin * 100)} %`} · preferencias: ${[e.preferencias?.menosMovimiento && "menos movimiento", e.preferencias?.masContraste && "más contraste", e.preferencias?.oscuro && "oscuro"].filter(Boolean).join(", ") || "ninguna"}`,
   ];
   if (f.errores.length) lines.push(`  errores (${f.errores.length}): ${f.errores.slice(0, 3).map((x) => `${x.mensaje} @ ${x.donde}`).join(" | ")}`);
+  if (f.errores.some((x) => x.pila)) lines.push(`  pila del primero: ${String(f.errores.find((x) => x.pila)!.pila).split("\n").slice(0, 3).join(" ← ")}`);
+  if (f.avisos?.length) lines.push(`  avisos (${f.avisos.length}): ${f.avisos.slice(0, 3).map((x) => String(x.mensaje).slice(0, 120)).join(" | ")}`);
   const b5 = tirones(p);
   if (b5) lines.push(...b5);
   return lines.join("\n");

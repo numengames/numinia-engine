@@ -12,6 +12,7 @@ in effect from it. Pure module: tests build their own with `crearTeclas(new Map-
 | V | microphone, hold to talk (Settings: press to toggle) | | Tab | people |
 | Ctrl+H | hide / show the whole interface | | M J N O P K G H U ` | unchanged |
 
+- **T** opens the nearby list (V4, `extender/lista-de-cercanos.md`); the builder keeps T while building.
 - **Default / Yours.** A player's choice is saved per browser (`numinia.teclas`); empty = the default. A key somebody else
   has says who and asks swap or cancel (`asignar` refuses, `intercambiar` swaps); «Reset all» empties Yours.
 - **Adding an action:** add a row to `ACCIONES` (a test fails if two actions share a default key), call `teclas.es` in the

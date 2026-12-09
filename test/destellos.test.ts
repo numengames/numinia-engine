@@ -1,7 +1,8 @@
 // V7 flash limiter: pure, injected clock; never more than 3 flashes start in any one-second window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { crearLimitadorDestellos, DESTELLOS_POR_S_MAX, VENTANA_MS } from "../packages/feature/src/destellos.ts";
+import { crearLimitadorDestellos, destellosDePantalla, DESTELLOS_POR_S_MAX, VENTANA_MS } from "../packages/feature/src/destellos.ts";
+import { crearPeso } from "../features/lucha/peso.ts";
 
 test("destellos: the rule is WCAG 2.3.1 (3 per second)", () => {
   assert.equal(DESTELLOS_POR_S_MAX, 3);
@@ -60,4 +61,24 @@ test("destellos: two askers sharing one limiter cannot add up past 3 per second"
   let n = 0;
   for (let i = 0; i < 20; i++) { t.now = i * 30; if (l.pedir()) n++; if (l.pedir()) n++; }   // two features asking at once
   assert.equal(n, 3);
+});
+
+test("destellosDePantalla: one limiter per page, the same object for every asker", () => {
+  assert.equal(destellosDePantalla(), destellosDePantalla());
+});
+
+test("a blow and another asker that share one limiter never add up to more than 3 flashes a second", () => {
+  const t = { now: 0 };
+  const compartido = crearLimitadorDestellos(() => t.now);
+  const peso = crearPeso({ reducido: () => false, reloj: () => t.now, limitador: compartido });
+  let ok = 0;
+  for (let i = 0; i < 20; i++) { t.now = i * 20; if (i % 2 === 0 ? peso.destello() : compartido.pedir()) ok++; } // 400 ms: blows and, say, a photo, alternating
+  assert.equal(ok, DESTELLOS_POR_S_MAX);
+});
+
+test("a blow with «reduce motion» on asks the limiter for nothing (it is not counted)", () => {
+  const compartido = crearLimitadorDestellos(() => 0);
+  const peso = crearPeso({ reducido: () => true, limitador: compartido });
+  for (let i = 0; i < 10; i++) assert.equal(peso.destello(), false);
+  assert.equal(compartido.enVentana(), 0);
 });

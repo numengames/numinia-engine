@@ -57,13 +57,15 @@ export function envolverDuelo(j: DianaAR, o: OpcionesDuelo): DianaDueloAR {
   const textura = new THREE.CanvasTexture(lienzo); textura.colorSpace = THREE.SRGBColorSpace;
   const ancho = 0.64, alto = ancho * (PANEL_PX.h / PANEL_PX.w);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshBasicMaterial({ map: textura, transparent: true }));
-  panel.position.set(0, RADIO_M * PINTADA + 0.04 + alto / 2, 0.03); panel.visible = false; diana.add(panel);
+  // on the machine's display, over the board (dardos.ts `pantalla`, RC * 1.85 up): the two players' scoreboard
+  panel.position.set(0, RADIO_M * PINTADA * 1.85, 0.004); panel.visible = false; diana.add(panel);
   let pie = "", actual: Panel | null = null;
   const refrescar = (): void => {
     const d = o.duelo(), libre = d ? null : o.unirse?.() ?? null; // in no match (never sat, or the result went): a free remote board offers the seat
     const p = !d && libre ? panelUnirse(libre) : panelDe(d, o.rondas());
     actual = p; pie = p.pie; pintarPanel(ctx, p, true); textura.needsUpdate = true;
     panel.visible = (o.activo() || p.boton === "unirse") && p.fase !== "nada";
+    j.pantallaVisible?.(!panel.visible); // the duel's scoreboard takes the machine's display place
   };
 
   // ---- the rival's darts: fly in, then stick (the board's own mesh takes over) ----
@@ -93,7 +95,7 @@ export function envolverDuelo(j: DianaAR, o: OpcionesDuelo): DianaDueloAR {
     ...j,
     refrescar,
     pulsar(rayo, cam) {
-      if (j.estado().fase === "colocada" && sobreBoton(rayo, cam)) { traguePulsacion = true; apretar(); return; } // the button, not a throw
+      if (j.estado().fase === "colocada" && sobreBoton(rayo ?? undefined, cam)) { traguePulsacion = true; apretar(); return; } // the button, not a throw
       if (j.estado().fase === "colocada" && !puedeLanzar(o.duelo(), o.activo())) return; // not my turn: no power bar
       j.pulsar(rayo, cam);
     },

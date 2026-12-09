@@ -42,7 +42,7 @@ export const derribado = defineFeature({
     radius: 64,
   },
   intents: {
-    levantar: { describe: "Levantar a un compañero derribado (cosa = su clave `d:<entidad>`). Hay que estar a 2,5 m y no estar derribado tú. No pide objeto ni cuesta nada: el derribado se pone en pie donde está.", spoken: "levantar a un compañero", fields: { cosa: ID }, rate: { perSecond: 2, burst: 4 } },
+    levantar: { describe: "Levantar a un compañero derribado (cosa = su clave `d:<entidad>`; vacío = el derribado más cercano a tu alcance, para el botón). Hay que estar a 2,5 m y no estar derribado tú. No pide objeto ni cuesta nada: el derribado se pone en pie donde está.", spoken: "levantar a un compañero", fields: { cosa: ID }, rate: { perSecond: 2, burst: 4 } },
     pedirAyuda: { describe: "Estando derribado: pedir ayuda. A quien está a 40 m le llega un aviso con tu nombre. Una vez cada 5 s.", spoken: "pedir ayuda", fields: {}, rate: { perSecond: 1, burst: 2 } },
     rendirse: { describe: "Estando derribado: no esperar más y volver ya al punto de reaparición del mundo. No pierdes nada.", spoken: "volver al punto de reaparición", fields: {}, rate: { perSecond: 1, burst: 2 } },
     encender: { describe: "Encender o apagar el estado derribado del mundo (activa = true/false). Solo quien dirige aquí (rol, /dueño o llevando el báculo) o quien manda. Apagarlo pone en pie a quien esté derribado.", spoken: "encender o apagar el estado derribado", fields: { activa: { kind: "bool" } }, rate: { perSecond: 1, burst: 6 } },
@@ -54,6 +54,7 @@ export const derribado = defineFeature({
     levanta: { describe: "Un compañero (por) ha levantado a quien estaba derribado (quien). A quien está a 40 m.", fields: { quien: QUIEN, por: QUIEN }, announce: { text: "Levantan a un compañero.", sound: "magia", importance: 2 } },
     reaparece: { describe: "Quien estaba derribado (quien) vuelve al punto de reaparición del mundo, por tiempo o porque se rindió, con todo lo suyo intacto. A quien está a 40 m del sitio donde estaba y a la propia persona.", fields: { quien: QUIEN, seguro: { kind: "bool", default: true } }, announce: { text: "Alguien reaparece en el punto de reaparición.", sound: "aviso", importance: 1 } },
     rechazado: { describe: "No se hizo, y por qué (lejos, no hay nadie derribado ahí, estás derribado, pieza apagada…).", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "error", importance: 1 } },
+    encendido: { describe: "To everyone (on joining and whenever it changes): whether the downed state is on in this world; the page uses it for the Entorno switch.", fields: { activa: { kind: "bool" } }, announce: "silent" },
     permiso: { describe: "A ti solo: si puedes encender y apagar piezas del mundo (quien dirige o manda). Con eso la página muestra o no su interruptor.", fields: { encender: { kind: "bool" } }, announce: "silent" },
   },
 });

@@ -1,7 +1,7 @@
 // instance: the authoritative server loop, wired to clients through the Transport interface.
 // The same code runs over in-memory loopback (tests, headless runs) and over WebSocket (server).
 import { rngNext, fxToFloat, fx, FX_ONE } from "../../core/src/index.ts";
-import { createSim, setMovimiento, spawnAvatar, step, stateHash, setSolids, solidsFrom, sitioLibre, onFloor, rayBvh, setMesh, groundHeight, PISO_SIN_SUELO, sinSueloDelEstado, SUELO_MINIMO_SIN_SUELO, discoDelEstado, setDisco, SUELO_MINIMO_DISCO, BTN_JUMP, BTN_RUN, INPUT_STRIDE, ORDER_STRIDE, ORDER_PONER, ORDER_QUIETO, ORDER_EMPUJAR, ORDER_SENTAR, ORDER_VOLAR, QUIETO_MAX, MODO_SENTADO, getMotionExtra } from "../../sim/src/index.ts";
+import { createSim, setMovimiento, spawnAvatar, step, stateHash, setSolids, solidsFrom, contarSolidos, SOLIDS_MAX, sitioLibre, onFloor, rayBvh, setMesh, groundHeight, PISO_SIN_SUELO, sinSueloDelEstado, SUELO_MINIMO_SIN_SUELO, discoDelEstado, setDisco, SUELO_MINIMO_DISCO, BTN_JUMP, BTN_RUN, INPUT_STRIDE, ORDER_STRIDE, ORDER_PONER, ORDER_QUIETO, ORDER_EMPUJAR, ORDER_SENTAR, ORDER_VOLAR, QUIETO_MAX, MODO_SENTADO, getMotionExtra } from "../../sim/src/index.ts";
 import type { SimState, SpawnArea, Bvh } from "../../sim/src/index.ts";
 import { terrenoDelEstado, terrenoMalla, claveTerreno, combinarMallas, sueloMinimoTerreno } from "../../sim/src/terreno-malla.ts";
 import type { TerrenoMalla } from "../../sim/src/terreno-malla.ts";
@@ -22,6 +22,11 @@ import type { BienFirmable, FeatureStorage, ReciboLeido, ServerPart, RayHit, Ord
 
 /** t_9cb3f636: a mark of «put there on purpose» rides in this many ticks of snapshots (0.25 s at 20 Hz: two or three snapshots). */
 export const SALTO_TICKS = 5;
+/** BP1: a connection with more than this many bytes waiting in its socket's send buffer (`Transport.buffered()`) gets no snapshot this round
+ * (snapshots are unreliable and the newest wins: sending more would only queue more, in the server's memory, for a link that cannot take it). */
+export const SNAPSHOT_BUFFER_MAX = 64 * 1024;
+/** BP1: a connection that stays over the cap this long (ms, by the instance's clock) is cut with CIERRE_LENTO. */
+export const SNAPSHOT_STALL_MS = 10_000;
 
 export type InstanceOptions = {
   seed: number; capacity: number; k: number; snapshotEvery: number;
@@ -32,6 +37,12 @@ export type InstanceOptions = {
   onReport?: (entity: number, report: Record<string, unknown>) => void; // T1: how a player entered (server/sesiones.ts)
   storage?: FeatureStorage; // S4: where the features' saved state and stores live (server/datos.ts); none = memory only
   identitySign?: (text: string) => string; // I1: signs guest tokens; none = no identities (bots, bare tests)
+  /** BP1: send-buffer cap per connection (bytes) above which its snapshot is skipped; default SNAPSHOT_BUFFER_MAX. */
+  bufferMax?: number;
+  /** BP1: how long (ms) a connection may stay over `bufferMax` before the host is asked to cut it (`lento`); default SNAPSHOT_STALL_MS. */
+  atascoMs?: number;
+  /** BP1: this connection never drained for `atascoMs`: close it (the host closes its socket with CIERRE_LENTO; its close removes the avatar). None = it is only skipped. */
+  lento?: (entity: number) => void;
   reloj?: () => number;                    // t_9cb3f636: the clock the heartbeat is measured with (ms); default performance.now
   random?: () => number;                   // I1: randomness for new guest ids (the server passes crypto); default Math.random
   now?: () => number;                      // I1: the clock for token days; default Date.now
@@ -43,6 +54,9 @@ export type InstanceOptions = {
    * AI lives only while its pass is valid; the bridge sends a fresh one before it ends). Returns null = renewed, or why not
    * (counted, logged, the connection kept until its own pass ends). None = a late PASE is refused as always. */
   renovarPase?: (entity: number, pase: string) => string | null;
+  /** U1R: a person came back (a connection that said it is a reconnection, `connect`'s `reanuda`) and an older connection of the same identity is still here: the host
+   * closes that older socket (code CIERRE_REEMPLAZO). The avatar leaves when that socket's close arrives (`disconnect`), not here. */
+  reemplazar?: (entity: number) => void;
   activo?: (sha256: string, ext: string) => boolean; // H9: is /a/<sha256>.<ext> on this server (library or uploaded)? (api.activo)
   medidas?: (sha256: string, ext: string) => { ancho: number; alto: number } | null; // U12: a picture's pixels (api.medidas)
   trazoPuntos?: (sha256: string) => number | null; // J18b: points in a stroke file (api.trazoPuntos)
@@ -141,8 +155,12 @@ const EYE_HEIGHT = fx(1.6);
 type Conn = {
   entity: number; transport: Transport; viewer: Viewer;
   queue: { seq: number; mx: number; mz: number; buttons: number }[]; ack: number; dropped: number; bad: number;
+  saltados: number;                // BP1: snapshots skipped for this connection because its socket did not drain
+  cortada?: boolean;               // BP1: the host was already asked to cut it (once; its close takes a moment)
+  atasco?: number;                 // BP1: the clock (ms) when its send buffer first went over the cap and stayed there; unset = it drains
   latido?: { visto: number; oculta: boolean }; // t_9cb3f636: set when the page sends its first heartbeat (an AI, a bot or an older page never does: it is never called gone for silence)
   who?: Who; // I1: set once the page shows (or asks for) its guest token
+  reanuda?: boolean; // U1R: the page said this connection is the same person coming back after a drop
   invitado?: string; // H3b: the guest id behind a numinia.com person (the page's guest token still names it: uploads)
   pase?: string; // H3b: the world pass the page sent (PASE), held until its IDENTITY arrives, then handed to identificar and forgotten
   visible?: number[]; // J3: who its last snapshot carried (features ask with api.visible: names over heads)
@@ -194,6 +212,7 @@ export class Instance {
       ordenar: (e, orden) => this.ordenar(e, orden),
       leyendoNormas: (e) => this.leyendoNormas(e),
       hecho: opts.hecho,
+      enSuelo: (e) => !!this.byEntity[e] && !!this.sim.world.alive[e] && onFloor(this.sim, e),
       sentado: (e) => !!this.byEntity[e] && !!this.sim.world.alive[e] && getMotionExtra(this.sim, e).modo === MODO_SENTADO,
       vozBurbujas: (v) => { this.burbujas = v; },
     });
@@ -330,11 +349,11 @@ export class Instance {
   }
 
   /** A client arrives over any transport: spawn its avatar (in the world's spawn area, if it has one), say welcome, listen. */
-  connect(t: Transport, owner = this.conns.length, anfitrion?: string, enlace?: readonly string[]): number {
+  connect(t: Transport, owner = this.conns.length, anfitrion?: string, enlace?: readonly string[], reanuda = false): number {
     this.sincronizarTerreno(); // N5: the nature's hills must be in the mesh before the first avatar stands on them
     const entity = spawnAvatar(this.sim, owner, this.opts.aparicion ?? this.aparicionTerreno());
     if (this.terreno) this.sim.tf.cols.y[entity] = groundHeight(this.sim.tf.cols.x[entity], this.sim.tf.cols.z[entity], this.sim, fx(this.terreno.hmax + 1)); // N5: appear ON the terrain
-    const conn: Conn = { entity, transport: t, viewer: { entity, priority: new Float32Array(this.opts.capacity) }, queue: [], ack: 0, dropped: 0, bad: 0, anfitrion, ...(enlace?.length ? { enlace, visible: [] } : {}) };
+    const conn: Conn = { entity, transport: t, viewer: { entity, priority: new Float32Array(this.opts.capacity) }, queue: [], ack: 0, dropped: 0, bad: 0, saltados: 0, anfitrion, ...(reanuda ? { reanuda } : {}), ...(enlace?.length ? { enlace, visible: [] } : {}) };
     if (conn.enlace) this.ocultas.add(entity);
     t.onMessage((bytes) => {
       if (conn.latido) conn.latido.visto = this.reloj(); // anything it sends is a sign of life
@@ -431,8 +450,21 @@ export class Instance {
     const { acepto: _soloServidor, ...publico } = conn.who; // condiciones/w5: what the pass said about acceptances stays on the server
     conn.transport.send(encodeIdentity({ token: ok && !ok.renovar ? token : emitir(sign, id, day), ...publico }), true);
     this.features.identify(entity, conn.enlace);
+    if (conn.reanuda) this.soltarAnteriores(conn); // U1R: the same person came back: the older connection of this identity (a ghost, if its socket has not noticed yet) is let go
     if (this.opts.condiciones?.activa) conn.transport.send(encodeCondiciones(this.opts.condiciones.estado(conn.who, true)), true); // condiciones/c2: the offer, by itself, once identified
     if (this.cerrada(conn) && !conn.enlace) this.avisarLeyendo(conn, true); // condiciones/c5: and everybody else sees them inside a bubble (no one if they accepted before)
+  }
+
+  /** U1R: ask the host to close every OTHER connection of the same identity as `conn` (people only: an AI's second connection is handled by its own ticket rules;
+   * a visit by link has no avatar). Only a connection that SAID it is a reconnection gets here: two plain tabs of one browser still coexist, as ever. */
+  private soltarAnteriores(conn: Conn): void {
+    const id = conn.who?.id;
+    if (!id || conn.who?.ia || conn.enlace) return;
+    for (const c of [...this.conns]) { // a copy: a host that closes synchronously removes it from the list
+      if (c === conn || c.enlace || !c.who || c.who.ia || c.who.id !== id) continue;
+      this.opts.log?.(`[reconexión] ${id} volvió: se suelta su conexión anterior (entidad ${c.entity})`);
+      this.opts.reemplazar?.(c.entity);
+    }
   }
 
   /** condiciones/w4: the text of the conditions changed (a new version of the community's norms): offer it again, with its text, to everyone
@@ -492,6 +524,23 @@ export class Instance {
 
   private reloj(): number { return this.opts.reloj ? this.opts.reloj() : performance.now(); }
   private ultimoBarrido = -1;
+
+  /** BP1: snapshots not sent, in total since start, because the connection's socket was over the send-buffer cap. */
+  snapshotsSaltados = 0;
+  /** BP1: connections cut for never draining (the host closed them with CIERRE_LENTO). */
+  cortadosLentos = 0;
+  private porCortar: number[] = [];
+  /** BP1: does this connection's socket hold more than the cap? Counts the skipped snapshot, starts (or ends) its stall clock, and
+   * after `atascoMs` over the cap queues it to be cut. A transport that cannot say (`buffered` missing: bots, AIs over loopback) never stalls. */
+  private atascada(c: Conn): boolean {
+    const pendiente = c.transport.buffered?.() ?? 0;
+    if (pendiente <= (this.opts.bufferMax ?? SNAPSHOT_BUFFER_MAX)) { c.atasco = undefined; return false; }
+    c.saltados++; this.snapshotsSaltados++;
+    const ahora = this.reloj();
+    if (c.atasco === undefined) c.atasco = ahora;
+    else if (!c.cortada && ahora - c.atasco >= (this.opts.atascoMs ?? SNAPSHOT_STALL_MS)) { c.cortada = true; this.porCortar.push(c.entity); }
+    return true;
+  }
   /** t_9cb3f636: call a few times a second. Whoever sent heartbeats and then said nothing for `silencio` ms (`oculta`: for a page that
    * said it is in a background tab) is gone: its connection is dropped here (its avatar leaves) and its entity is returned so the
    * server can close the socket. If THIS call comes much later than the 250 ms it is made at (the server itself stalled) nobody is judged: the
@@ -555,7 +604,7 @@ export class Instance {
       inputs[o] = c.entity; inputs[o + 1] = m.mx; inputs[o + 2] = m.mz; inputs[o + 3] = m.buttons; c.ack = m.seq;
     }
     b = performance.now(); f[0] = b - a; a = b; // entradas
-    if (this.features.solidsVersion !== this.solidsVersion) { this.solidsVersion = this.features.solidsVersion; setSolids(this.sim, solidsFrom(this.features.allState())); this.solidosRehechos++; } // U10, E6: only when a solid changed
+    if (this.features.solidsVersion !== this.solidsVersion) { this.solidsVersion = this.features.solidsVersion; setSolids(this.sim, solidsFrom(this.features.allState())); this.solidosRehechos++; this.solidosTotales = contarSolidos(this.features.allState()); } // U10, E6: only when a solid changed (SOL1: and then the solids are counted, so the ones beyond SOLIDS_MAX can be told)
     this.sincronizarTerreno(); // N5: the seeded terrain joins the collision mesh (only when «naturaleza:mundo» changed)
     if (this.opts.construirMalla && !this.mallaBuilding && this.features.stateVersion !== this.mallaVersion) this.quizaMalla(); // M6 h8, D2: only if a malla entry changed
     b = performance.now(); f[1] = b - a; a = b; // solidos
@@ -585,8 +634,11 @@ export class Instance {
         let visible = selectVisible(this.sim, grid, c.viewer, this.opts.k);
         if (this.ocultas.size) visible = visible.filter((id) => !this.ocultas.has(id)); // the visits are nobody's neighbours
         c.visible = visible;
+        if (this.atascada(c)) continue; // BP1: its socket does not drain: skip this snapshot (the next one will be the newer)
         c.transport.send(encodeSnapshot(this.sim, c.entity, c.ack, visible, q, saltos.length ? saltos.filter((j) => j.id !== c.entity && visible.includes(j.id)) : undefined), false);
       }
+      // BP1: asked after the loop: the host's close may remove the connection from `conns`
+      for (const e of this.porCortar.splice(0)) { this.cortadosLentos++; this.opts.log?.(`[red] ${e}: su conexión no vacía el buffer de envío, se corta`); this.opts.lento?.(e); }
     }
     f[5] = performance.now() - a; // instantaneas
   }
@@ -686,6 +738,10 @@ export class Instance {
   }
   /** E6: times the solid boxes were redone (bench / tests). */
   solidosRehechos = 0;
+  /** SOL1: solid things in the shared state at the last rebuild, counted whether or not the simulation honours them. */
+  solidosTotales = 0;
+  /** SOL1: how many of them are beyond SOLIDS_MAX (the simulation does not see them: people walk through). 0 = all count. */
+  get solidosPerdidos(): number { return Math.max(0, this.solidosTotales - SOLIDS_MAX); }
   /** E6: the connected entities in join order, one frozen array shared by every reader until someone joins or
    * leaves (then a new one replaces it: whoever is walking the old one keeps a whole, unchanged list). */
   private playersView: readonly number[] | null = null;

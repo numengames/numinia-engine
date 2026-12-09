@@ -14,7 +14,10 @@
 import { iconoDe, idsPanelVR, nombreDe, seccionDeReloj } from "./menu-secciones.ts";
 
 // ── the panel ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export const MENU = { distM: 1.2, bajoGrados: 12, anchoM: 1.0, altoM: 880 / 1440, cierraM: 2 } as const;
+// Within arm's reach, so a fingertip presses it like a real screen (2026-12-01: «tengo que poder tocarlo con los dedos»); the ray still works.
+export const MENU = { distM: 0.5, bajoGrados: 22, anchoM: 0.8, altoM: 0.8 * 880 / 1440, cierraM: 2 } as const;
+/** A fingertip on the panel: closer than `cercaM` (or up to `dentroM` through it) presses; it re-arms once `sueltaM` back; hover within `encimaM`. */
+export const TOQUE_MENU = { cercaM: 0.012, dentroM: 0.04, sueltaM: 0.03, encimaM: 0.08, ms: 350 } as const;
 export const LIENZO = { w: 1440, h: 880 } as const;
 export const PX_POR_M = LIENZO.w / MENU.anchoM;
 
@@ -36,8 +39,15 @@ export const ICONOS = Object.fromEntries(VISTAS.map((v) => [v, v === "obra" ? "i
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Caja = Rect & { id: number };
 
-/** Ids: 1 = close (X), 2 = «Salir de VR», 10..17 = the list, 100.. = the content's buttons. 0 = nothing. */
-export const ID_CERRAR = 1, ID_SALIR = 2;
+/** Ids: 1 = close (X), 2 = «Salir de VR/AR», 3 = «Ir a AR/VR» (only drawn when the other mode exists here), 10..17 = the list,
+ * 100.. = the content's buttons. 0 = nothing. */
+export const ID_CERRAR = 1, ID_SALIR = 2, ID_CAMBIAR = 3;
+/** The immersive session the menu is in: the same watch and panel serve VR and AR (2026-12-01: the one place to go between them). */
+export type ModoXR = "vr" | "ar";
+export const otroModo = (m: ModoXR): ModoXR => (m === "vr" ? "ar" : "vr");
+/** The header's two verbs in `m`: leave this session (to the flat page) and go to the other one. */
+export const textoSalir = (m: ModoXR): string => `Salir de ${m === "vr" ? "VR" : "AR"}`;
+export const textoCambiar = (m: ModoXR): string => `Ir a ${otroModo(m) === "vr" ? "VR" : "AR"}`;
 export const idSeccion = (i: number) => 10 + i;
 export const idBoton = (i: number) => 100 + i;
 export const seccionDeId = (id: number): Seccion | null => (id >= 10 && id < 10 + SECCIONES.length ? SECCIONES[id - 10] : null);
@@ -52,6 +62,8 @@ export const BOTON_MIN = 84;
 
 export function cajaCerrar(): Caja { const b = CABECERA.boton; return { id: ID_CERRAR, x: LIENZO.w - CABECERA.margen - b, y: (CABECERA.h - b) / 2, w: b, h: b }; }
 export function cajaSalir(): Caja { const b = CABECERA.boton, c = cajaCerrar(); return { id: ID_SALIR, x: c.x - 16 - 300, y: c.y, w: 300, h: b }; }
+/** «Ir a AR/VR»: left of «Salir». */
+export function cajaCambiar(): Caja { const s = cajaSalir(); return { id: ID_CAMBIAR, x: s.x - 16 - 240, y: s.y, w: 240, h: s.h }; }
 export function cajasLista(): Caja[] {
   return SECCIONES.map((_, i) => ({ id: idSeccion(i), x: LISTA.x, y: LISTA.y + i * (LISTA.fila + LISTA.hueco), w: LISTA.w, h: LISTA.fila }));
 }
@@ -80,11 +92,11 @@ export const dentro = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + 
 /** uv as three gives it (u to the right, v UP, both 0..1) → canvas px. */
 export const uvAPx = (u: number, v: number): [number, number] => [u * LIENZO.w, (1 - v) * LIENZO.h];
 
-/** What a point of the panel hits: header buttons, the list (a disabled section hits nothing), then the content's own
+/** What a point of the panel hits: header buttons (`conCambiar`: «Ir a AR/VR» is drawn), the list (a disabled section hits nothing), then the content's own
  * buttons (`botones`, in order: idBoton(i)). */
-export function zonaDe(u: number, v: number, botones: readonly Rect[] = [], desactivadas: ReadonlySet<Seccion> = new Set()): number {
+export function zonaDe(u: number, v: number, botones: readonly Rect[] = [], desactivadas: ReadonlySet<Seccion> = new Set(), conCambiar = false): number {
   const [x, y] = uvAPx(u, v);
-  for (const c of [cajaCerrar(), cajaSalir()]) if (dentro(c, x, y)) return c.id;
+  for (const c of conCambiar ? [cajaCerrar(), cajaSalir(), cajaCambiar()] : [cajaCerrar(), cajaSalir()]) if (dentro(c, x, y)) return c.id;
   for (const c of cajasLista()) if (dentro(c, x, y)) return desactivadas.has(seccionDeId(c.id)!) ? 0 : c.id;
   for (const [i, r] of botones.entries()) if (dentro(r, x, y)) return idBoton(i);
   return 0;
@@ -94,7 +106,7 @@ export function zonaDe(u: number, v: number, botones: readonly Rect[] = [], desa
 export const anguloGrados = (tamM: number, distM: number = MENU.distM): number => (2 * Math.atan(tamM / 2 / distM) * 180) / Math.PI;
 /** The least angle of the panel's fixed targets (header and list) and the least gap between two neighbours, in mm. */
 export function medidas(): { minGrados: number; minSeparacionMm: number } {
-  const fijas = [cajaSalir(), cajaCerrar(), ...cajasLista()];
+  const fijas = [cajaCambiar(), cajaSalir(), cajaCerrar(), ...cajasLista()];
   let minGrados = Infinity, minSep = Infinity;
   for (const c of fijas) minGrados = Math.min(minGrados, anguloGrados(c.w / PX_POR_M), anguloGrados(c.h / PX_POR_M));
   for (let i = 1; i < fijas.length; i++) {

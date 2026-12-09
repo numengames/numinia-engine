@@ -1,0 +1,9 @@
+# REUSE.toml of the QA Range template: its content is CC0 (own work, written by tools/plantilla-qa-range.mjs; the round
+# figures and lanterns are house library models, CC0 too). A REUSE.toml in a folder governs that folder (reuse spec 3.3).
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Numen Games S.L."
+SPDX-License-Identifier = "CC0-1.0"

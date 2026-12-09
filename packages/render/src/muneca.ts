@@ -27,7 +27,7 @@ export const presentesDe = (e: Pick<EstadoReloj, "ciudad" | "graboso">): Present
 const REDIBUJO_MS = 100; // ≤ 10 Hz
 const FUNDIDO_S = 0.15;
 /** How far over the back of the wrist the disc floats (metres). */
-export const ALTO_SOBRE_MUNECA_M = 0.035;
+export const ALTO_SOBRE_MUNECA_M = 0.12; // well clear of the hand or controller (2026-12-01: «subir el reloj 10 o 15 cm por lo menos»); was 3.5 cm
 
 const _n = new THREE.Vector3(), _d = new THREE.Vector3(), _dir = new THREE.Vector3(), _m = new THREE.Vector3(), _l = new THREE.Vector3();
 /** The numbers the watch gesture needs, from the eyes (position + gaze) and the menu hand. */
@@ -49,7 +49,7 @@ export function createReloj(h: { scene: THREE.Object3D; iconos?: PathsIcono; aho
   const c = document.createElement("canvas"); c.width = c.height = W;
   const g = c.getContext("2d")!;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false }); // drawn over the hand and the controller, never hidden by them
   const malla = new THREE.Mesh(new THREE.PlaneGeometry(RELOJ.diametroM, RELOJ.diametroM), mat);
   malla.name = "reloj-muneca"; malla.renderOrder = 20; malla.visible = false;
   h.scene.add(malla);

@@ -1,8 +1,8 @@
 // nombres (J3): names over heads and speech bubbles. Canvas text on planes that always face the camera (world
 // rotation, so it also works in VR, where the camera hangs from the rig). Readable from afar: past 8 m a plate
 // grows with the distance (up to ×3) so it keeps its size on screen. Text from people is only painted with
-// fillText, never parsed as HTML. Where everything sits is ONE function, `setTop`: today the capsule's top; the
-// VRM avatars (J1) pass the head bone's height instead.
+// fillText, never parsed as HTML. Where everything sits is ONE function, `setTop`: the capsule's top by default; the
+// page hands it the VRM's head top (J1b: cabeza-placa.ts).
 // U22: a name shows only over whoever you look at or who speaks (all of them while `todos` is held: Alt, a button), and no
 // plate takes more than 8° (name) / 30° (bubble) of your view, near or far, on screen or in VR (carteles.ts).
 // ia-visible S4: the plate of an AI is the exception: always drawn (even beyond 24 m if the avatar exists, and first when plates are capped), a green
@@ -86,7 +86,7 @@ export function createNombres(o: { world: THREE.Object3D; camera: THREE.Camera; 
     if (est) { g.font = chipFont; wChip = Math.ceil(g.measureText(est.chip).width) + 26; wLuna = est.luna ? 34 : 0; }
     const extra = est ? 14 + wChip + (wLuna ? 10 + wLuna : 0) : 0;
     c.width = Math.min(1024, wTexto + extra + 36); c.height = 60;
-    // Pablo 11-11: no card behind the name — the letters alone, with a dark outline so they read on sky, grass or night
+    // 11-11: no card behind the name — the letters alone, with a dark outline so they read on sky, grass or night
     g.font = font; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 9; g.strokeStyle = "rgba(14,12,10,0.85)";
     const x0 = (c.width - (wTexto + extra)) / 2; // the whole group (name, chip, moon) is centred on the plate
     g.textAlign = est ? "left" : "center";
@@ -207,9 +207,9 @@ export function createNombres(o: { world: THREE.Object3D; camera: THREE.Camera; 
       }
     },
     /** For checks: every name the page holds and whether its plate is drawn now (`ia` = the AI's state when it is one). */
-    nameTags(): { target: Target; text: string; drawn: boolean; ia?: EstadoIA }[] {
+    nameTags(): { target: Target; text: string; drawn: boolean; /** J1b: world y of the plate's lower edge, while it is drawn */ y?: number; ia?: EstadoIA }[] {
       const claves = lectores.size ? new Set([...texts.keys(), ...lectores.keys()]) : texts.keys();
-      return [...claves].map((target) => ({ target, text: textoDe(target), drawn: !!tags.get(target)?.mesh.visible, ...(ias.has(target) ? { ia: ias.get(target) } : {}) }));
+      return [...claves].map((target) => { const p = tags.get(target); return { target, text: textoDe(target), drawn: !!p?.mesh.visible, ...(p?.mesh.visible ? { y: p.mesh.position.y - (p.h * p.mesh.scale.y) / 2 } : {}), ...(ias.has(target) ? { ia: ias.get(target) } : {}) }; });
     },
     /** For checks: bubbles alive now. */
     bubbles(): { target: Target; text: string; drawn: boolean }[] {

@@ -34,7 +34,7 @@ test("server: /health, /metrics and a real WebSocket client on the same port", a
   try {
     const base = `http://127.0.0.1:${srv.port}`;
     const h = await (await fetch(`${base}/health`)).json();
-    assert.deepEqual(h, { ok: true, version: "prueba", huella: "a4cd99ce", conectados: 0, personas: 0, agentes: 0 });
+    assert.deepEqual(h, { ok: true, version: "prueba", huella: "6b1ef57c", conectados: 0, personas: 0, agentes: 0 });
 
     const t = webSocketClient(`ws://127.0.0.1:${srv.port}/ws`);
     const s = new ClientSession(t);
@@ -63,6 +63,6 @@ test("server: /health, /metrics and a real WebSocket client on the same port", a
     assert.equal(nf.status, 404);
     assert.ok((await nf.json()).hay.includes("/metrics"));
     t.close();
-    assert.ok(lines.some((l) => l.includes("huella de referencia a4cd99ce")));
+    assert.ok(lines.some((l) => l.includes("huella de referencia 6b1ef57c")));
   } finally { await srv.close(); }
 });

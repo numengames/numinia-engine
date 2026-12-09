@@ -10,6 +10,10 @@
 .panel-j5 { width: min(96vw, 1000px); max-height: 92vh; padding: 0; border: 0; border-radius: 10px; background: rgba(20, 24, 30, .94); color: #eef2f6; font: 13px/1.45 system-ui, sans-serif; }
 .panel-j5[open] { display: flex; flex-direction: column; }
 .panel-j5::backdrop { background: rgba(20, 24, 30, .25); }
+/* a floating panel (not modal, paneles.ts): over the world, which stays clickable; it moves by its title bar (arrastrar.ts) */
+.panel-j5[open]:not(:modal) { position: fixed; inset: 0; margin: auto; z-index: 60; }
+.panel-j5:not(:modal) header.asa-arrastre { cursor: grab; touch-action: none; user-select: none; }
+.panel-j5.arrastrando header.asa-arrastre { cursor: grabbing; }
 .panel-j5 header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(238, 242, 246, .15); }
 .panel-j5 h2 { margin: 0; font-size: 16px; color: #ffd27a; }
 .panel-j5 h3 { margin: 10px 0 4px; font-size: 14px; color: #ffd27a; }
@@ -37,6 +41,7 @@
 #mapa-lista .andar { background: #ffd27a; color: #23303b; }
 #mapa-lista .ic:disabled { opacity: .45; }
 #mapa-buscar { width: 100%; box-sizing: border-box; margin: 4px 0; }
+@media (pointer: coarse) { #mapa-buscar { min-height: 44px; font-size: 16px; } } /* Lane H: the search box of the big map is a touch target too (16 px also keeps a phone from zooming in on focus) */
 /* Map v2.2: the filter — one single column in a panel apart, grouped by kind (never two columns) */
 #mapa-filtro { width: min(94vw, 380px); max-height: min(86vh, 640px); }
 #mapa-filtro .cabeza-x, #mapa-filtro .cerrar { min-width: 34px; display: inline-flex; align-items: center; justify-content: center; }

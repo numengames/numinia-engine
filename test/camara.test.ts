@@ -6,8 +6,8 @@ const G = Math.PI / 180;
 const pies = { x: 0, y: 0, z: 0 };
 const pose = (): Pose => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, dentro: false });
 const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
-/** The starting play distance (Pablo 11-11: 6 m, closer than the old 10.4) and what it puts over the eye and behind at 30°. */
-const D = CAMARA.inicio.dist, ARRIBA = D / 2, ATRAS = D * Math.sqrt(3) / 2;
+/** The starting play distance (11-11: 6 m, closer than the old 10.4), its tilt, and what they put over the eye and behind. */
+const D = CAMARA.inicio.dist, P0 = CAMARA.inicio.pitch, ARRIBA = D * Math.sin(P0), ATRAS = D * Math.cos(P0);
 /** settle the drawn pose (≤ 5 s of 60 Hz frames); returns how many frames it moved */
 const asentar = (o: ReturnType<typeof crearOrbita>) => { let n = 0; while (o.paso(1 / 60) && n < 300) n++; return n; };
 
@@ -23,10 +23,10 @@ test("movement turns with the camera: W at yaw 0 = -z (tools/e2e.mjs), at 90° l
   near(Math.hypot(...haciaMundo(0.3, 0.4, 1.234)), 0.5);
 });
 
-test("the starting camera: D/2 over the eye, D·cos 30° back, looking 30° down along -z", () => {
+test("the starting camera: D·sin P0 over the eye, D·cos P0 back, looking P0 down along -z", () => {
   const o = crearOrbita(), p = o.pose(pies, pose());
   near(p.x, 0); near(p.y, CAMARA.ojo + ARRIBA, 1e-3); near(p.z, ATRAS, 1e-3);
-  near(p.fx, 0); near(p.fy, -0.5); near(p.fz, -Math.sqrt(3) / 2);
+  near(p.fx, 0); near(p.fy, -Math.sin(P0)); near(p.fz, -Math.cos(P0));
   assert.equal(p.dentro, false);
   assert.equal(o.quieta(), true); // nothing to animate: the page may rest
 });
@@ -136,7 +136,7 @@ test("V toggles first person and back; reset returns behind the avatar the short
   o.reiniciar();
   asentar(o);
   near(Math.atan2(Math.sin(o.ahora.yaw), Math.cos(o.ahora.yaw)), 0, 1e-3);
-  near(o.ahora.pitch, 30 * G, 1e-3);
+  near(o.ahora.pitch, P0, 1e-3);
 });
 
 test("the ray through the screen centre is the camera's forward", () => {
@@ -170,7 +170,7 @@ test("N1b: a sphere swept against boxes stops at the first face, grown by its ra
 
 test("N1b: in play mode a wall behind you pulls the camera in at once, and it eases back out when the wall goes", () => {
   const o = crearOrbita();
-  o.orbitar(0, -30 * G);                    // level camera, D m behind along +z
+  o.orbitar(0, -P0);                        // level camera, D m behind along +z
   asentar(o);
   const pared = new Float32Array([-3, 0, 4, 3, 6, 4.5]);
   o.paredes(pared);
@@ -190,7 +190,7 @@ test("N1b: in play mode a wall behind you pulls the camera in at once, and it ea
 
 test("N1b: zooming in past a wall does not snap the camera into your head; build mode ignores walls", () => {
   const o = crearOrbita();
-  o.orbitar(0, -30 * G); asentar(o);
+  o.orbitar(0, -P0); asentar(o);
   o.paredes(new Float32Array([-3, 0, 4, 3, 6, 4.5]));
   o.pose(pies, pose());
   o.acercar(0.25);                          // D → a quarter (never under juego.cerca): nearer than the wall

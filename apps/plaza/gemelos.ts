@@ -5,6 +5,7 @@
 // (`.solo-lector`), is rewritten only when what it says changes (phones stay cool), and never moves focus: rows are updated in place.
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
 import { distancia, lado } from "../../packages/client/src/mapa.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 type Obj = Record<string, unknown> & { id: string };
 export type Gemelo = { id: string; nombre: string; distancia: number; lado: string; texto: string; enlace: string | null };
@@ -80,8 +81,7 @@ export function montarGemelos(o: OpcionesGemelos) {
     }
     if (!ul.contains(document.activeElement)) for (const x of g) ul.appendChild(filas.get(x.id)!); // nearest first; rows move only when focus is elsewhere
   }
-  const t = setInterval(pintar, 1000);
-  if (typeof t === "object" && "unref" in t) (t as { unref(): void }).unref();
+  const t = cadaVisible(pintar, 1000); // unref'd in Node by the helper
   pintar();
-  return { raiz, pintar, lista: (): Gemelo[] => ultima, parar: () => clearInterval(t) };
+  return { raiz, pintar, lista: (): Gemelo[] => ultima, parar: () => t.parar() };
 }

@@ -70,18 +70,19 @@ test("movimiento: the composition root reads it from entorno.json; a wrong one i
 
 // ---- the sim -----------------------------------------------------------------------------------------------------------------------
 
-/** Metres walked along -z in `ticks` ticks at full stick, from the spawn point of a one-avatar sim on the flat plaza. */
+/** Metres walked along -z in `ticks` ticks (after 12 to get up to speed) at full stick, from the spawn point of a one-avatar sim on the flat plaza. */
 function recorrido(ticks: number, botones: number, mov?: [number | null, number | null]): number {
   const s = createSim(2, 1); const e = spawnAvatar(s, 0);
   if (mov) setMovimiento(s, mov[0], mov[1]);
+  for (let t = 0; t < 12; t++) step(s, new Int32Array([e, 0, -127, botones])); // sim 5: up to speed first (ground acceleration, at most 0.3 s)
   const z0 = getBody(s, e).z;
   for (let t = 0; t < ticks; t++) step(s, new Int32Array([e, 0, -127, botones]));
   return fxToFloat(z0 - getBody(s, e).z);
 }
 
-test("sim: the house walks 3 m/s and runs 6 m/s (sim 4); the world's numbers change the step, nothing else", () => {
+test("sim: the house walks 2 m/s and runs 6 m/s (sim 8); the world's numbers change the step, nothing else", () => {
   const casa = [recorrido(TICK_HZ, 0), recorrido(TICK_HZ, BTN_RUN)];
-  assert.ok(Math.abs(casa[0] - 3) < 0.01 && Math.abs(casa[1] - 6) < 0.01, `casa ${casa}`);
+  assert.ok(Math.abs(casa[0] - 2) < 0.01 && Math.abs(casa[1] - 6) < 0.01, `casa ${casa}`);
   assert.deepEqual([recorrido(TICK_HZ, 0, [null, null]), recorrido(TICK_HZ, BTN_RUN, [null, null])], casa, "null = the house's");
   const w = [recorrido(TICK_HZ, 0, [2, 4.5]), recorrido(TICK_HZ, BTN_RUN, [2, 4.5])];
   assert.ok(Math.abs(w[0] - 2) < 0.01 && Math.abs(w[1] - 4.5) < 0.01, `mundo ${w}`);
@@ -115,7 +116,7 @@ function correrDosSegundos(json: Record<string, unknown>, simMov: typeof TARUGO 
 test("prediction: the page, given the world's pace by the environment state, ends where the server's sim does (no correction)", () => {
   const { v, corridos, correcciones } = correrDosSegundos({ schema: ESQUEMA, movimiento: TARUGO }, TARUGO);
   assert.deepEqual([v.movAndar, v.movCorrer, v.movFov], [3, 6, 70], "the page gets the pace with the environment");
-  assert.ok(Math.abs(corridos - 12) < 0.2, `2 s running at 6 m/s = 12 m, got ${corridos}`);
+  assert.ok(Math.abs(corridos - 11.25) < 0.2, `2 s running at 6 m/s = 12 m minus the 0.75 m the 0.3 s of acceleration costs, got ${corridos}`);
   assert.equal(correcciones, 0, "the server never had to correct the prediction");
 });
 

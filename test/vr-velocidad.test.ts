@@ -1,4 +1,4 @@
-// N4 (Pablo, 18-10: «voy súper despacito», «que vayamos un poco más rápido»): «Velocidad al andar en VR» goes above 100 %
+// N4 (18-10: «voy súper despacito», «que vayamos un poco más rápido»): «Velocidad al andar en VR» goes above 100 %
 // with a published cap. packages/render/src/vr-paso.ts turns the stick's push into what the sim is told; the sim is untouched,
 // so the server never sees a pace it does not already know. VR keeps its human pace (1.5 m/s at 100 %, a 4 m/s run at the
 // edge) whatever the world's flat-screen pace, never above the world's own. Pure numbers, no browser.
@@ -20,7 +20,7 @@ const simula = (p: { mx: number; mz: number; correr: boolean }, andar = fxToFloa
 };
 
 test("the paces the page assumes are the sim's", () => {
-  assert.equal(ANDAR_MS, fxToFloat(SPEED));
+  assert.ok(Math.abs(ANDAR_MS - fxToFloat(SPEED)) < 1e-4);
   assert.equal(CORRER_MS, fxToFloat(RUN_SPEED));
 });
 

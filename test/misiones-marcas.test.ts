@@ -64,9 +64,9 @@ test("formats: pnj@1 `oficio` — valid, too long, not text, absent; the plug's 
   assert.deepEqual([pnjDecl.issues, misionesDecl.issues], [[], []]);
   assert.equal(pnjDecl.version, 7); // v7: `oculto` (test/pnj-oculto.test.ts); v6 (P16): the event `ronda`; v5 (P2): `reposo`, `mira` and the event `sitio` (test/pnj-viva.test.ts); v4: `voz` (test/pnj-voz.test.ts)
   assert.deepEqual(pnjDecl.state!.fields.oficio, { kind: "text", maxBytes: 40, default: "" });
-  assert.equal(misionesDecl.version, 12); // v12 (P13): the end card events; v11 (P10): step `foto`, intent `foto`, `fotos` in the event; v10 (P4): marcables; v9 (P3): inspectable things, `callan`, `pistas`, the abrirLibro event; v8 (Y3): `otorga` may carry `objeto`; v7 (T1): step `hace`; v6 (N10): the server-only `concedido` for «objeto» rewards
+  assert.equal(misionesDecl.version, 15); // v15 (J15): `entrega` in `marcas`; v14 (H2): the class totals (two intents, three events); v13 (P17): the question counters in the event; v12 (P13): the end card events; v11 (P10): step `foto`, intent `foto`, `fotos` in the event; v10 (P4): marcables; v9 (P3): inspectable things, `callan`, `pistas`, the abrirLibro event; v8 (Y3): `otorga` may carry `objeto`; v7 (T1): step `hace`; v6 (N10): the server-only `concedido` for «objeto» rewards
   const ev = misionesDecl.events!.marcas;
-  assert.deepEqual(Object.keys(ev.fields), ["tiene", "hecho", "cosas", "callan"]); // P3: callan
+  assert.deepEqual(Object.keys(ev.fields), ["tiene", "hecho", "cosas", "entrega", "callan"]); // P3: callan
   assert.ok(Object.values(ev.fields).every((f) => f.kind === "text" && f.maxBytes === 256), "four short id lists");
   assert.equal(ev.announce, "silent", "the labels and the map say it; nothing to read aloud");
 });
@@ -74,18 +74,18 @@ test("formats: pnj@1 `oficio` — valid, too long, not text, absent; the plug's 
 test("the rule: only Pietro before accepting; the three artisans after (Pietro ✓); mid-block; after the block; the chest; all ✓ when done", () => {
   const A = cargar();
   const p = nuevoProgreso();
-  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: [], cosas: [] }, "no «!» on the artisans before the quest is accepted");
+  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: [], cosas: [], entrega: [] }, "no «!» on the artisans before the quest is accepted");
   assert.deepEqual(aceptar(p, A.misiones.get("vuelo")!, A), { ok: true });
-  assert.deepEqual(marcas(p, A), { tiene: ["cosimo", "bianca", "artemisia"], hecho: ["pietro"], cosas: [] }, "the giver gave you what he had: ✓");
+  assert.deepEqual(marcas(p, A), { tiene: ["cosimo", "bianca", "artemisia"], hecho: ["pietro"], cosas: [], entrega: [] }, "the giver gave you what he had: ✓");
   hacer(p, A, recibir("bianca"));
-  assert.deepEqual(marcas(p, A), { tiene: ["cosimo", "artemisia"], hecho: ["bianca", "pietro"], cosas: [] }, "inside the block, the one done is ✓ at once");
+  assert.deepEqual(marcas(p, A), { tiene: ["cosimo", "artemisia"], hecho: ["bianca", "pietro"], cosas: [], entrega: [] }, "inside the block, the one done is ✓ at once");
   hacer(p, A, recibir("cosimo")); hacer(p, A, recibir("artemisia"));
-  assert.deepEqual(marcas(p, A), { tiene: ["leonardo"], hecho: ["cosimo", "bianca", "artemisia", "pietro"], cosas: [] }, "past the block: Leonardo");
+  assert.deepEqual(marcas(p, A), { tiene: ["leonardo"], hecho: ["cosimo", "bianca", "artemisia", "pietro"], cosas: [], entrega: ["leonardo"] }, "past the block: Leonardo");
   hacer(p, A, { tipo: "entregar", pnj: "leonardo", mision: "vuelo" });
-  assert.deepEqual(marcas(p, A), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: ["cofre"] }, "a thing to use now: «!» on it");
+  assert.deepEqual(marcas(p, A), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: ["cofre"], entrega: [] }, "a thing to use now: «!» on it");
   hacer(p, A, { tipo: "usa", cosa: "cofre" });
   assert.deepEqual(p.hechas, ["vuelo"]);
-  assert.deepEqual(marcas(p, A), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: [] }, "done: nobody points at you any more");
+  assert.deepEqual(marcas(p, A), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: [], entrega: [] }, "done: nobody points at you any more");
 });
 
 test("the rule's edges: a step later with the same person keeps ✓ away; repeatable, required and abandoned quests; coge and habla_con; no repeats", () => {
@@ -99,17 +99,17 @@ test("the rule's edges: a step later with the same person keeps ✓ away; repeat
   const p = nuevoProgreso();
   assert.deepEqual(marcas(p, A).tiene, ["nonna", "pietro"], "the givers of what you may take now, in the adventure's order of quests");
   aceptar(p, A.misiones.get("ida")!, A);
-  assert.deepEqual(marcas(p, A), { tiene: ["bianca", "pietro"], hecho: ["nonna"], cosas: [] }, "a step to do now comes before an offer");
+  assert.deepEqual(marcas(p, A), { tiene: ["bianca", "pietro"], hecho: ["nonna"], cosas: [], entrega: [] }, "a step to do now comes before an offer");
   hacer(p, A, { tipo: "habla", pnj: "bianca" });
-  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["nonna"], cosas: ["telas"] }, "Bianca has a step later in the quest: neither «!» nor ✓");
+  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["nonna"], cosas: ["telas"], entrega: [] }, "Bianca has a step later in the quest: neither «!» nor ✓");
   hacer(p, A, { tipo: "usa", cosa: "telas" });
-  assert.deepEqual(marcas(p, A), { tiene: ["bianca", "pietro"], hecho: ["nonna"], cosas: [] });
+  assert.deepEqual(marcas(p, A), { tiene: ["bianca", "pietro"], hecho: ["nonna"], cosas: [], entrega: ["bianca"] });
   hacer(p, A, { tipo: "habla", pnj: "bianca" });
-  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["bianca", "nonna"], cosas: [] });
+  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["bianca", "nonna"], cosas: [], entrega: [] });
   // abandoning gives the offer back, and what was done in it is forgotten
   aceptar(p, A.misiones.get("vuelo")!, A); hacer(p, A, recibir("bianca"));
   assert.ok(abandonar(p, "vuelo"));
-  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["bianca", "nonna"], cosas: [] }, "Bianca is ✓ for «ida», not for the quest left");
+  assert.deepEqual(marcas(p, A), { tiene: ["pietro"], hecho: ["bianca", "nonna"], cosas: [], entrega: [] }, "Bianca is ✓ for «ida», not for the quest left");
   // a repeatable quest offers again once done; a quest that requires another is offered only after it
   const otra = { ...VUELO, id: "otra", requisitos: { misiones: ["vuelo"] }, pasos: [{ id: "x", tipo: "habla_con", texto: "Habla con Leonardo", pnj: "leonardo" }] };
   const B = cargar([{ ...VUELO, repetible: true }, otra], [...PNJ, persona("guido", "Guido", "Mercader", 5, 5, da("otra"))]);
@@ -118,10 +118,10 @@ test("the rule's edges: a step later with the same person keeps ✓ away; repeat
   aceptar(q, B.misiones.get("vuelo")!, B);
   for (const s of ["cosimo", "bianca", "artemisia"]) hacer(q, B, recibir(s));
   hacer(q, B, { tipo: "entregar", pnj: "leonardo", mision: "vuelo" }); hacer(q, B, { tipo: "usa", cosa: "cofre" });
-  assert.deepEqual(marcas(q, B), { tiene: ["pietro", "guido"], hecho: ["cosimo", "bianca", "artemisia", "leonardo"], cosas: [] }, "repeatable: Pietro offers again (not ✓); Guido's turn");
+  assert.deepEqual(marcas(q, B), { tiene: ["pietro", "guido"], hecho: ["cosimo", "bianca", "artemisia", "leonardo"], cosas: [], entrega: [] }, "repeatable: Pietro offers again (not ✓); Guido's turn");
   // the same person giving two quests at once is marked once
   const C = cargar([VUELO, { ...otra, requisitos: { misiones: [] } }], [persona("pietro", "Pietro", "Aprendiz", 0, 0, { entradas: [{ nodo: "pide" }], nodos: { pide: { texto: "¿Cuál?", opciones: [{ texto: "Vuelo", accion: { tipo: "dar_mision", mision: "vuelo" } }, { texto: "Otra", accion: { tipo: "dar_mision", mision: "otra" } }] } } }), ...PNJ.slice(1)]);
-  assert.deepEqual(marcas(nuevoProgreso(), C), { tiene: ["pietro"], hecho: [], cosas: [] });
+  assert.deepEqual(marcas(nuevoProgreso(), C), { tiene: ["pietro"], hecho: [], cosas: [], entrega: [] });
 });
 
 test("the wire: an id list cut on a whole id at the byte cap", () => {
@@ -166,7 +166,7 @@ test("over the plug: marks only to their owner (both tabs), never to another gue
   W.pump(3);
   assert.notEqual(a.s.who?.id, b.s.who?.id);
   assert.equal(a2.s.who?.id, a.s.who?.id);
-  for (const p of [a, a2, b]) assert.deepEqual(p.m.marcas(), { tiene: ["pietro"], hecho: [], cosas: [] });
+  for (const p of [a, a2, b]) assert.deepEqual(p.m.marcas(), { tiene: ["pietro"], hecho: [], cosas: [], entrega: [] });
   // the label: the trade as a second line, the mark over the name
   assert.deepEqual(a.rotulos.get("pnj:pietro"), { text: "Pietro", sub: "Aprendiz", mark: "!", x: 0, y: 2.25, z: 0 });
   assert.deepEqual(a.rotulos.get("pnj:cosimo"), { text: "Cosimo", sub: "Carpintero", x: 10, y: 2.25, z: 0 }, "no mark: no `mark` at all");
@@ -177,7 +177,7 @@ test("over the plug: marks only to their owner (both tabs), never to another gue
   W.ir(a, 1, 0); a.m.hablar("pietro"); W.pump(2);
   assert.deepEqual(a.m.dialogo()?.oficio, "Aprendiz", "the dialogue box knows the trade");
   a.m.elegir(1); W.pump(3);
-  for (const p of [a, a2]) assert.deepEqual(p.m.marcas(), { tiene: ["cosimo", "bianca", "artemisia"], hecho: ["pietro"], cosas: [] });
+  for (const p of [a, a2]) assert.deepEqual(p.m.marcas(), { tiene: ["cosimo", "bianca", "artemisia"], hecho: ["pietro"], cosas: [], entrega: [] });
   assert.equal(a2.rotulos.get("pnj:bianca")?.mark, "!");
   assert.equal(a2.rotulos.get("pnj:pietro")?.mark, "✓");
   assert.equal(b.m.marcas(), marcasB, "the other guest's marks did not even change identity");
@@ -203,16 +203,38 @@ test("over the plug: marks only to their owner (both tabs), never to another gue
   W.ir(a, 0, 9); a.m.hablar("artemisia"); W.pump(2); a.m.adios(); W.pump(2);
   assert.deepEqual(a.m.marcas().tiene, [], "the finished grupo is held (3/3) for a moment: nobody to point at yet");
   RELOJ.ms += 2500; W.pump(4); // then the quest moves on to Leonardo
-  assert.deepEqual(a.m.marcas(), { tiene: ["leonardo"], hecho: ["cosimo", "bianca", "artemisia", "pietro"], cosas: [] });
+  assert.deepEqual(a.m.marcas(), { tiene: ["leonardo"], hecho: ["cosimo", "bianca", "artemisia", "pietro"], cosas: [], entrega: ["leonardo"] });
+  // J15: the step to do now is to HAND IN to Leonardo: «?» over him for A (both tabs), «!» stays for what is to talk or take; not for B
+  assert.deepEqual([a.m.marcaDe("pnj", "leonardo"), a2.m.marcaDe("pnj", "leonardo"), b.m.marcaDe("pnj", "leonardo")], ["?", "?", ""]);
+  assert.equal(a.rotulos.get("pnj:leonardo")?.mark, "?");
+  assert.equal(a2.rotulos.get("pnj:leonardo")?.mark, "?");
+  assert.equal(b.rotulos.get("pnj:leonardo")?.mark, undefined);
+  assert.equal(a.rotulos.get("pnj:pietro")?.mark, "✓", "the ones already done keep ✓");
   W.ir(a, 0, -9); a.m.hablar("leonardo"); W.pump(2); a.m.elegir(1); W.pump(3);
   assert.deepEqual(a.m.marcas().cosas, ["cofre"]);
   assert.deepEqual(a.rotulos.get("misiones:cofre"), { text: "Cofre de la bottega", mark: "!", x: 2, y: 1.5, z: -12 }, "over the house block's top");
   assert.equal(a.m.marcaDe("misiones", "cofre"), "!");
+  assert.equal(a.rotulos.get("pnj:leonardo")?.mark, "✓", "handed in: «?» turns into ✓");
   assert.equal(b.rotulos.has("misiones:cofre"), false, "not for the other guest");
   W.ir(a, 2, -11); a.m.usar("cofre"); W.pump(3);
   assert.equal(a.m.libro()[0].estado, "hecha");
   assert.equal(a.rotulos.has("misiones:cofre"), false, "used: the label goes");
-  assert.deepEqual(a.m.marcas(), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: [] });
+  assert.deepEqual(a.m.marcas(), { tiene: [], hecho: ["cosimo", "bianca", "artemisia", "leonardo", "pietro"], cosas: [], entrega: [] });
   for (const id of ["pietro", "cosimo", "bianca", "artemisia", "leonardo"]) assert.equal(a2.rotulos.get(`pnj:${id}`)?.mark, "✓", id);
-  assert.deepEqual(b.m.marcas(), { tiene: ["pietro"], hecho: [], cosas: [] }, "B still has it all ahead");
+  assert.deepEqual(b.m.marcas(), { tiene: ["pietro"], hecho: [], cosas: [], entrega: [] }, "B still has it all ahead");
+});
+
+test("J15: «?» = a person to hand something in to — a subset of tiene, drawn instead of «!»; a person who also offers a quest keeps «?» until the hand-in; gone with the step", () => {
+  const A = cargar();
+  const p = nuevoProgreso();
+  aceptar(p, A.misiones.get("vuelo")!, A);
+  assert.deepEqual(marcas(p, A).entrega, [], "taking things is «!», not «?»");
+  hacer(p, A, recibir("cosimo")); hacer(p, A, recibir("bianca")); hacer(p, A, recibir("artemisia"));
+  const m = marcas(p, A, Date.now() + 10_000_000);
+  assert.deepEqual(m.entrega, ["leonardo"]);
+  assert.ok(m.entrega.every((x) => m.tiene.includes(x)), "a subset of tiene: a client that does not know «?» still shows «!»");
+  assert.equal(enTexto(m.entrega, 256), "leonardo");
+  hacer(p, A, { tipo: "entregar", pnj: "leonardo", mision: "vuelo" });
+  assert.deepEqual(marcas(p, A, Date.now() + 10_000_000).entrega, [], "handed in: no «?» any more");
+  assert.deepEqual(marcas(nuevoProgreso(), A).entrega, [], "no quest taken: nothing to hand in");
 });

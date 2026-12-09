@@ -4,10 +4,10 @@
 // U14 (5): a step may wait (mision@1 `espera`): the server passes its clock in each event (`ahora`, ms) and an active
 // quest keeps `desde`, when its current block became the one to do; a step that still waits is not done, not offered
 // («!») and the server says «Todavía no» when someone tries.
-import { alAlcanceEnAltura } from "../../packages/feature/src/index.ts";
-import { cosasDe, LIM, shaDeBiblioteca } from "./formato.ts";
-import { calcular } from "./evaluacion.ts";
-import type { Resultado } from "./evaluacion.ts";
+import { alAlcanceEnAltura, STORE_VALUE_MAX } from "../../packages/feature/src/index.ts";
+import { corta, cosasDe, LIM, shaDeBiblioteca } from "./formato.ts";
+import { calcular, REPASO_MAX } from "./evaluacion.ts";
+import type { Repaso, Resultado } from "./evaluacion.ts";
 import type { Aventura, Condicion, Dialogo, Lugar, Mision, Nodo, Opcion, Paso, Pnj } from "./formato.ts";
 import { enEncuadre, FOTO_DISTANCIA_M } from "./foto.ts"; // P10
 import type { EsferaFoto, PoseFoto } from "./foto.ts";
@@ -17,7 +17,9 @@ import type { EsferaFoto, PoseFoto } from "./foto.ts";
  * U14 (5): `desde` = when that block became the one to do (ms of the server's clock; absent = no wait counts). */
 export type Activa = { paso: number; tiene: string[]; hechos: string[]; desde?: number; cierra?: number;
   /** P13 (only a quest with `evaluacion`): `t0` = when it was accepted and `tb` = when each block was done, in order (ms of the server's clock). */
-  t0?: number; tb?: number[] };
+  t0?: number; tb?: number[];
+  /** P17 (only once a question was answered wrong): step id → wrong answers to it in THIS attempt (≤ LIM.pasos steps, each ≤ FALLO_TOPE). It goes with the attempt: the end card keeps what it needs. */
+  fallos?: Record<string, number> };
 /** A finished grupo (two or more steps, with a next step after it) stays on screen complete — «Piezas reunidas 3/3» — for this
  * long before the quest moves on: `cierra` = when it moves on (ms of the server's clock), `hechos` still lists the whole block.
  * It ends sooner at the player's next deliberate action (any event but the arrival checks). Without a clock nothing waits. */
@@ -38,6 +40,19 @@ export const EVALUACIONES_MAX = 4; // under the store's 4 KB per key
 export const ACTIVAS_MAX = 16;
 export const CUENTAS_MAX = 8; // P4: quests whose counters are kept (the oldest is forgotten past this)
 export const CUENTA_TOPE = 9999;
+export const FALLO_TOPE = 99; // P17: wrong answers kept per question step (2 digits: the list stays small in the store)
+export const FALLOS_MAX = 24; // P17: steps with misses kept in the WHOLE progress, over all active quests (≈ 40 bytes each: about 1 KB of the store's 4 KB); past it the counters still count
+const utf8 = new TextEncoder();
+/** P17: the lists a question adds to the progress (`fallos` of the attempts in course, `repasar` of the saved cards) must never make it too big to save
+ *  (the store refuses a value over STORE_VALUE_MAX bytes and the player would lose the book). Only if it does not fit: first the misses of the attempts in
+ *  course go (the counters stay), then the topics of the oldest cards. Nothing else is touched; a progress that does not fit without them is not made smaller. */
+export function recortar(p: Progreso): void {
+  const cabe = () => utf8.encode(JSON.stringify(p)).length <= STORE_VALUE_MAX;
+  if (cabe()) return;
+  for (const act of Object.values(p.activas)) { if (act.fallos) { delete act.fallos; if (cabe()) return; } }
+  for (const r of Object.values(p.evaluaciones ?? {})) { if (r.repasar) { delete r.repasar; if (cabe()) return; } }
+}
+const fallosEnTotal = (p: Progreso): number => Object.values(p.activas).reduce((t, a) => t + Object.keys(a.fallos ?? {}).length, 0);
 export const HECHAS_MAX = 200; // the oldest completed ones are forgotten past this (a store value is ≤ 4 KB)
 
 export const nuevoProgreso = (): Progreso => ({ v: 1, activas: {}, hechas: [], seguida: "" });
@@ -60,6 +75,12 @@ export function leerProgreso(v: unknown): Progreso {
       if (typeof t.t0 === "number" && Number.isFinite(t.t0) && t.t0 >= 0) { // P13
         p.activas[id].t0 = t.t0;
         if (Array.isArray(t.tb)) p.activas[id].tb = t.tb.filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0).slice(0, LIM.pasos);
+      }
+      const fl = (x as { fallos?: unknown }).fallos; // P17
+      if (typeof fl === "object" && fl !== null && !Array.isArray(fl)) {
+        const fallos = Object.fromEntries(Object.entries(fl as Record<string, unknown>).filter(([k, v]) => ID.test(k) && Number.isInteger(v) && Number(v) >= 1).slice(0, LIM.pasos).map(([k, v]) => [k, Math.min(Number(v), FALLO_TOPE)]));
+        const sitio = Math.max(0, FALLOS_MAX - fallosEnTotal(p)), cabe = Object.fromEntries(Object.entries(fallos).slice(0, sitio));
+        if (Object.keys(cabe).length) p.activas[id].fallos = cabe;
       }
       if (typeof (x as { cierra?: unknown }).cierra === "number" && Number.isFinite((x as { cierra: number }).cierra) && (x as { cierra: number }).cierra >= 0) p.activas[id].cierra = (x as { cierra: number }).cierra;
     }
@@ -89,7 +110,9 @@ export function leerProgreso(v: unknown): Progreso {
       const cont: Record<string, number> = {};
       for (const [k, v] of Object.entries(x.cont as Record<string, unknown>).slice(0, 13)) if (CONTADOR.test(k) && Number.isInteger(v) && Number(v) >= 0) cont[k] = Math.min(Number(v), CUENTA_TOPE);
       const fases = Array.isArray(x.fases) ? x.fases.filter((v): v is number => Number.isInteger(v) && v >= 0).slice(0, LIM.pasos) : [];
-      (p.evaluaciones ??= {})[id] = { ...(Number.isInteger(x.ms) && Number(x.ms) >= 0 ? { ms: Number(x.ms) } : {}), fases, cont, puntos: Number(x.puntos) };
+      const rp = (x as { repasar?: unknown }).repasar; // P17: the topics to review (absent = the quest asked no questions)
+      const repasar: Repaso[] | undefined = Array.isArray(rp) ? rp.filter((q): q is { tema: string; n: number } => typeof q === "object" && q !== null && typeof q.tema === "string" && !!q.tema.trim() && Number.isInteger(q.n) && q.n >= 1).slice(0, REPASO_MAX).map((q) => ({ tema: corta(q.tema.trim(), LIM.tema), n: Math.min(q.n, CUENTA_TOPE) })) : undefined;
+      (p.evaluaciones ??= {})[id] = { ...(Number.isInteger(x.ms) && Number(x.ms) >= 0 ? { ms: Number(x.ms) } : {}), fases, cont, puntos: Number(x.puntos), ...(repasar ? { repasar } : {}) };
     }
   }
   return p;
@@ -222,9 +245,9 @@ export const opcionesDe = (nodo: Nodo, p: Progreso, a: Aventura): Opcion[] => no
 export type Suceso = (
   | { tipo: "llega"; x: number; z: number; y?: number }      // it stands here (checked a few times a second); y = its feet's height (the ground when absent)
   | { tipo: "habla"; pnj: string }                           // it started talking to this person
-  | { tipo: "avanzar"; pnj: string; mision: string }         // it chose an option avanzar_paso
+  | { tipo: "avanzar"; pnj: string; mision: string; pregunta?: true } // it chose an option avanzar_paso; P17: `pregunta` = it was the right answer of a question (juzgar)
   | { tipo: "entregar"; pnj: string; mision: string }        // it chose an option entregar
-  | { tipo: "usa"; cosa: string; mision?: string }          // it took or used this thing; P3: `mision` = it chose an avanzar_paso option of that thing's conversation
+  | { tipo: "usa"; cosa: string; mision?: string; pregunta?: true } // it took or used this thing; P3: `mision` = it chose an avanzar_paso option of that thing's conversation; P17: `pregunta` as above
   | { tipo: "hace"; accion: string; modelo?: string; disparador?: string } // T1: the builder did this (modelo = the sha256 of the placed object's model; disparador = the cable's id)
   | { tipo: "marca"; marcados: string[] }                    // P4: it marked or unmarked a thing; `marcados` = everything it has marked now
   | { tipo: "foto"; elegidos: string[] }                     // P10: its photo met these steps, each as "<quest>:<step id>" (`fotografiar` picks them: at most one per quest)
@@ -254,13 +277,22 @@ function cumplePaso(s: Paso, act: Activa, m: Mision, a: Aventura, x: Suceso): bo
   return cosasDe(s).every((c) => act.tiene.includes(c)) && ((x.tipo === "entregar" && x.mision === m.id) || (x.tipo === "habla" && !exp?.entrega.has(m.id)));
 }
 
+/** The index of the first step of the current block that this event completes (file order, not done, no longer waiting), or -1. */
+function primeroQueCumple(m: Mision, act: Activa, a: Aventura, x: Suceso): number {
+  const fin = finBloque(m, act.paso);
+  let n = act.paso;
+  while (n < fin && (act.hechos.includes(m.pasos[n].id) || faltaEspera(m, act, n, x.ahora) > 0 || !cumplePaso(m.pasos[n], act, m, a, x))) n++;
+  return n < fin ? n : -1;
+}
+
 /** P13: a quest with `evaluacion` has just been completed: work out its card from the clock and the counters, and keep it (the newest last). */
 export function evaluar(p: Progreso, m: Mision, act: Activa | undefined, ahora: number | undefined): void {
   if (!m.evaluacion) return;
-  const r = calcular(m, m.evaluacion, p.cuenta?.[m.id] ?? {}, act?.t0, act?.tb ?? [], ahora ?? act?.t0 ?? 0);
+  const r = calcular(m, m.evaluacion, p.cuenta?.[m.id] ?? {}, act?.t0, act?.tb ?? [], ahora ?? act?.t0 ?? 0, act?.fallos);
   p.evaluaciones ??= {};
   delete p.evaluaciones[m.id]; p.evaluaciones[m.id] = r;
   for (const k of Object.keys(p.evaluaciones)) { if (Object.keys(p.evaluaciones).length <= EVALUACIONES_MAX) break; delete p.evaluaciones[k]; }
+  recortar(p); // P17
 }
 /** P13: the card of a completed quest, if it has one. */
 export const evaluacionDe = (p: Progreso, id: string): Resultado | undefined => p.evaluaciones?.[id];
@@ -275,7 +307,7 @@ function completar(p: Progreso, m: Mision): void {
 /** Apply what the player did: completes at most one step per active quest — the first of its current block's pending
  * steps (in file order) that this matches and that no longer waits (U14 (5): `espera`, against `x.ahora`); the quest
  * moves past the block when all of it is done, and the next block starts counting then (`desde`). Changes `p`. */
-export function registrar(p: Progreso, a: Aventura, x: Suceso): Hecho[] {
+export function registrar(p: Progreso, a: Aventura, x: Suceso, alResponder?: AlResponder): Hecho[] {
   const out: Hecho[] = [];
   for (const [id, act] of Object.entries(p.activas)) {
     const m = a.misiones.get(id);
@@ -284,14 +316,16 @@ export function registrar(p: Progreso, a: Aventura, x: Suceso): Hecho[] {
       if (x.ahora === undefined || x.ahora >= act.cierra || x.tipo !== "llega") cerrarBloque(m, act);
       else continue; // an arrival check inside the pause: the finished block has nothing left to do
     }
-    const fin = finBloque(m, act.paso);
-    let n = act.paso;
-    while (n < fin && (act.hechos.includes(m.pasos[n].id) || faltaEspera(m, act, n, x.ahora) > 0 || !cumplePaso(m.pasos[n], act, m, a, x))) n++;
-    if (n >= fin) continue;
+    const fin = finBloque(m, act.paso), n = primeroQueCumple(m, act, a, x);
+    if (n < 0) continue;
     const s = m.pasos[n];
     if ((s.tipo === "coge" || s.tipo === "recibe") && !act.tiene.includes(s.cosa)) act.tiene.push(s.cosa);
     if (s.tipo === "entrega") { const dadas = cosasDe(s); act.tiene = act.tiene.filter((c) => !dadas.includes(c)); }
     act.hechos.push(s.id);
+    if ((x.tipo === "avanzar" || x.tipo === "usa") && x.pregunta && x.mision === id) { // P17: before the card is worked out (the last question counts in it)
+      const primera = contarAcierto(p, id, act, s.id);
+      alResponder?.({ mision: id, paso: s.id, primera }); // H2: and the class totals hear it (which quest, which step, first try or not; no player in it)
+    }
     if (m.pasos.slice(act.paso, fin).every((q) => act.hechos.includes(q.id))) { // the whole block: on to the next, which starts counting now
       if (act.t0 !== undefined && x.ahora !== undefined) (act.tb ??= []).push(x.ahora); // P13: the moment this block was done (not the end of its pause)
       if (x.ahora !== undefined && fin < m.pasos.length && fin - act.paso > 1 && m.pasos[act.paso].grupo) { // a grupo with something after it: its counter stays complete for a moment first
@@ -337,8 +371,8 @@ export function aceptar(p: Progreso, m: Mision, a: Aventura, ahora?: number): Re
   if (Object.keys(p.activas).length >= ACTIVAS_MAX) return no(`Ya llevas ${ACTIVAS_MAX} aventuras: termina o deja alguna.`);
   p.activas[m.id] = { paso: 0, tiene: [], hechos: [] };
   if (m.evaluacion) { delete p.evaluaciones?.[m.id]; if (p.evaluaciones && !Object.keys(p.evaluaciones).length) delete p.evaluaciones; if (ahora !== undefined) p.activas[m.id].t0 = ahora; } // P13: a new attempt starts its clock and forgets the last card
-  const marca = m.pasos.some((s) => s.tipo === "marca");
-  if (marca || m.pasos.some((s) => s.tipo === "foto")) { delete p.cuenta?.[m.id]; if (p.cuenta && !Object.keys(p.cuenta).length) delete p.cuenta; if (marca) delete p.marcados; } // P4: a new attempt of a quest that marks starts with nothing marked and its counters at zero; P10: so does one that photographs
+  delete p.cuenta?.[m.id]; if (p.cuenta && !Object.keys(p.cuenta).length) delete p.cuenta; // P4, P10, P17: a new attempt starts its counters at zero (only a quest that marks, photographs or asks questions ever has any)
+  if (m.pasos.some((s) => s.tipo === "marca")) delete p.marcados; // P4: and one that marks starts with nothing marked
   if (ahora !== undefined && conEsperas(m)) p.activas[m.id].desde = ahora;
   if (!p.seguida) p.seguida = m.id;
   return { ok: true };
@@ -459,14 +493,16 @@ export function desmarcar(p: Progreso, a: Aventura, cosa: string, ahora?: number
  * block of an active quest) is said to them (habla_con, recibe, entrega). `cosas`: things with «!» — a step to do now
  * is to take or use them (coge, usa). `hecho`: people with «✓» — you already did what they had for you (they gave you a
  * quest you hold or finished, or a step done was said to them) and nothing of yours is pending with them: no step still
- * to do in any block (a step later in the quest waits for you: no ✓ yet), no offer. Nothing otherwise. */
-export type Marcas = { tiene: string[]; hecho: string[]; cosas: string[] };
+ * to do in any block (a step later in the quest waits for you: no ✓ yet), no offer. Nothing otherwise.
+ * `entrega` (J15): the people among `tiene` to whom a step of yours to do now is to HAND something in (`entrega`): the page draws «?» over
+ * them instead of «!» (a person who also offers you a quest shows «?» until you hand in); a world or client that ignores it still has them in `tiene`. */
+export type Marcas = { tiene: string[]; hecho: string[]; cosas: string[]; entrega: string[] };
 /** The marks for one player (pure: the server calls it after each book it sends). Each list without repeats and in a
  * fixed order, the most useful first (steps to do before offers; the active quests' people before the finished ones,
  * newest first), so a list cut for the wire (enTexto) loses the least. U14 (5): a step that still waits at `ahora`
  * (the server's clock) marks nothing yet — its person keeps neither «!» nor «✓» until it opens. */
 export function marcas(p: Progreso, a: Aventura, ahora?: number): Marcas {
-  const tiene = new Set<string>(), cosas = new Set<string>(), espera = new Set<string>(), vistos = new Set<string>();
+  const tiene = new Set<string>(), cosas = new Set<string>(), espera = new Set<string>(), vistos = new Set<string>(), entrega = new Set<string>();
   const dieron = (id: string) => { for (const d of a.dadores.get(id) ?? []) vistos.add(d); }; // the givers of a quest you have or had
   for (const [id, act] of Object.entries(p.activas)) {
     const m = a.misiones.get(id);
@@ -474,7 +510,7 @@ export function marcas(p: Progreso, a: Aventura, ahora?: number): Marcas {
     m.pasos.forEach((s, n) => {
       if ("pnj" in s) (pasoHecho(m, act, n) ? vistos : espera).add(s.pnj);
       if (!pendiente(m, act, n) || faltaEspera(m, act, n, ahora) > 0) return;
-      if ("pnj" in s) tiene.add(s.pnj);
+      if ("pnj" in s) { tiene.add(s.pnj); if (s.tipo === "entrega") entrega.add(s.pnj); }
       else if (s.tipo === "usa" || s.tipo === "coge") cosas.add(s.cosa);
     });
     dieron(id);
@@ -486,13 +522,65 @@ export function marcas(p: Progreso, a: Aventura, ahora?: number): Marcas {
     dieron(id);
   }
   for (const m of a.misiones.values()) if (m.pistas !== false && disponible(p, m)) for (const d of a.dadores.get(m.id) ?? []) tiene.add(d);
-  return { tiene: [...tiene], hecho: [...vistos].filter((x) => !tiene.has(x) && !espera.has(x)), cosas: [...cosas] };
+  return { tiene: [...tiene], hecho: [...vistos].filter((x) => !tiene.has(x) && !espera.has(x)), cosas: [...cosas], entrega: [...entrega] };
 }
 /** An id list as the wire carries it: comma-separated, cut before the id that would pass `max` bytes (ids are ASCII). */
 export function enTexto(ids: readonly string[], max: number): string {
   let s = "";
   for (const id of ids) { const t = s ? `${s},${id}` : id; if (t.length > max) break; s = t; }
   return s;
+}
+
+// ---------- questions (P17): right and wrong answers to a dialogue node, counted per quest attempt ----------
+/** What one chosen option meant for one quest: the step the node asks about (its id) and whether the answer was right or wrong. */
+export type Juicio = { mision: string; paso: string; veredicto: "acierto" | "fallo" };
+/** Who holds the conversation: a person (`avanzar` events) or a quest thing (`usa` events). */
+export type Habla = { pnj: string } | { cosa: string };
+/** Judge the option a player chose in a node. A node is a QUESTION for quest M when, among the options the player SAW (`vistas`), one is an
+ * `avanzar_paso` for M that would complete a step of M pending now (the node is where that step is answered) AND something in it can be answered wrong (an option with no
+ * action that is not neutral: a node that only offers the right option, or only leaving, asks no question). In a question node the `avanzar_paso`
+ * option of M is the right answer (`acierto`: it is counted only when the step really completes: the caller passes `pregunta` to `registrar`) and any
+ * option with no `accion` that is not `neutra` is a wrong one (`fallo`); `despedir`, other actions and neutral options judge nothing. One verdict per
+ * quest the node is a question of (a node may be shared by two quests: each counts its own). The caller settles a finished grupo first (`asentar`). Pure: it changes nothing. */
+export function juzgar(p: Progreso, a: Aventura, quien: Habla, vistas: readonly Opcion[], elegida: Opcion, ahora?: number): Juicio[] {
+  if (!vistas.some((o) => !o.accion && !o.neutra)) return []; // a node with nothing to get wrong asks no question (a plain «report to her» option)
+  const quests: string[] = [];
+  for (const o of vistas) if (o.accion?.tipo === "avanzar_paso" && !quests.includes(o.accion.mision)) quests.push(o.accion.mision);
+  const out: Juicio[] = [];
+  for (const id of quests) {
+    const m = a.misiones.get(id), act = p.activas[id];
+    if (!m || !act) continue;
+    const x: Suceso = "pnj" in quien ? { tipo: "avanzar", pnj: quien.pnj, mision: id, ahora } : { tipo: "usa", cosa: quien.cosa, mision: id, ahora };
+    const n = primeroQueCumple(m, act, a, x);
+    if (n < 0) continue; // no step of this quest is pending here: not a question of it (an old node, a step already done)
+    const ac = elegida.accion;
+    if (ac?.tipo === "avanzar_paso" && ac.mision === id) out.push({ mision: id, paso: m.pasos[n].id, veredicto: "acierto" });
+    else if (!ac && !elegida.neutra) out.push({ mision: id, paso: m.pasos[n].id, veredicto: "fallo" });
+  }
+  return out;
+}
+/** A right answer: the step completed (called by `registrar` when the event says it answered a question). First try = no wrong answer to this step before. */
+function contarAcierto(p: Progreso, id: string, act: Activa, paso: string): boolean {
+  const primera = !Object.hasOwn(act.fallos ?? {}, paso);
+  sumar(p, id, primera ? { preguntas: 1, aciertos_primera: 1 } : { preguntas: 1 });
+  return primera;
+}
+/** H2: what `registrar` says about a right answer to a question: which quest, which step (its id) and whether it was the first try. Never who. */
+export type AlResponder = (r: { mision: string; paso: string; primera: boolean }) => void;
+/** Count the wrong answers of `juicios` (the `fallo` ones) in the quest's counters and in the attempt's list of missed steps. Changes `p`; the caller saves. True when something was counted. */
+export function contarFallos(p: Progreso, juicios: readonly Juicio[], alFallar?: (r: { mision: string; paso: string }) => void): boolean {
+  let hubo = false;
+  for (const j of juicios) {
+    const act = j.veredicto === "fallo" ? p.activas[j.mision] : undefined;
+    if (!act) continue;
+    sumar(p, j.mision, { respuestas_erroneas: 1 });
+    alFallar?.({ mision: j.mision, paso: j.paso }); // H2: the class totals hear it too (no player in it)
+    const f = act.fallos ?? {};
+    if (Object.hasOwn(f, j.paso) || (Object.keys(f).length < LIM.pasos && fallosEnTotal(p) < FALLOS_MAX)) { f[j.paso] = Math.min(FALLO_TOPE, (f[j.paso] ?? 0) + 1); act.fallos = f; } // a new step is listed only while there is room
+    hubo = true;
+  }
+  if (hubo) recortar(p);
+  return hubo;
 }
 
 // ---------- photos (P10): the `foto` step, decided by the server from the camera's pose ----------

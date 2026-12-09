@@ -70,7 +70,7 @@ export const cerradura = defineFeature({
   },
   events: {
     permiso: { describe: "Si puedes poner y quitar cerraduras aquí (llega al entrar, al identificarte y si cambian tus roles).", fields: { construir: { kind: "bool" } }, announce: "silent" },
-    abierta: { describe: "Una cerradura que abriste se abrió. Si tiene «evento», lo lleva para que el cable (D-041) la oiga aunque no haya página escuchando (alcance servidor, J3).", fields: { id: ID, evento: EVENTO }, announce: { text: "Se abre.", sound: "exito", importance: 1 } },
+    abierta: { describe: "Una cerradura que abriste se abrió. Si tiene «evento», lo lleva para que el cable (D-041) la oiga aunque no haya página escuchando (alcance servidor, J3). x y z (m) dicen dónde está la cerradura, para que su sonido se oiga a quien esté cerca y no solo a quien la abrió.", fields: { id: ID, evento: EVENTO, x: POS, z: POS }, announce: { text: "Se abre.", sound: "exito", importance: 1 } },
     tuLlave: { describe: "Te han dado una llave (solo para ti).", fields: { llave: LLAVE }, announce: "silent" },
     hecho: { describe: "Tu cambio de constructor se hizo.", fields: { id: ID, accion: { kind: "enum", values: ["poner", "quitar"] } }, announce: "silent" },
     rechazado: { describe: "Lo que pediste no se hizo, y por qué (nunca el código ni la llave que faltaba).", fields: { motivo: { kind: "text", maxBytes: 200 } }, announce: { text: "{motivo}", sound: "error", importance: 1 } },

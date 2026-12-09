@@ -174,7 +174,7 @@ test("AR wall board: nothing under it is a lit material (the Quest drew the lit 
   const noop: unknown = new Proxy(function () {}, { get: (_t, k) => (k === "measureText" ? () => ({ width: 10 }) : k === "createRadialGradient" || k === "createLinearGradient" ? () => ({ addColorStop() {} }) : noop), apply: () => noop, set: () => true });
   (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => noop }) };
   try {
-    const lit = (root: THREE.Object3D) => { const n: string[] = []; root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !(m as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial) n.push(`${o.type}:${m.type}`); }); return n; };
+    const lit = (root: THREE.Object3D) => { const n: string[] = []; root.traverse((o) => { const ms = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const m of ms ? [ms].flat() : []) if (!(m as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial && !(m as THREE.Material & { isLineBasicMaterial?: boolean }).isLineBasicMaterial) n.push(`${o.type}:${m.type}`); }); return n; };
     const j = crearDianaAR({ alLanzar() {} });
     assert.deepEqual(lit(j.root), [], "board, backboard, rim, darts and bar: all MeshBasicMaterial");
     const { dardoMalla } = await import("../packages/render/src/dardos.ts");

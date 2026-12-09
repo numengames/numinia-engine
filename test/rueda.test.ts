@@ -95,7 +95,7 @@ test("J7b the moves: unique ids, at most eight a group, every clip in the house 
     assert.ok(lic.includes(`\`${c}.vrma\``), `LICENCIAS.md must list ${c}.vrma`);
   }
   // nothing in the library that no one plays (bytes in the repo and the image for nothing)
-  const usados = new Set([...CLIPS_DE_MOVIMIENTOS, "quieto", "andar", "trotar", "correr", "saltar"]);
+  const usados = new Set([...CLIPS_DE_MOVIMIENTOS, "quieto", "andar", "brioso", "trotar", "correr", "saltar"]);
   assert.deepEqual(Object.keys(cat.animaciones).filter((c) => !usados.has(c)), []);
 });
 

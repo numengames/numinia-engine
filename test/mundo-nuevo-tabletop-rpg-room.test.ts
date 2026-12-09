@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { carpetaMundo, esMundoNuevo, PLANTILLAS, plantillaPorNombre, sembrar } from "../packages/server/src/mundo-carpeta.ts";
 import { leerFicha } from "../packages/server/src/aventura.ts";
+import { leerEspacios } from "../features/espacios/esquema.ts";
 
 const tmp = (p: string) => mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), p));
 const todos = (d: string) => readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(d.length + 1)).sort();
@@ -97,6 +98,10 @@ test("the four pieces are switched on by files of entorno/: six seats, one staff
   assert.equal(j("baculos.json").sitios.length, 1); assert.equal(j("baculos.json").cantidad, 1);
   assert.equal(j("burbujas.json").burbujas.length, 1); assert.equal(j("burbujas.json").burbujas[0].modo, "aislada");
   assert.equal(j("dados.json").torres.length, 1);
+  // Y50b: the spaces are an example, OFF until who directs flips «Spaces» in Entorno: two corners that every line of leerEspacios accepts
+  const esp = leerEspacios(j("espacios.json"));
+  assert.deepEqual(esp.problemas, []); assert.equal(esp.valor.length, 2); assert.equal(esp.activa, false);
+  assert.ok(esp.valor.every((e) => Math.hypot(e.x, e.z) + e.radio < 10), "inside the 20 m hall");
   for (const f of ["pesca.json", "dardos.json", "lucha.json", "ancestros.json"]) assert.ok(existsSync(join(ruta(), "entorno", f)), `${f} stops the house pond, target, creature and hall`);
 });
 

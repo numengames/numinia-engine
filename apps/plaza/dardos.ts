@@ -15,9 +15,11 @@
 //   (AR)» (joins when the board hangs on the wall). The server decides who may join.
 // Everything asked goes through the controller (features/dardos/client.ts): the server decides where each dart lands.
 import { escribiendo } from "./escribiendo.ts";
-import { tx, ligar } from "../../packages/feature/src/idioma.ts";
-import { pintarDiana, caraAPixel, pixelACara, potenciaDe, PINTADA } from "../../packages/render/src/index.ts";
-import type { DianaAR } from "../../packages/render/src/index.ts";
+import { tx, ligar, idiomaActivo } from "../../packages/feature/src/idioma.ts";
+import { pintarDiana, caraAPixel, pixelACara, potenciaDe, PINTADA, PASOS_GUIA } from "../../packages/render/src/index.ts";
+import type { DianaAR, GestoAR, TiroAR } from "../../packages/render/src/index.ts";
+import { tiroDeGesto } from "./dardos-ar-tiro.ts";
+import { sonar } from "./sonar.ts"; // a headset in AR: the dart is thrown with your arm (VR maths)
 import { esTactil } from "./perfil-aparato.ts"; // U25: touch controls or not, one answer for the whole page
 import { FUERZA_IDEAL, DARDOS_TURNO, ZONA_FUERZA } from "../../features/dardos/feature.ts";
 import type { Via } from "../../features/dardos/feature.ts";
@@ -26,6 +28,7 @@ import type { Suelta } from "../../features/dardos/barra.ts";
 
 import { montarEntrada, estadoEntrada, estaLejos } from "./dardos-unirse.ts"; // R4: the way in from afar
 import { montarDuelo } from "./dardos-duelo.ts"; // AR-D3: the duel in AR and one line in the HUD (AR-D4: and the sign over the plaza board)
+import { guiaVista, marcarGuiaVista } from "./dardos-guia-vista.ts"; // the AR start guide, only the first time
 import type { PlazaDianas } from "../../packages/render/src/dardos-duelo-plaza-3d.ts";
 
 type Res = { ok: true } | { ok: false; why: string };
@@ -39,12 +42,12 @@ type Dardos = {
 };
 type Vista = {
   dardos: { sitios(l: Sitio[]): void; clavados(l: Dardo[]): void; apuntar(id: string, origen: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }): { x: number; y: number } | null } & Partial<PlazaDianas>;
-  dardosAR(o: { alLanzar: (x: number, y: number, fuerza: number) => void; alColocar?: (pared: boolean) => void; zona?: number; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null>;
+  dardosAR(o: { alLanzar: (x: number, y: number, fuerza: number) => void; alColocar?: (pared: boolean) => void; zona?: number; tiro?: (g: GestoAR) => TiroAR; idioma?: () => string; alPie?: () => void; alBoton?: (abajo: boolean) => void; alGuia?: (paso: number, saltada?: boolean) => void; guiaVista?: () => boolean; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null>;
   arSupported(): Promise<boolean>;
   vrSupported(): Promise<boolean>;
   ar: { exit(): Promise<void>; readonly jugando: boolean; readonly state?: string };
   vr: { active: boolean; nota?(t: string): void };
-  manos?: { on(fn: (e: { tipo: string; lado?: "izq" | "der" }) => void): () => void; rayo(lado: "izq" | "der"): { origen: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } | null; vibrar(lado: "izq" | "der", v?: number, ms?: number): void };
+  manos?: { on(fn: (e: { tipo: string; lado?: "izq" | "der" }) => void): () => void; rayo(lado: "izq" | "der"): { origen: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } | null; vibrar(lado: "izq" | "der", v?: number, ms?: number): void; ocupar?(nombre: string, fn: (lado: "izq" | "der") => boolean): () => void };
 };
 
 /** How long the turn's result stays (ms) after the third dart. */
@@ -104,7 +107,7 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
       <div class="guia" hidden><canvas class="barra" width="80" height="680" role="img" ></canvas><div class="rotulos"><span class="fuerte"></span><span class="medio"></span><span class="flojo"></span><p class="suelta" role="status" aria-live="assertive" hidden></p></div></div></div>
     <p class="resultado" role="status" aria-live="polite"></p>
     <p class="pista"></p><p class="marcador"></p>
-    <div class="botones"><button type="button" class="unirse" hidden></button><button type="button" class="ar" hidden></button><button type="button" class="salir"></button></div>`;
+    <div class="botones"><button type="button" class="unirse" hidden></button><button type="button" class="ar" hidden></button><button type="button" class="reiniciar" hidden></button><button type="button" class="salir"></button></div>`;
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector(s) as T;
   // the markup above carries no text (it is built once): every label is bound so it flips with the language
   ligar($("canvas.diana"), "aria-label", "Dartboard: aim and throw", "Diana: apunta y lanza");
@@ -133,6 +136,7 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
   let viaCarga: Via = "raton"; // how the charge in progress was started (mouse press / Space): it sets the window the server judges
   let toque: { id: number; muestras: { t: number; y: number; cx: number; cy: number }[] } | null = null;
   let arJuego: DianaAR | null = null;
+  let puntosVistos = -1; // the last dart whose score popped on the wall
   let ultimoFlick: { alturasPorSegundo: number; muestras: number; ms: number } | null = null;
   /** The last release: where the bar was, its word, where you aimed, and (when the server answers) where the dart landed. */
   type Suelto = { p: number; via: Via; tipo: Suelta; t: number; apuntado: { x: number; y: number }; cae: { x: number; y: number; t: number } | null };
@@ -213,6 +217,7 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
     if (dir) { const d = ev.shiftKey ? PASO_FINO : PASO; aim = { x: aim.x + dir[0] * d, y: aim.y + dir[1] * d }; }
     else if (ev.code === "Space") { if (!ev.repeat) cargar(ev, "teclado"); }
     else if (ev.key === "Escape") { if (lobby) cerrar(); else dardos.salir(); return; }
+    else if ((ev.key === "r" || ev.key === "R") && view.ar.jugando) arJuego?.reiniciar?.();
     else return;
     ev.preventDefault(); ev.stopPropagation();
   }, true);
@@ -226,14 +231,20 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
   let arSoportado = false;
   void view.arSupported().then((ok) => { arSoportado = ok; botonAR.hidden = !ok; });
   /** The AR button says what it does NOW (leave AR / hang the board): repainted whenever the session starts or ends, not only on the next state change. */
-  const pintarBotonAR = (): void => { botonAR.textContent = view.ar.jugando ? tx("Leave AR", "Salir de AR") : tx("On your wall (AR)", "En tu pared (AR)"); };
+  // on the wall: every dart back on the table (the same as the button on the table; key R)
+  const botonReiniciar = $<HTMLButtonElement>(".reiniciar");
+  ligar(botonReiniciar, "textContent", "Darts back to the table (R)", "Dardos a la mesa (R)");
+  botonReiniciar.onclick = () => arJuego?.reiniciar?.();
+  const pintarBotonAR = (): void => { botonReiniciar.hidden = !view.ar.jugando; botonAR.textContent = view.ar.jugando ? tx("Leave AR", "Salir de AR") : tx("On your wall (AR)", "En tu pared (AR)"); };
   botonAR.onclick = async () => {
     if (view.ar.jugando) { await view.ar.exit(); pintarBotonAR(); return; }
     if (lobby) duelo.preferir(lobby); // the board of the lobby is the one the wall joins
     const base = duelo.opcionesAR({ alLanzar: (x, y, f) => lanzar(x, y, f, "ar") });
     // the XR session's `end` (the button, the headset's own menu, the time limit): the game's `fin()` runs → the button is repainted at once
     const envolver = (j: DianaAR): DianaAR => { const w = base.envolver(j); return { ...w, fin() { w.fin(); arJuego = null; pintarBotonAR(); pintarTexto(); } }; };
-    arJuego = await view.dardosAR({ ...base, envolver, zona: ZONA_FUERZA.ar });
+    // the hand holding a dart on the wall shows no ray (it pointed nowhere useful; the throw is the arm's, not the ray's)
+    view.manos?.ocupar?.("dardos-ar", (l) => { const e = view.ar.jugando ? arJuego?.estado() : null; return !!e?.enMano && e.enMano === (l === "izq" ? "left" : "right"); });
+    arJuego = await view.dardosAR({ ...base, envolver, zona: ZONA_FUERZA.ar, idioma: idiomaActivo, alBoton: (abajo) => sonar(abajo ? "boton-clac" : "boton-clac-arriba", { gain: 0.9 }, 120), guiaVista, alGuia: (n, saltada) => { if (n >= PASOS_GUIA.length) marcarGuiaVista(); sonar(saltada ? "ui-cerrar" : n === 0 ? "ui-abrir" : n >= PASOS_GUIA.length ? "ui-logro" : "ui-confirmar", { gain: 0.9 }, 150); }, alPie: () => sonar("dardo-ar-impacto", { gain: 1, tono: 0.7 }, 200), tiro: (g) => { const t = tiroDeGesto(g, (s) => { $<HTMLParagraphElement>(".resultado").textContent = s; }); sonar(t ? "dardo-ar-lanzar" : "coger-soltar", { gain: t ? 0.9 : 0.5 }, 80); return t; } });
     pintarBotonAR();
     if (arJuego) arJuego.clavados(dardos.clavados(sitioActual()?.id));
   };
@@ -363,9 +374,16 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
     if (que === "clavados") { view.dardos.clavados(dardos.clavados()); arJuego?.clavados(dardos.clavados(sitioActual()?.id)); }
     if (que === "estado") {
       const e = dardos.estado();
+      // on the wall: each new dart of yours pops its score out of the board where it landed
+      if (e.ultimo && e.ultimo.cuando !== puntosVistos && view.ar.jugando) { puntosVistos = e.ultimo.cuando; arJuego?.puntos?.(e.ultimo.puntos ? `${e.ultimo.texto}` : tx("Miss", "Fuera"), e.ultimo.x, e.ultimo.y, e.ultimo.anillo); sonar("dardo-ar-impacto", { gain: 0.8 }, 80); }
       if (e.sitio) { sitioVisto = e.sitio; abrir(); }
       else if (e.fin && abierto && !view.ar.jugando) { if (!cierre) cierre = setTimeout(() => { cierre = null; if (!dardos.tirando() && !duelo.enPartida()) cerrar(); }, RESULTADO_MS); }
       pintarTexto();
+      // the machine's display over the wall board: this round, the dart you are on and your score so far
+      if (arJuego && view.ar.jugando) { const m = e.marcador;
+        arJuego.marcador?.([e.sitio ? tx(`Round ${e.tirada}`, `Tirada ${e.tirada}`) : e.fin ? tx(`Round: ${e.fin.puntos}`, `Tirada: ${e.fin.puntos}`) : "DARDOS",
+          e.sitio ? tx(`You · dart ${Math.min(3, e.dardos + 1)}/3 · total ${m.puntos}`, `Tú · dardo ${Math.min(3, e.dardos + 1)}/3 · total ${m.puntos}`) : tx(`You · total ${m.puntos}`, `Tú · total ${m.puntos}`),
+          m.dardos ? tx(`best round ${m.mejorTirada} · best dart ${m.mejorDardo}`, `mejor tirada ${m.mejorTirada} · mejor dardo ${m.mejorDardo}`) : ""].filter(Boolean)); }
     }
   });
   view.dardos.sitios(dardos.sitios()); view.dardos.clavados(dardos.clavados());

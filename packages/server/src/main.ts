@@ -17,12 +17,13 @@ import { startServer } from "./server.ts";
 import { libroDeEntorno } from "./eventos.ts";
 import funciones from "../../../features/servidor.ts";
 import { aparicionDelMundo, conMundo, enlaceDardosDelMundo, movimientoDelMundo, sueloDelMundo, temaDelMundo, vueloDelMundo } from "../../../features/mundo.ts";
-import { leerMundo, escribirMundo } from "./mundo.ts";
+import { entornoEnIdioma } from "./entorno-idioma.ts";
 import { carpetaMundo, claveDeEnlace, claves, EJEMPLO, escribirManifiesto, plantillaPorNombre, sembrar } from "./mundo-carpeta.ts";
 import { infoMotor } from "./version.ts";
 import { configPase } from "./pase.ts";
 import { puertaDeEntorno } from "./condiciones.ts";
 import { intervaloDeEntorno } from "./condiciones-fuente.ts"; // condiciones/w4
+import { leerTopeIp } from "./tope-ip.ts"; // O4a
 import { pensadorDeCable } from "./cable-ia.ts";
 import { abrirEnlace } from "./enlace-espejo.ts";
 import { crearEmbedHttp, verificarCredencial } from "./embed-espejo.ts";
@@ -34,6 +35,9 @@ const log = (l: string) => console.log(l);
 // H3b: numinia.com's world pass. A key that is set but wrong stops the start here, with what to fix (fail closed).
 const cfgPase = configPase(env);
 if (!cfgPase.ok) { console.error(`[pase] no arranco: ${cfgPase.error}`); process.exit(1); }
+// O4a: the most connections one network address may hold (MOTOR_MAX_CONN_IP, 0 = no cap). A value that is not a number stops the start, with what to write.
+const topeIp = leerTopeIp(env.MOTOR_MAX_CONN_IP);
+if (!topeIp.ok) { console.error(`[seguridad] no arranco: ${topeIp.error}`); process.exit(1); }
 const c = env.MOTOR_MUNDO ? carpetaMundo(env.MOTOR_MUNDO) : null;
 // MOTOR_PLANTILLA: which template a NEW world is born from (plantillas/<name>; unset = taller). A world that exists is never re-born.
 const plantilla = plantillaPorNombre(env.MOTOR_PLANTILLA);
@@ -47,10 +51,12 @@ const k = claves(env, c, log);
 const datos = env.DATOS_DIR || c?.datos || ".run/datos";
 const entorno = env.MUNDO_DIR || c?.entorno || null;
 const libro = libroDeEntorno(env, datos, log); // MIS-248: the book of world facts, off unless MOTOR_EVENTOS=si (the pieces that write to it come in the next cards)
-const leerEntorno = entorno ? leerMundo(entorno) : null; // the world's entorno/ folder (entorno.json, elementos.json; H4)
+const aventura = env.AVENTURA_DIR === "" ? null : (env.AVENTURA_DIR ?? c?.aventura ?? "aventuras/ejemplo"); // J5: quests, people, things (AVENTURA_DIR= for none)
+// the world's entorno/ folder (entorno.json, elementos.json; H4), read and saved in the world's language (R-1: aventura/idiomas/<lang>.entorno.<file>)
+const mundoEntorno = entorno ? entornoEnIdioma(entorno, aventura, log) : null, leerEntorno = mundoEntorno?.leer ?? null;
 
 // the features once, so the composition root can find the espejo's seam afterwards (mundo-hermes)
-const partes = env.SIN_FUNCIONES === "1" ? [] : leerEntorno ? conMundo(funciones, leerEntorno, log, entorno ? escribirMundo(entorno, log) : undefined, { decir: pensadorDeCable(env, log) }) : funciones;
+const partes = env.SIN_FUNCIONES === "1" ? [] : leerEntorno ? conMundo(funciones, leerEntorno, log, mundoEntorno?.escribir, { decir: pensadorDeCable(env, log) }) : funciones;
 
 // found by id, NOT by `conEspejo`: the seam is filled when the instance starts (inside startServer), so before that it has no verbs yet
 const parteEspejo = partes.find((p) => p.feature.id === "espejo") as ParteConEspejo | undefined; // mundo-hermes: the espejo's seam — also what /status tells the page
@@ -62,6 +68,8 @@ const srv = await startServer({
   port: Number(env.PORT ?? 8790),
   host: env.HOST ?? "127.0.0.1",
   statsMs: Number(env.STATS_MS ?? 30000),
+  maxConexionesIp: topeIp.max, proxyConfiable: env.MOTOR_PROXY_CONFIABLE === "si", // O4a: per-address connection cap (MOTOR_MAX_CONN_IP, MOTOR_PROXY_CONFIABLE)
+  qa: env.MOTOR_QA === "1", // QA1 (D-130): this server allows QA mode (told in /status); remote passes come later
   // SIN_FUNCIONES=1: the bare engine · the world's own environment and elements (entorno.json, elementos.json; H4)
   features: partes,
   aparicion: leerEntorno ? aparicionDelMundo(leerEntorno, log) : null,  // where people appear (entorno.json `aparicion`; a tower's floor)
@@ -78,7 +86,7 @@ const srv = await startServer({
   condicionesPuerta: puertaDeEntorno(env.MOTOR_CONDICIONES_PUERTA), // condiciones/c2: the gate of the conditions of entry (si|no; unset = the file, else off)
   voz: env.MOTOR_VOZ !== "no",                                        // U10: microphones on in a NEW world (then its stored setting: /voz)
   subidas: env.ACTIVOS_DIR || `${datos}/activos`,                     // H9: uploaded files by sha256, next to the saved world; activos/ is always served
-  aventura: env.AVENTURA_DIR === "" ? null : (env.AVENTURA_DIR ?? c?.aventura ?? "aventuras/ejemplo"), // J5: quests, people, things (AVENTURA_DIR= for none)
+  aventura,
   apps: env.APPS_DIR === "" ? null : (env.APPS_DIR ?? (c ? join(c.raiz, "apps") : null)), // M19: the world's apps (one folder each); APPS_DIR= for none
   entorno, mundo: c?.raiz ?? null,
   secret: k.secreto, admin: k.admin, dondeCodigo: k.dondeCodigo,

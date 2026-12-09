@@ -73,13 +73,19 @@ test("rival darts: a ~0.4 s arc from the side and above to the landing point, ne
   assert.equal(tx.u, 1);
 });
 
-test("AR wall joins the first remote duel board (the one with somebody waiting first); none = v1", () => {
+test("AR wall joins the first remote duel board (the one with somebody waiting first), else a remote board for one player; none = v1", () => {
   const s = (id: string, o: object = {}) => ({ id, ...o });
   assert.equal(elegirSitioAR([s("a"), s("b", { duelo: true })]), null, "duel without remote: not for a wall");
   assert.equal(elegirSitioAR([]), null);
   assert.equal(elegirSitioAR([s("a"), s("torre", { duelo: true, remoto: true }), s("t2", { duelo: true, remoto: true })])?.id, "torre");
   assert.equal(elegirSitioAR([s("torre", { duelo: true, remoto: true }), s("t2", { duelo: true, remoto: true, espera: true })])?.id, "t2");
   assert.equal(elegirSitioAR([s("t1", { duelo: true, remoto: true, ocupado: true }), s("t2", { duelo: true, remoto: true })])?.id, "t2");
+  // a remote board for one player is a wall board too (after every remote duel board); a free one first; the lobby's pick wins
+  assert.equal(elegirSitioAR([s("a"), s("solo", { remoto: true })])?.id, "solo");
+  assert.equal(elegirSitioAR([s("solo", { remoto: true }), s("torre", { duelo: true, remoto: true })])?.id, "torre");
+  assert.equal(elegirSitioAR([s("s1", { remoto: true, ocupado: true }), s("s2", { remoto: true })])?.id, "s2");
+  assert.equal(elegirSitioAR([s("solo", { remoto: true }), s("torre", { duelo: true, remoto: true })], "solo")?.id, "solo");
+  assert.equal(elegirSitioAR([s("a"), s("solo", { remoto: true })], "a")?.id, "solo", "a board that is not remote is never picked, not even from the lobby");
 });
 
 test("HUD line: scores, round and turn; waiting; the end; empty without a match", () => {

@@ -82,7 +82,7 @@ export type Capa = { id: string; tipos: readonly string[]; defecto: boolean };
  * background characters, objects, seats). A marker's own `capa` (seats, decorative characters) wins over its kind's layer.
  * «tu» (you) is never filtered. */
 export const CAPAS: readonly Capa[] = [
-  { id: "misiones", tipos: ["objetivo", "para-ti", "hecho", "destino"], defecto: true },
+  { id: "misiones", tipos: ["objetivo", "para-ti", "entrega", "hecho", "destino"], defecto: true },
   { id: "zonas", tipos: [tipoDePunto("zona")], defecto: true },
   { id: "portales", tipos: [tipoDePunto("portal"), "portal"], defecto: true },
   { id: "pantallas", tipos: [tipoDePunto("pantalla")], defecto: true },

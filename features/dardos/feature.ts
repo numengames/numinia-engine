@@ -42,7 +42,8 @@ const X = { kind: "fixed", min: -2000, max: 2000, step: 0.01 } as const;
 const Y = { kind: "fixed", min: -100, max: 500, step: 0.01, default: 0 } as const;
 const QUIEN = { kind: "int", min: 0, max: 65535 } as const;
 /** A point on the board's face, in board radii (1 = the outer edge of the double ring; the numbers ring is ~1.3). */
-const CARA = { kind: "fixed", min: -3, max: 3, step: 0.001 } as const;
+const SITIO_M = { kind: "fixed", min: -2000, max: 2000, step: 0.01 } as const;
+const CARA = { kind: "fixed", min: -6, max: 6, step: 0.001 } as const; // ±6 radii (~1 m): v15, a dart may stick in the wall around the board
 const SECTOR = { kind: "int", min: 0, max: 20 } as const;
 const MULTIPLICADOR = { kind: "int", min: 0, max: 3 } as const;
 const PUNTOS = { kind: "int", min: 0, max: 60 } as const; // the highest single dart: triple 20 = 60
@@ -90,8 +91,8 @@ export const dardos = defineFeature({
   events: {
     turno: { describe: "Empieza tu tirada en esta diana: tienes tres dardos. Solo a ti.", fields: { sitio: ID }, announce: { text: "Tres dardos. Apunta y lanza.", sound: "suave", importance: 1 } },
     dardo: {
-      describe: "Un dardo se clavó (o se fue fuera): de quién, en qué diana, cuál de la tirada, DÓNDE (x, y en radios de la cara), sector, anillo, multiplicador, puntos, lo que lleva la tirada y una frase. A ti y a quien esté cerca (CERCA_M).",
-      fields: { quien: QUIEN, sitio: ID, numero: NUMERO, x: CARA, y: CARA, sector: SECTOR, anillo: { kind: "enum", values: ANILLO_VALUES }, multiplicador: MULTIPLICADOR, puntos: PUNTOS, tirada: TIRADA, texto: { kind: "text", maxBytes: 60 } },
+      describe: "Un dardo se clavó (o se fue fuera): de quién, en qué diana, cuál de la tirada, DÓNDE (x, y en radios de la cara), sector, anillo, multiplicador, puntos, lo que lleva la tirada y una frase. sx y sz (m) son el sitio de la diana en el mundo (no la cara): con ellos el impacto suena donde está la diana. A ti y a quien esté cerca (CERCA_M).",
+      fields: { quien: QUIEN, sitio: ID, numero: NUMERO, x: CARA, y: CARA, sector: SECTOR, anillo: { kind: "enum", values: ANILLO_VALUES }, multiplicador: MULTIPLICADOR, puntos: PUNTOS, tirada: TIRADA, texto: { kind: "text", maxBytes: 60 }, sx: SITIO_M, sz: SITIO_M },
       announce: { text: "{texto}", sound: "suave", importance: 1, who: "quien" },
     },
     fin: { describe: "Una tirada terminó (tres dardos, `salir`, alejarse, desconectar o un minuto sin tirar): de quién, cuántos dardos y cuántos puntos. A ti y a quien esté cerca.", fields: { quien: QUIEN, sitio: ID, dardos: { kind: "int", min: 0, max: 3 }, puntos: TIRADA }, announce: "silent" },

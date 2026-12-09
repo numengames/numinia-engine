@@ -50,7 +50,7 @@ function mundo(n: number, o: { activa?: boolean; sinPuerta?: boolean; guardados?
 }
 
 test("wire: LEYENDO (15) is an additive type — a change is 4 bytes, the wire format number stays, garbage is refused without throwing", () => {
-  assert.equal(MSG.LEYENDO, 15); assert.equal(WIRE_FORMAT, 2);
+  assert.equal(MSG.LEYENDO, 15); assert.equal(WIRE_FORMAT, 4);
   const uno = encodeLeyendo([{ entidad: 258, leyendo: true }])!;
   assert.deepEqual([...uno], [15, 1, 2, 1]); assert.equal(uno.length, 4);
   assert.deepEqual(decodeLeyendo(uno), [{ entidad: 258, leyendo: true }]);

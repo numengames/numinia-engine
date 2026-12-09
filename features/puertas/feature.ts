@@ -49,8 +49,8 @@ export const puertas = defineFeature({
   },
   events: {
     cambio: {
-      describe: "Una puerta se ha movido: quién (0 = sola, al cerrarse), cuál, cómo queda y la frase. A quien esté cerca (CERCA_M).",
-      fields: { quien: QUIEN, puerta: ID, nombre: { kind: "text", maxBytes: 60 }, abierta: { kind: "bool" }, texto: { kind: "text", maxBytes: 120 } },
+      describe: "Una puerta se ha movido: quién (0 = sola, al cerrarse), cuál, cómo queda y la frase. x y z (m) dicen dónde está la puerta: con ellos suena aunque nadie la use (al cerrarse sola). A quien esté cerca (CERCA_M).",
+      fields: { quien: QUIEN, puerta: ID, nombre: { kind: "text", maxBytes: 60 }, abierta: { kind: "bool" }, texto: { kind: "text", maxBytes: 120 }, x: X, z: X },
       announce: { text: "{texto}", sound: "paso", importance: 1, who: "quien" },
     },
     rechazado: { describe: "No se hizo lo que pediste, y por qué (lejos, no hay tal puerta).", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "error", importance: 1 } },

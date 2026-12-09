@@ -97,7 +97,7 @@ test("heartbeat: a client that has not joined sends nothing; the server drops a 
 test("snapshot: no tail when nobody jumped (same size as before); marks round-trip; a lying count is clipped; an old snapshot has none", () => {
   const s = createSim(8, 1); const e0 = spawnAvatar(s, 0), e1 = spawnAvatar(s, 1), e2 = spawnAvatar(s, 2);
   const base = encodeSnapshot(s, e0, 0, [e1, e2]);
-  assert.equal(base.length, 30 + 2 * 6, "30-byte header + 6 bytes per avatar on the ground");
+  assert.equal(base.length, 40 + 2 * 6, "40-byte header + 6 bytes per avatar on the ground");
   assert.deepEqual(decodeSnapshot(base)!.saltos, []);
   assert.equal(encodeSnapshot(s, e0, 0, [e1, e2], undefined, []).length, base.length, "an empty list adds nothing");
   const con = encodeSnapshot(s, e0, 0, [e1, e2], undefined, [{ id: e1, tick: 70_001 }, { id: e2, tick: 5 }]);
@@ -105,9 +105,9 @@ test("snapshot: no tail when nobody jumped (same size as before); marks round-tr
   const d = decodeSnapshot(con)!;
   assert.deepEqual(d.saltos, [{ id: e1, tick: 70_001 & 0xffff }, { id: e2, tick: 5 }]);
   assert.equal(d.others.length, 2, "the avatars are read as always");
-  const miente = con.slice(); miente[30 + 2 * 6] = 200; // says 200 marks, carries 2
+  const miente = con.slice(); miente[40 + 2 * 6] = 200; // says 200 marks, carries 2
   assert.equal(decodeSnapshot(miente)!.saltos.length, 2);
-  assert.doesNotThrow(() => decodeSnapshot(con.slice(0, 30 + 2 * 6 + 3)));
+  assert.doesNotThrow(() => decodeSnapshot(con.slice(0, 40 + 2 * 6 + 3)));
 });
 
 /** Two pages next to each other; A walks and is then put 40 m away. Returns every x at which B drew A, one per server tick. */

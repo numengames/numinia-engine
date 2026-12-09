@@ -11,12 +11,15 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationHumanoidTracks } from "@pix
 import type { VRMAnimation } from "@pixiv/three-vrm-animation";
 import { TRIANGULOS_MAX } from "./avatares-politica.ts";
 import { promedioColor } from "./cuerpo-vr.ts";
+import { materialAvatar } from "./avatar-material.ts";
+import { bajarCadera } from "./pierna-ik.ts";
+import { DEDOS, HUESOS_DEDO, brazoReposoRad, curvaRad } from "./mano-pose.ts";
 
 /** U13: one mesh's "aa" (mouth open) morph target, kept aside before `sinFormas` drops every shape — the other 15
  * (visemes for e/i/o/u and the blink) stay dropped; only this one may come back, and only while needed. */
 type Boca = Map<THREE.Mesh, THREE.BufferAttribute>;
 /** A VRM file parsed once: never drawn itself, only cloned. */
-export type Plantilla = { vrm: VRM; cadera: number; /** the lowest ankle over the model's root at rest (m): where a planted foot sits (apoyoDePies) */ pie: number; triangulos: number; clips: Map<string, THREE.AnimationClip>; boca: Boca | null;
+export type Plantilla = { vrm: VRM; cadera: number; /** lowest hips height of each gait clip (m, the planted step): the bounce is squeezed towards it */ caderaMin: Map<string, number>; /** the points of each foot that can be its lowest, in its ankle bone's frame (m), left then right — the sole, for keeping it out of the ground */ suela: Float32Array | null; /** the lowest ankle over the model's root at rest (m): where a planted foot sits (apoyoDePies) */ pie: number; triangulos: number; clips: Map<string, THREE.AnimationClip>; boca: Boca | null;
   /** t_8217ffea (N2): the head bone's height over the model's root at rest (m); the VR body is scaled so this meets your eyes. */ cabeza: number;
   /** t_8217ffea (N1): the colour of this avatar's hands (0xRRGGBB), read from its texture on first ask; null = could not tell. */ piel?: number | null };
 /** One player's copy: its own bones and normalized rig, shared geometry, materials and clips.
@@ -68,8 +71,7 @@ function aLambert(escena: THREE.Object3D): void {
     const cambiar = (viejo: THREE.Material) => {
       let nuevo = hechos.get(viejo);
       if (!nuevo) {
-        const b = viejo as THREE.MeshBasicMaterial;
-        nuevo = new THREE.MeshLambertMaterial({ map: b.map ?? null, color: b.color ?? 0xffffff, transparent: b.transparent, opacity: b.opacity, alphaTest: b.alphaTest, side: b.side, name: b.name });
+        nuevo = materialAvatar(viejo);
         hechos.set(viejo, nuevo);
         viejo.dispose();
       }
@@ -100,7 +102,7 @@ export function crearCargador() {
       const cadera = vrm.humanoid.normalizedRestPose.hips?.position?.[1] ?? 1;
       vrm.scene.updateMatrixWorld(true);
       const cabeza = vrm.humanoid.getRawBoneNode("head")?.getWorldPosition(new THREE.Vector3()).y ?? 1.5;
-      return { vrm, cadera, pie: pieMasBajo(vrm.humanoid, vrm.scene) ?? 0, triangulos, clips: new Map(), boca, cabeza };
+      return { vrm, cadera, caderaMin: new Map(), suela: puntosDeSuela(vrm), pie: pieMasBajo(vrm.humanoid, vrm.scene) ?? 0, triangulos, clips: new Map(), boca, cabeza };
     },
     async animacion(url: string): Promise<VRMAnimation> {
       const gltf = await (await listo).loadAsync(url);
@@ -117,6 +119,7 @@ export function clipDe(p: Plantilla, nombre: string, anim: VRMAnimation): THREE.
   if (!c) {
     const { translation, rotation } = createVRMAnimationHumanoidTracks(anim, p.vrm.humanoid, p.vrm.meta.metaVersion);
     c = new THREE.AnimationClip(nombre, anim.duration, [...translation.values(), ...rotation.values()]);
+    for (const t of translation.values()) if (t.name.endsWith(".position")) { let min = Infinity; for (let i = 1; i < t.values.length; i += 3) min = Math.min(min, t.values[i]); if (min < Infinity) p.caderaMin.set(nombre, min); break; } // hips only
     p.clips.set(nombre, c);
   }
   return c;
@@ -273,4 +276,148 @@ export function colorMano(p: Plantilla): number | null {
     p.piel = promedioColor(muestras);
   } catch { p.piel = null; }
   return p.piel ?? null;
+}
+
+/** Points kept per foot: the extreme vertex of its skin towards each of `SUELA_DIRECCIONES` turns of "down" in the foot's own side view. */
+const SUELA_DIRECCIONES = [-90, -60, -30, 0, 30, 60, 90].map((g) => (g * Math.PI) / 180);
+const SUELA_PUNTOS = SUELA_DIRECCIONES.length;
+/**
+ * The sole of each foot at rest: for each foot, the vertices of the skin that follows the ankle or a bone below it (toes), reduced to the ones that would be the lowest
+ * whatever the foot's pitch (toe down, flat, heel down): the extreme vertex towards each direction between "forwards" and "backwards" through
+ * "down". Each in its ankle bone's own frame, so the lowest of them can be found again every frame from the two ankle bones alone, with no skinning.
+ * [left × SUELA_PUNTOS, right × SUELA_PUNTOS] triples; null when the rig has no feet.
+ */
+function puntosDeSuela(vrm: VRM): Float32Array | null {
+  vrm.scene.updateMatrixWorld(true);
+  const pies = [vrm.humanoid.getRawBoneNode("leftFoot"), vrm.humanoid.getRawBoneNode("rightFoot")];
+  if (!pies[0] || !pies[1]) return null;
+  const delPie = (h: THREE.Object3D | null, pie: THREE.Object3D): boolean => { for (let n = h; n; n = n.parent) if (n === pie) return true; return false; }; // the ankle or anything below it (toes: mapped or not)
+  const fuera = new Float32Array(6 * SUELA_PUNTOS);
+  const v = new THREE.Vector3(), enPie: THREE.Vector3[][] = [[], []];
+  vrm.scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !m.skeleton) return;
+    const pos = m.geometry.attributes.position, idx = m.geometry.attributes.skinIndex, pes = m.geometry.attributes.skinWeight;
+    if (!idx || !pes) return;
+    for (let i = 0; i < pos.count; i++) {
+      let mejor = 0, w = -1;
+      for (let k = 0; k < 4; k++) { const wk = pes.getComponent(i, k); if (wk > w) { w = wk; mejor = k; } }
+      const hueso = m.skeleton.bones[idx.getComponent(i, mejor)];
+      const lado = delPie(hueso, pies[0]!) ? 0 : delPie(hueso, pies[1]!) ? 1 : -1;
+      if (lado < 0) continue;
+      m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld);
+      enPie[lado].push(v.clone());
+    }
+  });
+  for (let lado = 0; lado < 2; lado++) {
+    const vs = enPie[lado];
+    if (vs.length < 8) return null;
+    const inv = new THREE.Matrix4().copy(pies[lado]!.matrixWorld).invert();
+    SUELA_DIRECCIONES.forEach((g, k) => {
+      const dy = -Math.cos(g), dz = Math.sin(g); // "down" turned by g towards the front (+z)
+      let mejor = vs[0], d = -Infinity;
+      for (const p of vs) { const e = p.y * dy + p.z * dz; if (e > d) { d = e; mejor = p; } }
+      new THREE.Vector3().copy(mejor).applyMatrix4(inv).toArray(fuera, (lado * SUELA_PUNTOS + k) * 3);
+    });
+  }
+  return fuera;
+}
+
+/** What the gait polish does to one copy between frames (see avatares-politica.ts `esMarcha`): the fade 0…1 and the head's slow average. */
+export type Ajuste = { marcha: number; cuello: THREE.Quaternion; cabeza: THREE.Quaternion; listo: boolean; suela: number; inclinar: number; ladear: number; vAntes: number; rumboAntes: number; /** how much of the relaxed hand the fingers wear (0…1) */ manos: number };
+export const nuevoAjuste = (): Ajuste => ({ marcha: 0, cuello: new THREE.Quaternion(), cabeza: new THREE.Quaternion(), listo: false, suela: 0, inclinar: 0, ladear: 0, vAntes: 0, rumboAntes: 0, manos: 0 });
+
+type DedoNodo = { hueso: THREE.Object3D; dedo: (typeof DEDOS)[number]; junta: 0 | 1 | 2; der: boolean };
+const _dedos = new WeakMap<Copia, DedoNodo[]>(); // the 30 finger bones of a copy, found once
+const _qd = new THREE.Quaternion(), _ejeZ = new THREE.Vector3(0, 0, 1);
+/**
+ * After the mixer, before `humanoid.update()`: put the fingers `peso` (0…1) of the way from what the clip drew to the relaxed hand of
+ * mano-pose.ts (gently curled, each finger a little different). Normalized bones: the fingers rest along ±x and curl about z, towards the
+ * palm side (down in the T-pose), mirrored on the right hand and on a VRM 0.x rig exactly like the arms. No allocation after the first call.
+ */
+export function manosRelajadas(c: Copia, peso: number): void {
+  if (!(peso > 0)) return;
+  let lista = _dedos.get(c);
+  if (!lista) {
+    lista = [];
+    for (const lado of ["left", "right"] as const) for (const d of DEDOS) HUESOS_DEDO[d].forEach((n, j) => {
+      const hueso = c.humanoid.getNormalizedBoneNode((lado + n[0].toUpperCase() + n.slice(1)) as keyof VRMHumanBones);
+      if (hueso) lista!.push({ hueso, dedo: d, junta: j as 0 | 1 | 2, der: lado === "right" });
+    });
+    _dedos.set(c, lista);
+  }
+  const e = c.plantilla.vrm.meta.metaVersion === "0" ? -1 : 1;
+  for (const f of lista) {
+    const rad = curvaRad(f.dedo, f.junta, 0, f.der);
+    _qd.setFromAxisAngle(_ejeZ, (f.der ? 1 : -1) * e * rad);
+    f.hueso.quaternion.slerp(_qd, peso);
+  }
+}
+
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _qh = new THREE.Quaternion(), _arriba = new THREE.Vector3();
+/**
+ * After the mixer, before `humanoid.update()`: squeeze the hips' bounce towards `caderaMin`, pull the upper arms in by `brazos` rad and replace
+ * the head's and neck's quick turning by their slow average (`quieta`, `alfa` = how far the average moves this step). Normalized bones only
+ * (they are all in the same T-pose frame whatever the file), no allocation.
+ */
+export function ajustarMarcha(c: Copia, aj: Ajuste, o: { caderaMin: number | undefined; rebote: number; brazos: number; quieta: number; alfa: number; inclinar?: number; ladear?: number }): void {
+  const h = c.humanoid;
+  // a VRM 0.x file keeps its own frame on the normalized rig: it faces -z, its left is -x (VRM 1.0: +z and +x). Every axis below is written for +z
+  // and mirrored by `e` (x and z flip) for the other, so the arms go DOWN, the knees bend BACK and the lean tips FORWARD in both.
+  const e = c.plantilla.vrm.meta.metaVersion === "0" ? -1 : 1;
+  const cadera = h.getNormalizedBoneNode("hips");
+  if (cadera && o.caderaMin !== undefined && o.rebote < 1) {
+    const y = o.caderaMin + o.rebote * (cadera.position.y - o.caderaMin), d = cadera.position.y - y;
+    if (d > 0.002) { // the hips go down and the ankles stay where the clip put them: the knees bend (else the feet would sink and the sole lift would bring the bounce back)
+      _arriba.set(0, 1, 0).applyQuaternion(_qh.copy(cadera.quaternion).invert());
+      for (const lado of ["left", "right"] as const) {
+        const su = h.getNormalizedBoneNode(`${lado}UpperLeg`), inf = h.getNormalizedBoneNode(`${lado}LowerLeg`), pie = h.getNormalizedBoneNode(`${lado}Foot`);
+        if (su && inf && pie) bajarCadera({ superior: su, inferior: inf, pie }, _arriba, d, e);
+      }
+    }
+    cadera.position.y = y;
+  }
+  // an arm whose rest pose already hangs (the Polybot's, 38°) is lifted back by that much, always: every clip turns the arm down from a flat T-pose
+  for (const lado of ["left", "right"] as const) {
+    const arm = h.getNormalizedBoneNode(`${lado}UpperArm`), fore = h.getNormalizedBoneNode(`${lado}LowerArm`);
+    if (!arm || !fore) continue;
+    const lift = brazoReposoRad(fore.position.x, fore.position.y);
+    if (lift > 0) arm.quaternion.premultiply(_q.set(0, 0, (lado === "left" ? 1 : -1) * e * Math.sin(lift / 2), Math.cos(lift / 2)));
+  }
+  if (o.brazos > 0) {
+    const medio = o.brazos / 2;
+    const izq = h.getNormalizedBoneNode("leftUpperArm"), der = h.getNormalizedBoneNode("rightUpperArm");
+    if (izq) izq.quaternion.premultiply(_q.set(0, 0, -e * Math.sin(medio), Math.cos(medio))); // the left arm points to +x (−x on a VRM 0.x rig): down is a turn about −z (+z)
+    if (der) der.quaternion.premultiply(_q.set(0, 0, e * Math.sin(medio), Math.cos(medio)));
+  }
+  if (o.inclinar || o.ladear) { // the lean: the spine tips forward (about +x) and to the body's left (about −z); the legs and the head's own steadying are left alone
+    const sp = h.getNormalizedBoneNode("spine");
+    if (sp) {
+      if (o.inclinar) sp.quaternion.premultiply(_q.set(e * Math.sin((o.inclinar ?? 0) / 2), 0, 0, Math.cos((o.inclinar ?? 0) / 2)));
+      if (o.ladear) sp.quaternion.premultiply(_q.set(0, 0, -e * Math.sin((o.ladear ?? 0) / 2), Math.cos((o.ladear ?? 0) / 2)));
+    }
+  }
+  for (const [nombre, media] of [["neck", aj.cuello], ["head", aj.cabeza]] as const) {
+    const n = h.getNormalizedBoneNode(nombre);
+    if (!n) continue;
+    if (!aj.listo) media.copy(n.quaternion); else media.slerp(n.quaternion, o.alfa);
+    if (o.quieta > 0) n.quaternion.slerp(media, o.quieta);
+  }
+  aj.listo = true;
+}
+
+/** The lowest of the sole points over the avatar's root (m; negative = under the ground), or null without feet. Call after `humanoid.update()`. */
+export function suelaMasBaja(c: Copia): number | null {
+  const s = c.plantilla.suela;
+  if (!s) return null;
+  c.raiz.getWorldPosition(_p);
+  const base = _p.y;
+  let min = Infinity;
+  for (let lado = 0; lado < 2; lado++) {
+    const pie = c.humanoid.getRawBoneNode(lado === 0 ? "leftFoot" : "rightFoot");
+    if (!pie) continue;
+    pie.updateWorldMatrix(true, false);
+    for (let k = 0; k < SUELA_PUNTOS; k++) { _p.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld); min = Math.min(min, _p.y - base); }
+  }
+  return min === Infinity ? null : min;
 }

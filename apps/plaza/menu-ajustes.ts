@@ -41,12 +41,15 @@ import { escribiendo } from "./escribiendo.ts";
 import { montarBalizaSonora } from "./baliza-sonora.ts"; // V6: the beacon also sounds
 import { montarEdicion } from "./edicion.ts"; // M6: move and hide the frames
 import { montarMarcos } from "./marcos.ts"; // U20 + U3: the density dial, the frames, the clock, the notices
+import { escalaValida } from "./escala-interfaz.ts"; // «Tamaño de la interfaz»: the steps (the factors live in index.html)
 import { crearPuerta } from "./puerta.ts"; // t_45ef2f70: the window itself (menu-ajustes-ui.ts) waits for the first frame
 export { escribiendo };
 
 /** A /status that answers late: the world's language becomes the default (stored choice still wins). Set by montarAjustes. */
 export let ponerIdiomaMundo: (idioma: unknown) => void = () => {};
-export function montarAjustes(o: { idiomaMundo?: unknown; view: View; session: ClientSession; params: URLSearchParams; funciones: readonly ClientPart[]; numinia: Record<string, unknown> }) {
+/** QA1: the server's /status said (late, if it was slow) whether QA mode is allowed; the capability `qaPermitida` follows it. */
+export let ponerQaPermitida: (permitida: boolean) => void = () => {};
+export function montarAjustes(o: { idiomaMundo?: unknown; qaPermitida?: boolean; view: View; session: ClientSession; params: URLSearchParams; funciones: readonly ClientPart[]; numinia: Record<string, unknown> }) {
   const { view, session, params } = o;
   const extra = view as unknown as Contratos;
 
@@ -65,6 +68,7 @@ export function montarAjustes(o: { idiomaMundo?: unknown; view: View; session: C
     { ...leerNavegador(), backend: view.backend, movil: view.power.mobile, ...limitesGraficos(view.renderer), camara: typeof extra.cam?.ajustar === "function", ...entornoCaps(), ...capacidadesDelPerfil(perfil()), desarrollo },
     { nivel: NIVELES.includes(nivelUrl) ? nivelUrl : nivelDelPerfil(perfil()) },
   );
+  caps.poner({ qaPermitida: o.qaPermitida === true }); ponerQaPermitida = (p) => { caps.poner({ qaPermitida: p === true }); }; // QA1
   view.vrSupported().then((v) => caps.poner({ xrVr: v }), () => {});
   view.arSupported().then((v) => caps.poner({ xrAr: v }), () => {});
   for (const [id, q] of Object.entries(CONSULTAS)) {
@@ -148,6 +152,8 @@ export function montarAjustes(o: { idiomaMundo?: unknown; view: View; session: C
   a.alAplicar("controles.velocidadVR", (v) => { view.vr.velocidad = Number(v) / 100; });
   a.alAplicar("controles.confortVR", (v) => { view.vr.comfort = Number(v) / 100; });
   a.alAplicar("controles.alturaVR", (v) => { view.vr.alturaM = Number(v) / 100; });
+  a.alAplicar("controles.alturaPieVR", (v) => { view.vr.alturaPieCm = Number(v); }); // J19: the floor the headset reports, corrected on its reference space
+  a.alAplicar("controles.sentadoVR", (v) => { view.vr.sentado = v === true; }); // V7: seated mode
   // MIS-200: «Rendimiento en gafas» (foveation live; scale and multiview on the next entry)
   a.alAplicar("graficos.foveacionVR", (v) => { view.vr.rendimiento = { foveacion: Number(v) / 100 }; });
   a.alAplicar("graficos.escalaVR", (v) => { view.vr.rendimiento = { escala: Number(v) / 100 }; });
@@ -156,7 +162,9 @@ export function montarAjustes(o: { idiomaMundo?: unknown; view: View; session: C
   a.alAplicar("accesibilidad.textoGrande", (v) => { html.classList.toggle("texto-grande", v === true); });
   a.alAplicar("accesibilidad.altoContraste", (v) => { html.classList.toggle("alto-contraste", v === true); });
   a.alAplicar("accesibilidad.anunciar", (v) => { $("avisos")?.setAttribute("aria-live", v === true ? "polite" : "off"); }); // safety notices (assertive) always
-  a.alAplicar("interfaz.tamano", (v) => { html.style.setProperty("--ui", String(Number(v) / 100)); });
+  // «Tamaño de la interfaz»: --ui = (the step: auto|normal|grande|muy-grande, in CSS: index.html) × (the fine slider). The page zooms its HUD by --ui only.
+  a.alAplicar("interfaz.escala", (v) => { html.dataset.ui = escalaValida(v); });
+  a.alAplicar("interfaz.tamano", (v) => { html.style.setProperty("--ui-fino", String(Number(v) / 100)); });
   a.alAplicar("interfaz.ayuda", (v) => { const h = $("help"); if (h) h.hidden = v !== true; });
   // ux2-barra: the minimap turning with the camera (was its «N» button)
   a.alAplicar("interfaz.minimapaGira", (v) => { (o.numinia.mapa as { minimapa?: { girar(si: boolean): void } } | undefined)?.minimapa?.girar(v === true); });

@@ -1,4 +1,4 @@
-// Keymap v1: ONE table of the keys of the world, one key one function, the same in every world (Pablo, 2026-11-11).
+// Keymap v1: ONE table of the keys of the world, one key one function, the same in every world (2026-11-11).
 // Every listener of the page asks this module («does this event mean `bolsa`?»), Settings → Controls draws it in two
 // columns (Default, fixed · Yours, empty = the default) and F1 and the bar's key badges read the key in effect from it.
 // Pure: no DOM except the optional localStorage the page hands it; tests build their own with a Map.
@@ -23,10 +23,11 @@ export const ACCIONES: readonly Accion[] = [
   { id: "izquierda", nombre: "Walk left", grupo: "Move", defecto: ["KeyA"], extra: ["ArrowLeft"] },
   { id: "atras", nombre: "Walk back", grupo: "Move", defecto: ["KeyS"], extra: ["ArrowDown"] },
   { id: "derecha", nombre: "Walk right", grupo: "Move", defecto: ["KeyD"], extra: ["ArrowRight"] },
-  { id: "correr", nombre: "Run (hold)", grupo: "Move", defecto: ["ShiftLeft"], extra: ["ShiftRight"] },
+  { id: "correr", nombre: "Run (hold; with «Always run» on, hold to walk)", grupo: "Move", defecto: ["ShiftLeft"], extra: ["ShiftRight"] },
   { id: "saltar", nombre: "Jump", grupo: "Move", defecto: ["Space"] },
   { id: "usar", nombre: "Main action: talk, take, sit, accept, reel in", grupo: "Act", defecto: ["KeyE"] },
   { id: "soltar", nombre: "Opposite action: drop, decline, let the line go", grupo: "Act", defecto: ["KeyQ"] },
+  { id: "impulso", nombre: "Dash (a short lunge the way you head; once a second, once in the air)", grupo: "Move", defecto: ["KeyT"] },
   { id: "bailar", nombre: "Dance", grupo: "Act", defecto: ["KeyH"] },
   { id: "gestos", nombre: "Gestures wheel (hold)", grupo: "Act", defecto: ["KeyG"] },
   { id: "frases", nombre: "Phrases", grupo: "Act", defecto: ["Backquote"] },
@@ -39,6 +40,7 @@ export const ACCIONES: readonly Accion[] = [
   { id: "mapa", nombre: "Map", grupo: "Panels", defecto: ["KeyM"] },
   { id: "misiones", nombre: "Adventures", grupo: "Panels", defecto: ["KeyJ"] },
   { id: "avisos", nombre: "Notices", grupo: "Panels", defecto: ["KeyN"] },
+  { id: "cercanos", nombre: "Nearby: the list of people and things around you", grupo: "Panels", defecto: ["KeyY"] },
   { id: "menu", nombre: "Menu and settings", grupo: "Panels", defecto: ["KeyO"] },
   { id: "pantalla", nombre: "Watch a screen full screen", grupo: "Panels", defecto: ["KeyF"] },
   { id: "camara", nombre: "Camera menu: photo, record, share", grupo: "Camera", defecto: ["KeyP"] },

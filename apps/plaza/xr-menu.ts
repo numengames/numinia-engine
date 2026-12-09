@@ -33,7 +33,7 @@ type N = Record<string, any>;
 type Fila = { texto: string; detalle?: string; icono?: string; color?: string; botones?: { texto?: string; icono?: string; accion: () => void; estilo?: "accion" | "normal" | "desactivado"; ancho?: number }[] };
 
 /** The VR settings the menu shows, in order (ids of the settings registry: packages/client/src/ajustes-motor.ts). */
-export const AJUSTES_VR = ["controles.modoMovimientoVR", "controles.vrManoMenu", "controles.giroVR", "controles.velocidadVR", "controles.confortVR", "controles.alturaVR"] as const;
+export const AJUSTES_VR = ["controles.modoMovimientoVR", "controles.vrManoMenu", "controles.giroVR", "controles.velocidadVR", "controles.confortVR", "controles.sentadoVR", "controles.alturaVR"] as const;
 /** How many notices the menu keeps. */
 export const AVISOS_MAX = 30;
 
@@ -267,7 +267,7 @@ export function montarMenuVR(o: {
       if (!s) continue;
       const cambia = (p: 1 | -1) => () => { const r = a.set(id, siguienteValor(s, p)); if (r && r.ok === false) nota(r.why ?? tx("Could not.", "No se pudo.")); };
       filas.push({ texto: s.nombre, detalle: textoValor(s), icono: "gear",
-        botones: s.tipo === "booleano" ? [{ texto: s.valor ? tx("Yes", "Sí") : tx("No", "No"), accion: cambia(1), estilo: s.valor ? "accion" : "normal", ancho: 140 }]
+        botones: s.tipo === "bool" || s.tipo === "booleano" ? [{ texto: s.valor ? tx("Yes", "Sí") : tx("No", "No"), accion: cambia(1), estilo: s.valor ? "accion" : "normal", ancho: 140 }]
           : [{ icono: "minus", accion: cambia(-1) }, { icono: "plus", accion: cambia(1) }] });
     }
     filas.push(...esteMundo());

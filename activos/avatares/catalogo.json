@@ -1,14 +1,14 @@
 {
  "schema": "numinia-engine/avatares@1",
- "describe": "Avatares VRM y animaciones .vrma de la casa (J1). Cada fichero por su sha256; el servidor lo sirve en /a/<sha256>.vrm|.vrma. Solo CC0 (licencia comprobada dentro del fichero y en su fuente: LICENCIAS.md) y como mucho 10000 triángulos. pasoPorCadera = velocidad natural del ciclo en alturas de cadera por segundo. Lo escribe tools/avatares-catalogo.ts; test/avatares-biblioteca.test.ts lo comprueba.",
+ "describe": "Avatares VRM y animaciones .vrma de la casa (J1). Cada fichero por su sha256; el servidor lo sirve en /a/<sha256>.vrm|.vrma. Solo CC0 (licencia comprobada dentro del fichero y en su fuente: LICENCIAS.md; la única excepción es el clip «brioso», CC BY 4.0 con crédito, en activos/animaciones/LICENCIAS.md) y como mucho 10000 triángulos. pasoPorCadera = velocidad natural del ciclo en alturas de cadera por segundo. Lo escribe tools/avatares-catalogo.ts; test/avatares-biblioteca.test.ts lo comprueba.",
  "animacionesFuente": "Quaternius Universal Animation Library (UAL1 Standard), CC0",
  "modelos": [
   {
    "id": "nomad-for-the-oracles",
    "nombre": "Nomad for The Oracles",
    "fichero": "activos/avatares/Nomad_for_The_Oracles.vrm",
-   "sha256": "6619067b8d910d84424b98f78f05ac8cd6beae8390a7af7afdf4777ba09a05d8",
-   "bytes": 205228,
+   "sha256": "a43aecf94dec8d740a4d1f7899cf0c5c352ba3bfbb087716010974e76024c976",
+   "bytes": 220872,
    "triangulos": 5064,
    "vrm": "0",
    "licencia": "CC0",
@@ -356,6 +356,14 @@
    "duracion": 2.083,
    "origen": "Sword_Idle",
    "pasoPorCadera": 0
+  },
+  "brioso": {
+   "fichero": "activos/animaciones/brioso.vrma",
+   "sha256": "308cce9cb100678c3ea436a2c1e9c54b4890c1514d9adc87940bf1dc8834d4a5",
+   "bytes": 32252,
+   "duracion": 0.8,
+   "origen": "100STYLE Rushed_FW.bvh frames 1893-1941",
+   "pasoPorCadera": 1.87
   }
  }
 }

@@ -13,6 +13,7 @@ import { teclas } from "./teclas.ts";
 import { tablaControles } from "./controles-ui.ts";
 import type { montarEdicion } from "./edicion.ts";
 import { categoriaInicial, categoriaTrasPulsar, categoriaVisible, modoAjustes, pestanaSiguiente } from "./ajustes-pestanas.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 type View = Awaited<ReturnType<typeof createView>>;
 /** Inside the menu, O closes it unless the key is text being typed. */
@@ -106,7 +107,7 @@ export function montarMenuAjustes(c: ContextoMenu): MenuAjustes {
     { id: "cuenta", get nombre() { return tx("Account and privacy", "Cuenta y privacidad"); }, icono: "user" },
   ];
   /** Which category a registry group lives in: the engine's groups by id; features' and worlds' groups are «Juego». */
-  const categoriaDe = (grupo: string): string => ({ graficos: "graficos", aparato: "graficos", sonido: "sonido", controles: "controles", accesibilidad: "accesibilidad", interfaz: "interfaz", privacidad: "cuenta", identidad: "cuenta" } as Record<string, string>)[grupo] ?? "juego";
+  const categoriaDe = (grupo: string): string => ({ graficos: "graficos", aparato: "graficos", sonido: "sonido", controles: "controles", accesibilidad: "accesibilidad", interfaz: "interfaz", privacidad: "cuenta", identidad: "cuenta", qa: "cuenta" } as Record<string, string>)[grupo] ?? "juego";
   let categoria = "", busqueda = "";
   const cuerpo = document.createElement("div"); cuerpo.className = "ajustes-cuerpo";
   // MIS-239: ONE card. Wide screen: the categories are a strip of tabs (role=tablist; ↑ ↓ ← → Home End move between them).
@@ -169,7 +170,7 @@ export function montarMenuAjustes(c: ContextoMenu): MenuAjustes {
     infoDom("aparato", () => tx("This device", "Este aparato"), () => tx("What your device gives now and how this visit is going. Read-only: the settings above change it.", "Lo que da tu aparato ahora y cómo va esta visita. Solo se lee: lo de arriba lo cambia."), () => filasAparato(fuente)),
     infoDom("identidad", () => tx("Your identity", "Tu identidad"), () => tx("How this world knows you from this browser. Read-only.", "Cómo te conoce este mundo desde este navegador. Solo se lee."), () => filasIdentidad(fuente)),
   ];
-  setInterval(() => { if (dlg.open) for (const x of infos) x.pintar(); }, 1000);
+  cadaVisible(() => { for (const x of infos) x.pintar(); }, 1000, { activo: () => dlg.open });
   const conAjustes = () => CATEGORIAS.filter((c) => [...lista.querySelectorAll<HTMLFieldSetElement>("fieldset")].some((fs) => categoriaDe(fs.dataset.grupo ?? "") === c.id && !fs.hidden)).map((c) => c.id);
   /** Pressing a tab or a heading: the category it names opens (a folded heading pressed again folds it). */
   const pulsar = (c: string) => { categoria = categoriaTrasPulsar(modo, categoria, c); busqueda = ""; buscar.value = ""; mostrar(); };

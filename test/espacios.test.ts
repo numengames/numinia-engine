@@ -43,10 +43,10 @@ function mundo(n: number, lista: EspacioFichero[] = [RINCON, OTRO]) {
   return { inst, pages, pump, place, at, log };
 }
 
-test("espacios: the declaration meets the plug's rules and is in the server list; the first-load page carries no client part of it (the catalog is enough)", () => {
+test("espacios: the declaration meets the plug's rules and is in the server list and in the page's (the switch and «which space is mine» need its events)", () => {
   assert.deepEqual(espacios.issues, []);
   assert.ok(funciones.some((f) => f.feature.id === "espacios"));
-  assert.ok(!paginas.some((f) => f.feature.id === "espacios"), "a lazy panel (Y50b) imports features/espacios/client.ts; the first load stays under limits.json first_load_br_bytes");
+  assert.ok(paginas.some((f) => f.feature.id === "espacios"), "Y50b: the page keeps the switch and your space; the panel itself (apps/plaza/espacios.ts) is a lazy chunk, and the size cap (test/tamano-primera-carga.test.ts) still holds");
 });
 
 test("leerEspacios: each wrong line is left out WITH its reason; own kinds replace the house ones", () => {
@@ -67,7 +67,10 @@ test("leerEspacios: each wrong line is left out WITH its reason; own kinds repla
   assert.ok(paths.includes("espacios.cosas.Mal") && paths.includes("espacios.cosas.vacia.sobre"), paths.join(", "));
   for (const i of [2, 3, 4, 5, 6, 7]) assert.ok(paths.some((p) => p.startsWith(`espacios.espacios[${i}]`)), `line ${i} is said: ${paths.join(", ")}`);
   assert.ok(r.problemas.find((p) => p.path.endsWith("[6].tope"))!.message.includes("space_objects_max"));
-  assert.deepEqual(leerEspacios(undefined), { valor: [], tipos: { ...TIPOS_DEFECTO }, problemas: [] });
+  assert.deepEqual(leerEspacios(undefined), { valor: [], tipos: { ...TIPOS_DEFECTO }, problemas: [], activa: false });
+  assert.equal(leerEspacios({ espacios: [] }).activa, true, "a file is on unless it says activa: false");
+  assert.equal(leerEspacios({ activa: false, espacios: [{ id: "a", x: 0, z: 0 }] }).activa, false);
+  assert.ok(leerEspacios({ activa: "si", espacios: [] }).problemas.some((p) => p.path === "espacios.activa"));
 });
 
 const ESP = { cx: 0, cz: 0, radio: 800, tope: 5 };
@@ -255,7 +258,7 @@ test("a world's espacios.json goes through conMundo: used lines in, wrong ones l
   const parte = partes.find((p) => p.feature.id === "espacios")!;
   assert.ok(parte && parte !== funciones.find((p) => p.feature.id === "espacios"), "the part was rebuilt with the world's spaces");
   assert.ok(log.some((l) => l.includes("[mundo] espacios.json: espacios.espacios[1]") && l.includes("esa línea no se usa")), log.join("\n"));
-  assert.equal(conMundo(funciones, () => undefined).find((p) => p.feature.id === "espacios"), funciones.find((p) => p.feature.id === "espacios"));
+  assert.notEqual(conMundo(funciones, () => undefined).find((p) => p.feature.id === "espacios"), funciones.find((p) => p.feature.id === "espacios"), "without the file the part is still rebuilt: it gets the world's folder, so the switch can write espacios.json");
 });
 
 test("the caps in limits.json are enforced by the server: the 41st object and the 13th guest are refused, and a full space still fits the store", () => {

@@ -13,6 +13,7 @@ import { icono } from "./iconos.ts";
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
 import { ESCALERA } from "./ficha.ts";
 import { retratoDe } from "./tu-logica.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 export type Paso = (typeof ESCALERA)[number];
 export type Fuentes = {
@@ -105,5 +106,5 @@ export function montarHudPersonaje(): void {
     raiz.hidden = false;
   };
   pintar();
-  setInterval(pintar, 1000);
+  cadaVisible(pintar, 1000);
 }

@@ -12,21 +12,25 @@
 import * as THREE from "three/webgpu";
 import type { Lado, Panel } from "./manos.ts";
 import { ladosDelMenu, type ManoMenuVR } from "./mano-menu.ts"; // t_d5f5523a: which hand carries the watch
-import { createReloj, type EstadoReloj } from "./muneca.ts";
+import { createReloj, medirReloj, type EstadoReloj } from "./muneca.ts";
+import { cumpleAbrir } from "./muneca-gesto.ts";
 import { createMenuInvocado, type Proveedor } from "./menu-invocado.ts";
 import { createAviso } from "./muneca-aviso-vr.ts"; // v1: the first-time «turn your wrist» notice
-import type { BotonReloj, Vista } from "./menu-vr.ts";
+import type { BotonReloj, ModoXR, Vista } from "./menu-vr.ts";
 import type { PathsIcono } from "./vr-pintura.ts";
 import type { AccionFichaVR, DatosFichaVR, FichaVR } from "./vr-ficha.ts"; // types only: the panel itself is fetched on first use (C5)
 import type { CondicionesVR } from "./condiciones-vr.ts"; // types only: the entry bubble's panel is fetched on first use (c4)
 import { ID_BARRA, palancaPagina, palancasDelPanel, type EntradaMano, type LadoMano, type ModeloVR, type Zona } from "./condiciones-vr-geom.ts"; // pure numbers, no three.js
 import { empujaFuera } from "./vr-paredes.ts";
+import { acotarOffsetCm, transformDeOffset } from "./vr-altura.ts"; // J19: the floor correction
 import { crearRemo, REMO_RITMO } from "./remo.ts"; // MIS-229: rowing with the hands
+import { aplanar, empujeEnMundo, rumboVR } from "./vr-direccion.ts"; // which way the stick pulls (pure, tested)
 import { pasoVR, VELOCIDAD_MAX, VELOCIDAD_MIN, ANDAR_MS, CORRER_MS } from "./vr-paso.ts"; // the stick's push and the run flag, speeds above 100 %
 import { completarSesionXR, textoDeFallo } from "./xr-compat.ts"; // old headset browsers lack XRSession.enabledFeatures (Chrome 105)
 import { calentarOcultos } from "./precompilar.ts"; // MIS-200: warm what only VR draws while it is still hidden
 import { crearEstable } from "./entrada-estable.ts"; // MIS-200: no VR drawing until the first calm frames
 import { aplicarRendimiento, normalizarRendimiento, pedirFrecuencia, type RendererLike, type RendimientoXR, RENDIMIENTO_DEFECTO } from "./rendimiento-xr.ts"; // MIS-200: foveation, scale, multiview, 72 Hz
+import { acercar, crearMedidorSentado } from "./sentado-politica.ts"; // V7: seated mode
 import { audio } from "./audio/nucleo.ts"; // S1: the engine's one audio graph (it sleeps when the session ends)
 /** The hands (manos.ts) as the view hands them over: loaded on entering (`cargar`), then mounted. */
 export type ManosXR = { cargar(): Promise<unknown>;
@@ -92,6 +96,14 @@ export type VRHooks = {
   alEntrar?: () => void;
   /** The house's Phosphor icons for the watch and the menu (apps/plaza/iconos.ts); without them, text only. */
   iconos?: PathsIcono;
+  /** The AR session lends the SAME watch and menu its place (2026-12-01: one menu to go between AR, VR and the flat page):
+   * `enSesion` = an AR session of ours is presenting, `visor` = it has a headset's hands or controllers (a phone has no wrist: nothing runs),
+   * `salir` ends it. Without it VR behaves as before. */
+  ar?: { enSesion(): boolean; visor(): boolean; salir(): Promise<void> };
+  /** «Ir a AR/VR» (the menu's header): the view ends this session and starts `a` (index.ts `cambiarXR`). */
+  cambiarXR?: (a: ModoXR) => void;
+  /** Can the other mode be entered from `desde`? (false hides «Ir a …»). */
+  otroXR?: (desde: ModoXR) => boolean;
 };
 /** A conversation as the dialogue panel shows it. */
 export type DialogoVR = { nombre: string; texto: string; opciones: string[] };
@@ -217,7 +229,7 @@ export function createVR(h: VRHooks) {
       salirPideHasta = performance.now() + SALIR_CONFIRMA_MS; pintarSalir();
     },
   };
-  // MVL1 (Pablo: «no he visto los ajustes dentro del visor»): the panel's third page («Y» cycles mandos → misión →
+  // MVL1 (live QA: «no he visto los ajustes dentro del visor»): the panel's third page («Y» cycles mandos → misión →
   // ajustes → hidden) shows the comfort vignette's current step and a button under it, same spot as «Salir de VR»
   // would sit on other pages, pointed at and pressed to cycle bajo/medio/alto — a wrist-reachable VR-native entry
   // into a real engine setting, without a server round trip (the comfort vignette is pure client preference,
@@ -318,6 +330,10 @@ export function createVR(h: VRHooks) {
   const remo = crearRemo(), manosRemo: { lado: string; delante: number }[] = [];
   let rendimiento: RendimientoXR = { ...RENDIMIENTO_DEFECTO }; // MIS-200: «Rendimiento en gafas», applied on entering
   let giroDeg: number = SNAP_DEG, yawDeg = 0, velocidad = 1, alturaM = 0; // rediseño v2: the menu's VR settings
+  let alturaPieCm = 0, espacioBase: unknown = null, espacioCorregido = false; // J19: the floor correction (vr-altura.ts), applied to the session's reference space
+  // V7 seated mode: the lift measured on the person (sentado-politica.ts) eases in on top of the menu's height; off = eases back to 0
+  let sentado = false, sentadoM = 0;
+  const medidorSentado = crearMedidorSentado();
   let ritmo = { andar: ANDAR_MS, correr: CORRER_MS }; // the world's pace (m/s), which the sim moves the push with: VR keeps its own human pace under it
   let moveX = 0, moveZ = 0, correrVR = false, turnLatched = false, strength = 0, navLatched = false;
   let ultimoFotograma = 0; // performance.now() of the last update(): axes() goes stale after INTENCION_CADUCA_MS
@@ -353,6 +369,19 @@ export function createVR(h: VRHooks) {
   let manoMenu: ManoMenuVR = "izq";
   let LADO_RELOJ: Lado = "izq", LADO_PUNTA: Lado = "der";
   const elegirManoMenu = (v: ManoMenuVR): void => { manoMenu = v; const l = ladosDelMenu(v); LADO_RELOJ = l.reloj; LADO_PUNTA = l.punta; };
+  // The watch comes up on whichever wrist you look at (2026-12-01: «debería salir en la otra mano»): while it is hidden and the menu
+  // is closed, a wrist turned towards the eyes that the watch's own gesture would open takes it; the other hand presses. The setting
+  // `vrManoMenu` is only where it starts.
+  const munOtra = new THREE.Vector3(), rotOtra = new THREE.Quaternion();
+  const munecaQueMiras = (visible: boolean): void => {
+    if (!visible || reloj.visible || menu.abierto) return;
+    const otro: Lado = LADO_RELOJ === "izq" ? "der" : "izq";
+    const b = h.manos?.muneca?.(otro, munOtra, rotOtra);
+    if (!b || !cumpleAbrir(medirReloj(ojoV, miraV, { posicion: munOtra, rotacion: rotOtra, esMano: b.esMano, lado: otro }))) return;
+    const a = h.manos?.muneca?.(LADO_RELOJ, munPos, munRot);
+    if (a && cumpleAbrir(medirReloj(ojoV, miraV, { posicion: munPos, rotacion: munRot, esMano: a.esMano, lado: LADO_RELOJ }))) return; // both up: keep the one it was on
+    LADO_PUNTA = LADO_RELOJ; LADO_RELOJ = otro;
+  };
   const oyentesV2 = { reloj: new Set<(b: BotonReloj) => void>(), pulsa: new Set<() => void>() };
   const avisarPulsa = () => { for (const f of oyentesV2.pulsa) try { f(); } catch { /* a page's sound must not break VR */ } };
   let pathsIcono: PathsIcono = h.iconos ?? (() => []);
@@ -360,11 +389,22 @@ export function createVR(h: VRHooks) {
   const reloj = createReloj({ scene: h.scene, iconos });
   // t_41d8e44c (its one line): while the watch shows, its hand is busy (no pinch-walk, no ray, no grab with it)
   h.manos?.ocupar?.("reloj", (lado) => reloj.visible && lado === LADO_RELOJ);
-  const menu = createMenuInvocado({ scene: h.scene, iconos, salir: () => { void exit(); }, alPulsar: avisarPulsa });
+  const enAR = (): boolean => !session && !!h.ar?.enSesion(); // an AR session (ar.ts) presents: the watch and the menu live there too
+  const modoXR = (): ModoXR => (enAR() ? "ar" : "vr");
+  const menu = createMenuInvocado({ scene: h.scene, iconos, salir: () => { void (enAR() ? h.ar!.salir() : exit()); }, alPulsar: avisarPulsa,
+    modo: modoXR, otro: () => !!h.otroXR?.(modoXR()), cambiar: (a) => h.cambiarXR?.(a) });
   const aviso = createAviso({ camera: h.camera }); // v1: shown once per device, the first time you enter VR (muneca-aviso.ts)
   let estadoRelojPagina: () => Omit<EstadoReloj, "menuAbierto"> = () => ({ micro: null, camara: false, avisos: 0, ciudad: false });
   reloj.estado(() => ({ ...estadoRelojPagina(), menuAbierto: menu.abierto }));
   const ojoV = new THREE.Vector3(), miraV = new THREE.Vector3(), munPos = new THREE.Vector3(), puntaV = new THREE.Vector3();
+  // both index fingertips, for touching the open menu like a screen (only read while it is open)
+  const puntaIzq = new THREE.Vector3(), puntaDer = new THREE.Vector3(), puntasMenu: (THREE.Vector3 | null)[] = [null, null];
+  const puntasDelMenu = (): (THREE.Vector3 | null)[] => {
+    if (!menu.abierto) { puntasMenu[0] = puntasMenu[1] = null; return puntasMenu; }
+    puntasMenu[0] = h.manos?.punta?.("izq", puntaIzq) ? puntaIzq : null;
+    puntasMenu[1] = h.manos?.punta?.("der", puntaDer) ? puntaDer : null;
+    return puntasMenu;
+  };
   const munRot = new THREE.Quaternion();
   function leerOjos(): void {
     const cam = h.renderer.xr.getCamera();
@@ -372,7 +412,7 @@ export function createVR(h: VRHooks) {
   }
   /** «Menú» / Y: open the menu in front of the eyes (at `en`, or where it was) or close it. Returns whether it is open. */
   function alternarMenu(en?: Vista): boolean {
-    if (!session || condVR?.abierto || (dialogo && dialogoMalla.visible)) return false; // c4: with the entry bubble up there is no menu (nothing in it works yet); t_166720f3: nor while a dialogue is in front
+    if ((!session && !enAR()) || condVR?.abierto || (dialogo && dialogoMalla.visible)) return false; // c4: with the entry bubble up there is no menu (nothing in it works yet); t_166720f3: nor while a dialogue is in front
     leerOjos();
     const abre = !menu.abierto;
     const ok = menu.alternar(ojoV, miraV, en);
@@ -414,6 +454,7 @@ export function createVR(h: VRHooks) {
       h.renderer.xr.setReferenceSpaceType("local-floor");
       aplicarRendimiento(h.renderer as unknown as RendererLike, rendimiento); // scale + multiview are read by setSession
       await h.renderer.xr.setSession(session);
+      espacioBase = h.renderer.xr.getReferenceSpace?.() ?? null; espacioCorregido = false; aplicarAlturaPie(); // J19: 0 changes nothing
       try { h.alEntrar?.(); } catch { /* best effort */ } // t_159e18d2: the world as the VR tier draws it (shadows, environment, fog differ) is linked now, not by the first frames
       // Nothing of VR is shown yet (rig stays hidden): the world is all you see until update() finds calm frames (mostrarVR).
       void pedirFrecuencia(session); // Quest lists 72 Hz; Pico (Chrome 105) has no list: nothing happens
@@ -422,10 +463,12 @@ export function createVR(h: VRHooks) {
       h.manos?.montar(rig);
       estable = crearEstable({ ocupado: h.ocupado, periodoMs: session.frameRate ? 1000 / session.frameRate : undefined }); mostrado = false;
       session.addEventListener("end", () => {
-        session = null; h.manos?.reiniciarSalto?.(); moveX = moveZ = 0; strength = 0; fichaVR?.ocultar(); fichaPide = null; reloj.cerrar(); menu.cerrar(); aviso.cerrar(); condVR?.ocultar(false); condPendiente = null; pagLatched = false;
+        session = null; sentadoM = 0; medidorSentado.reiniciar(); h.manos?.reiniciarSalto?.(); moveX = moveZ = 0; strength = 0; fichaVR?.ocultar(); fichaPide = null; reloj.cerrar(); menu.cerrar(); aviso.cerrar(); condVR?.ocultar(false); condPendiente = null; pagLatched = false;
         h.camera.remove(vignette, nota); rig.remove(h.camera); rig.visible = false; mostrado = false;
         h.manos?.montar(null);
         h.renderer.xr.enabled = false;
+        if (espacioCorregido) { try { (h.renderer.xr as unknown as { setReferenceSpace?: (s: unknown) => void }).setReferenceSpace?.(null); } catch { /* the session is over */ } } // a shifted floor must not outlive its session
+        espacioBase = null; espacioCorregido = false;
         audio().siesta(); // S1: out of the session, the audio graph sleeps (battery); the next gesture wakes it
         set("off");
       });
@@ -453,18 +496,69 @@ export function createVR(h: VRHooks) {
     pagina = "mandos"; panel.visible = true; panelDelante = false; // the first thing you see: how the controllers work
     ajusteMalla.visible = false; salirMalla.visible = true;
   }
+  /** J19: put the floor correction on the session's reference space: eyes and hands move together. 0 with nothing applied = no call at all. */
+  function aplicarAlturaPie(): void {
+    if (!session || !espacioBase) return;
+    const t = transformDeOffset(alturaPieCm);
+    if (!t && !espacioCorregido) return; // today's path
+    try {
+      const base = espacioBase as { getOffsetReferenceSpace?: (t: unknown) => unknown };
+      const nuevo = t && base.getOffsetReferenceSpace ? base.getOffsetReferenceSpace(new (globalThis as unknown as { XRRigidTransform: new (p: unknown) => unknown }).XRRigidTransform({ x: 0, y: t.y, z: 0 })) : null;
+      if (t && !nuevo) return; // a browser without offset spaces: the setting does nothing, nothing breaks
+      (h.renderer.xr as unknown as { setReferenceSpace?: (s: unknown) => void }).setReferenceSpace?.(nuevo); // null: back to the session's own floor
+      espacioCorregido = !!nuevo;
+    } catch { /* best effort: the view keeps the floor it had */ }
+  }
   async function exit(): Promise<void> { if (session) { try { await session.end(); } catch { /* already over (the system button, or a second tap): leaving is done either way */ } } }
+
+  // ── the same watch and menu inside an AR session (ar.ts lends the session; no rig, no avatar walking: only these) ──
+  let arVivo = false;
+  /** Every AR frame on a headset: Y opens/closes the menu (B closes it), the watch follows the menu hand's wrist, the menu stays put.
+   * On a phone (no tracked input) it returns at once; with the watch hidden and the menu closed it measures one wrist and nothing is drawn. */
+  function actualizarAR(): void {
+    if (!h.ar?.visor()) return;
+    arVivo = true;
+    const xs = h.renderer.xr.getSession?.() as { inputSources?: Iterable<any>; visibilityState?: string } | null;
+    const visible = (xs?.visibilityState ?? "visible") === "visible";
+    for (const src of visible ? xs?.inputSources ?? [] : []) { // the menu key of the controllers: Y (left) toggles, B (right) closes
+      if (src.hand || (src.handedness !== "left" && src.handedness !== "right")) continue;
+      const hs = held[src.handedness as "left" | "right"], by = !!src.gamepad?.buttons?.[5]?.pressed;
+      if (by && !hs[1]) { if (src.handedness === "right") menu.cerrar(); else alternarMenu(); }
+      hs[1] = by;
+    }
+    leerOjos();
+    munecaQueMiras(visible);
+    const mun = visible ? h.manos?.muneca?.(LADO_RELOJ, munPos, munRot) : null;
+    const hayPunta = visible && !!h.manos?.punta?.(LADO_PUNTA, puntaV);
+    reloj.update(ojoV, miraV, mun ? { posicion: munPos, rotacion: munRot, esMano: mun.esMano, lado: LADO_RELOJ } : null, hayPunta ? puntaV : null);
+    menu.update(ojoV, puntasDelMenu());
+    if (nota.visible && performance.now() > notaHasta) nota.visible = false;
+  }
+  /** The AR session ended (ar.ts): the watch, the menu and the note go away with it. */
+  function terminarAR(): void {
+    if (!arVivo) return;
+    arVivo = false; reloj.cerrar(); menu.cerrar(); nota.visible = false; nota.removeFromParent(); nota.position.set(0, -0.22, -0.9); nota.rotation.set(0, 0, 0);
+  }
+  /** A note in AR: the camera is not in the scene there, so it hangs where you look when it is asked for (placed once, not followed). */
+  function notaEnAR(): void {
+    leerOjos();
+    const l = Math.hypot(miraV.x, miraV.z) || 1;
+    h.scene.add(nota);
+    nota.position.set(ojoV.x + (miraV.x / l) * 0.9, ojoV.y - 0.22, ojoV.z + (miraV.z / l) * 0.9);
+    nota.lookAt(ojoV);
+  }
 
   /** Call every frame while presenting; `self` is where the avatar is (metres; J2: the floor rises with its jumps). */
   function update(self: { x: number; z: number; y?: number } | null, dtSeconds: number): void {
-    if (!session) return;
+    if (!session) { if (enAR()) actualizarAR(); return; }
     ultimoFotograma = performance.now();
+    sentadoM = acercar(sentadoM, sentado ? medidorSentado.objetivo() : 0, dtSeconds);
     if (!mostrado) { // MIS-200: no VR drawing until the frames are calm; meanwhile only the avatar's floor follows
-      if (self) rig.position.set(self.x + empujeX, (self.y ?? 0) + alturaM, self.z + empujeZ);
+      if (self) rig.position.set(self.x + empujeX, (self.y ?? 0) + alturaM + sentadoM, self.z + empujeZ);
       if (!estable.fotograma(ultimoFotograma)) return;
       mostrarVR();
     }
-    if (self) rig.position.set(self.x + empujeX, (self.y ?? 0) + alturaM, self.z + empujeZ);
+    if (self) rig.position.set(self.x + empujeX, (self.y ?? 0) + alturaM + sentadoM, self.z + empujeZ);
     let lx = 0, ly = 0, rx = 0, ry = 0;
     const visible = (session.visibilityState ?? "visible") === "visible"; // blurred/hidden: the system owns the input
     for (const src of visible ? session.inputSources ?? [] : []) {
@@ -515,6 +609,7 @@ export function createVR(h: VRHooks) {
     rig.updateMatrixWorld(true);
     h.renderer.xr.updateCamera(h.camera);
     const xrCam = h.renderer.xr.getCamera();
+    if (sentado) { cabeza.setFromMatrixPosition(xrCam.matrixWorld); medidorSentado.anadir(cabeza.y - rig.position.y); } // head height above the floor, whatever the lift
     // N1c: the real head position now (room-scale walking moved it inside the rig, outside the sim's
     // knowledge) — push it back out of any solid it stepped into, on top of this frame's rig position.
     if (self && cajas) {
@@ -531,13 +626,12 @@ export function createVR(h: VRHooks) {
     xrCam.getWorldDirection(dir);
     // t_bf8947cf (MVL1): forward comes from the mode the player chose — head gaze (as shipped), the
     // left controller's own pointing direction, or the rig's own facing (unaffected by head turns).
-    let fx: number, fz: number;
-    const dirMando = modoMovimiento === "mando" ? h.manos?.dirMando?.("izq") : null;
-    if (dirMando) { [fx, fz] = dirMando; }
-    else if (modoMovimiento === "cuerpo") { rig.getWorldDirection(dir); fx = dir.x; fz = dir.z; }
-    else { const len = Math.hypot(dir.x, dir.z) || 1; fx = dir.x / len; fz = dir.z / len; }
-    moveX = fx * -ly + -fz * lx;
-    moveZ = fz * -ly + fx * lx;
+    const mirada = aplanar(dir.x, dir.z); // flattened gaze (xrCam.getWorldDirection above)
+    const mando = modoMovimiento === "mando" ? h.manos?.dirMando?.("izq") ?? null : null;
+    let cuerpo: [number, number] | null = null;
+    if (modoMovimiento === "cuerpo") { rig.getWorldDirection(dir); cuerpo = [dir.x, dir.z]; }
+    const [fx, fz] = rumboVR(modoMovimiento, mirada, mando, cuerpo); // vr-direccion.ts: a missing pose falls back to the gaze
+    [moveX, moveZ] = empujeEnMundo(lx, ly, [fx, fz]);
     const conMano = visible && !lx && !ly && gestoAndar === "apuntar" ? h.manos?.andar?.(menu.abierto ? LADO_RELOJ : null) : null; // tracked hands: pinch and hold in the air = walk where that hand points; t_41d8e44c: never with the hand holding the open menu
     // MIS-229, rowing (remo.ts): the hands' distance in front of the head along where you face drives a speed along that facing
     if (gestoAndar === "remar") {
@@ -560,10 +654,11 @@ export function createVR(h: VRHooks) {
     if (nota.visible && performance.now() > notaHasta) nota.visible = false;
     // rediseño v2: the watch on the left wrist (pressed by the right hand's fingertip or ray) and the still menu
     ojoV.setFromMatrixPosition(xrCam.matrixWorld); xrCam.getWorldDirection(miraV);
+    munecaQueMiras(visible && !condVR?.abierto);
     const mun = visible && !condVR?.abierto ? h.manos?.muneca?.(LADO_RELOJ, munPos, munRot) : null; // c4: no watch inside the bubble
     const hayPunta = visible && !!h.manos?.punta?.(LADO_PUNTA, puntaV);
     reloj.update(ojoV, miraV, mun ? { posicion: munPos, rotacion: munRot, esMano: mun.esMano, lado: LADO_RELOJ } : null, hayPunta ? puntaV : null);
-    menu.update(ojoV);
+    menu.update(ojoV, puntasDelMenu());
     aviso.update({ bloqueado: !visible || ojoV.y <= 0.1 || !!condVR?.abierto || !!condPendiente, menuAbierto: menu.abierto }); // v1: waits for a calm moment (no entry bubble)
     if (condPendiente && condVR && ojoV.y > 0.1) { // c4: the bubble's panel comes up in front of the eyes once they have a pose
       menu.cerrar(); reloj.cerrar(); panel.visible = false; // one thing in front of you: the old help card and the menu step aside
@@ -618,14 +713,30 @@ export function createVR(h: VRHooks) {
     /** The world's walking and running pace in m/s (the page hands over the sim's own; vr-paso.ts asks for VR's pace in it). */
     get ritmoMundo() { return ritmo; },
     set ritmoMundo(v: { andar: number; correr: number }) { if (v.andar > 0 && v.correr > 0) ritmo = { andar: v.andar, correr: v.correr }; },
+    /** J19: «Altura del suelo en VR», centimetres (−60…60, whole): shifts the session's floor, eyes and hands together; live while presenting. */
+    get alturaPieCm() { return alturaPieCm; },
+    set alturaPieCm(v: number) { const c = acotarOffsetCm(v); if (c === alturaPieCm) return; alturaPieCm = c; aplicarAlturaPie(); },
     get alturaM() { return alturaM; },
     set alturaM(v: number) { alturaM = Number.isFinite(v) ? Math.max(ALTURA_M.min, Math.min(ALTURA_M.max, v)) : 0; },
+    /** V7 seated mode: raise the view by what the headset measures (head below standing eyes), eased in; off lowers it back. */
+    get sentado() { return sentado; },
+    set sentado(v: boolean) { const si = v === true; if (si && !sentado) medidorSentado.reiniciar(); sentado = si; },
+    /** The lift seated mode applies right now (m), for checks and the settings card. */
+    get sentadoM() { return sentadoM; },
     /** Rediseño v2: the wrist watch and the menu panel (for the page's wiring and for checks). */
     reloj, menu, aviso,
     /** The house's Phosphor icons (name → SVG paths, viewBox 256) for the watch and the menu. */
     iconos(fn: PathsIcono): void { pathsIcono = fn; reloj.pintar(); },
     /** «Menú» / Y from the page or a check: open (at `en`) or close the menu in front of the eyes. */
     alternarMenu,
+    /** The AR session (ar.ts) ended: close what lived in it. Called by the view. */
+    terminarAR,
+    /** Is that hand's ray ("left" | "right") on the watch or the menu now? ar.ts: such a press belongs to the menu. */
+    apuntaAlMenu(lado: string): boolean {
+      if (!reloj.visible && !menu.abierto) return false;
+      const l: Lado | null = lado === "left" ? "izq" : lado === "right" ? "der" : null;
+      return !!l && !!h.manos?.sondeo?.(l)?.apunta?.startsWith("panel:");
+    },
     /** What the menu shows: each view's content, from the page's own data (apps/plaza/xr-menu.ts). */
     menuProveedor(p: Proveedor): void { menu.proveedor(p); },
     /** What the watch shows (microphone, camera, notices, city). */
@@ -703,6 +814,7 @@ export function createVR(h: VRHooks) {
       ng.fillStyle = "#ffd27a"; ng.font = "bold 30px sans-serif";
       envolver(texto, 44).slice(0, 2).forEach((l, i) => ng.fillText(l, 20, 46 + i * 40));
       N.tex.needsUpdate = true;
+      if (!session && enAR()) { if (h.ar?.visor()) { notaEnAR(); nota.visible = true; arVivo = true; } return; }
       nota.visible = !!session;
     },
     /** For checks: the dialogue's answer under the ray or the stick, the note shown, where the answer n sits in the world. */

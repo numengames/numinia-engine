@@ -106,5 +106,5 @@ test("avatares.ts: in VR your body is drawn only while the setting is on, never 
   const S = readFileSync(new URL("../packages/render/src/avatares.ts", import.meta.url), "utf8");
   assert.match(S, /actualizar\(a, yo, o\.xr\(\) \? !cuerpoPropio : primeraPersona/, "in XR hidden only when the setting is off; flat: first person hides it");
   const I = readFileSync(new URL("../packages/render/src/index.ts", import.meta.url), "utf8");
-  assert.match(I, /vr\.update\(selfXZ, dtSeconds\); cuerpoEnVR\(\)/, "placed every XR frame, after the headset moved");
+  assert.match(I, /vr\.update\(sueloVR\(selfXZ\), dtSeconds\); cuerpoEnVR\(\)/, "placed every XR frame, after the headset moved (the rig stands on the drawn ground: QA Pico 01-12)");
 });

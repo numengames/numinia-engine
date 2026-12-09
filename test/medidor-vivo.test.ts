@@ -95,3 +95,10 @@ test("categoriaDe: the merged cells of the pinned things have their own row", ()
   assert.equal(categoriaDe(["fijados", "lotes-raiz"], { fijados: true }), "fijados");
   assert.equal(categoriaDe(["lote"], { lote: true }), "lotes");
 });
+
+test("medidor-ui: at rest the line says so; on a phone only the first line, the census stays on a wide screen", async () => {
+  const { textoMedidor } = await import("../apps/plaza/medidor-ui.ts");
+  const linea = "12 fps · cuadro 83/90 ms";
+  assert.equal(textoMedidor(linea, ["censo: a", "b"], { reposo: false, topeFps: 30, estrecho: false }), `${linea}\ncenso: a\nb`);
+  assert.equal(textoMedidor(linea, ["censo: a"], { reposo: true, topeFps: 12, estrecho: true }), `en reposo (nada se mueve: tope 12 fps) · ${linea}`);
+});

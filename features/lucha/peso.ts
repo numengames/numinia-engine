@@ -6,7 +6,7 @@
 // and the pause is off inside a headset (pause + shake together make people sick).
 // Reusable: any feature with a «hit» can ask `crearPeso(...).golpe(...)`; L5 (camera shake, vignette) must ask `reducido()` too.
 
-import { crearLimitadorDestellos, DESTELLOS_POR_S_MAX } from "../../packages/feature/src/destellos.ts";
+import { crearLimitadorDestellos, DESTELLOS_POR_S_MAX, type LimitadorDestellos } from "../../packages/feature/src/destellos.ts";
 export { DESTELLOS_POR_S_MAX };   // the one limit now lives in packages/feature/src/destellos.ts (V7)
 
 /** Hit pause in frames of the page (2-5, a longer one reads as a network fault). */
@@ -24,11 +24,13 @@ export type Entradas = {
   /** True inside a headset or AR: no pause there. */
   enXR?: () => boolean;
   reloj?: () => number;
+  /** The screen's shared flash limiter (V7); without it this piece keeps one of its own (tests with their own clock). */
+  limitador?: LimitadorDestellos;
 };
 
 export function crearPeso(e: Entradas) {
   const reloj = e.reloj ?? Date.now;
-  const limite = crearLimitadorDestellos(reloj);   // V7: the shared flash limiter (≤ 3 per second)
+  const limite = e.limitador ?? crearLimitadorDestellos(reloj);   // V7: the flash limiter (≤ 3 per second), the screen's when given
   /** A flash alone (an ability, a creature's lunge): false with «reduce motion» or when this second already holds the maximum. */
   const destello = (): boolean => {
     if (e.reducido()) return false;

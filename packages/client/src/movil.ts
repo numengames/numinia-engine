@@ -52,7 +52,7 @@ const REGLAS: { re: RegExp; c: Contexto }[] = [
 ];
 /** The word and icon of the big button for something near («hablar con Alma» → Hablar). Unknown verbs keep their first word. */
 export function contextoDe(prompt: string): Contexto {
-  const p = prompt.trim();
+  const p = sinTecla(prompt).trim();
   for (const r of REGLAS) if (r.re.test(p)) return r.c;
   const primera = p.split(/\s+/)[0] ?? "";
   return { verbo: primera ? conMayuscula(primera) : tx("Use", "Usar"), icono: "hand-pointing", tipo: "usar" };
@@ -61,10 +61,16 @@ export function contextoDe(prompt: string): Contexto {
  * Only the leading verb is translated; the name of the thing (the world's own words) stays as it is. Any other prompt stays as it came. */
 const PROMPTS_EN: [RegExp, string][] = [
   [/^hablar con /i, "talk to "], [/^abrir /i, "open "], [/^coger /i, "pick up "], [/^entrar en /i, "enter "], [/^golpear a /i, "hit "], [/^levantar a /i, "help up "],
-  [/^levantarte$/i, "get up"], [/^sentarte$/i, "sit down"], [/^mirar /i, "look at "], [/^pescar$/i, "fish"], [/^pulsar /i, "press "], [/^tirar dardos$/i, "throw darts"],
+  [/^levantarte$/i, "get up"], [/^sentarte$/i, "sit down"], [/^mirar /i, "look at "], [/^pescar$/i, "fish"], [/^pulsar /i, "press "], [/^pulsar$/i, "press"], [/^tirar dardos$/i, "throw darts"],
   [/^tirar los dados$/i, "roll the dice"], [/^usar el contador$/i, "use the counter"], [/^usar /i, "use "], [/^ver qué pasa en el evento$/i, "see what happens at the event"],
 ];
+/** A world's phrase may start with its key («E: pulsar», the convention in disparadores.json): the page draws the key in its own
+ * badge, the person may have moved «use» to another key and a phone or a headset has none, so the written key is dropped. Only a
+ * single letter or digit before the colon counts as a key («Nota: …» stays); a key with nothing after it stays as written. */
+const TECLA_ESCRITA = /^\s*[A-Za-z0-9]\s*:\s*(?=\S)/;
+export const sinTecla = (prompt: string): string => prompt.replace(TECLA_ESCRITA, "");
 export function promptVisible(prompt: string, idioma: string = idiomaActivo()): string {
+  prompt = sinTecla(prompt);
   if (idioma === "es") return prompt;
   for (const [re, en] of PROMPTS_EN) if (re.test(prompt)) return prompt.replace(re, en);
   return prompt;
@@ -85,6 +91,14 @@ export function siguienteChat(e: EstadoChat, ev: EventoChat): EstadoChat {
   if (ev === "ocultar") return "oculto";
   return e === "oculto" ? "linea" : "completo";
 }
+/** The pill's tap, in one place: show the next state, and when that is the full chat focus its text box in the SAME
+ * handler (a phone only raises the keyboard for a focus made inside the tap, never one made later). */
+export function tocarPastilla(e: EstadoChat, mostrar: (sig: EstadoChat) => void, enfocar: () => void): EstadoChat {
+  const sig = siguienteChat(e, "tocar");
+  mostrar(sig); // first: a box inside a hidden form cannot take focus
+  if (sig === "completo") enfocar();
+  return sig;
+}
 
 // ---- a long press on a chat line (to report it) ----
 export const PULSACION_LARGA_MS = 550;
@@ -100,9 +114,11 @@ export const ultimaLinea = (lineas: readonly { nombre: string; texto: string; tu
 
 // ---- what the «…» menu offers ----
 export type Entrada = { id: string; etiqueta: string; icono: string; masAlla?: boolean };
+/** The dash's own house icon (Phosphor «arrow-fat-lines-right»): an arrow with speed lines. The phone's round button and the «…» menu wear it. */
+export const ICONO_IMPULSO = "arrow-fat-lines-right";
 /** Saltar, then the features' actions (Saludar, Bailar…), then whatever is behind «más». Duplicates by id are dropped. */
 export function entradasDelMenu(acciones: readonly { id: string; label: string }[], extra: readonly Entrada[]): Entrada[] {
-  const ICONO: Record<string, string> = { saludar: "hand-waving", bailar: "music-notes", recoger: "hand-grabbing" };
+  const ICONO: Record<string, string> = { saludar: "hand-waving", bailar: "music-notes", recoger: "hand-grabbing", impulso: ICONO_IMPULSO };
   const base: Entrada[] = [{ id: "saltar", etiqueta: tx("Jump", "Saltar"), icono: "arrow-up" }];
   for (const a of acciones) if (a.id !== "recoger") base.push({ id: a.id, etiqueta: a.label, icono: ICONO[a.id] ?? "hand-pointing" });
   const vistos = new Set<string>();

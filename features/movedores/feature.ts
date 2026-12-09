@@ -96,8 +96,8 @@ export const movedores = defineFeature({
   },
   events: {
     llegada: {
-      describe: "Un movedor llegó a un lado (a o b) y se detuvo. A quien esté cerca (CERCA_M); lleva el nombre del evento del fichero para que otra pieza (el cable) lo use. En un «paso» (a = en su sitio de partida, b = ya dado algún paso) lleva además cuántos pasos lleva (paso); uno que se manda solo y no tiene evento no lo emite, para no llenar de avisos.",
-      fields: { id: ID, nombre: NOMBRE, lado: { kind: "enum", values: [...LADOS] }, evento: EVENTO, paso: PASOS },
+      describe: "Un movedor llegó a un lado (a o b) y se detuvo. A quien esté cerca (CERCA_M); lleva el nombre del evento del fichero para que otra pieza (el cable) lo use. En un «paso» (a = en su sitio de partida, b = ya dado algún paso) lleva además cuántos pasos lleva (paso); uno que se manda solo y no tiene evento no lo emite, para no llenar de avisos. x y z (m) dicen dónde quedó parado (su sitio al llegar), para que el sonido de la máquina lo oigan los de alrededor.",
+      fields: { id: ID, nombre: NOMBRE, lado: { kind: "enum", values: [...LADOS] }, evento: EVENTO, paso: PASOS, x: COORD, z: COORD },
       announce: { text: "{nombre} ha llegado", sound: "paso", importance: 1 },
     },
     rechazado: {

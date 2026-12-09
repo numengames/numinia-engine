@@ -8,6 +8,7 @@ import { Bot, Instance } from "../packages/instance/src/index.ts";
 import { buildGrid, selectVisible, encodeSnapshot, cuantizar, quantPos, GRID_SIDE, CELL, CAND_MIN, RING_MAX, MSG } from "../packages/net/src/index.ts";
 import type { Grid, Viewer } from "../packages/net/src/index.ts";
 import type { SimState } from "../packages/sim/src/index.ts";
+import { packMov } from "../packages/sim/src/index.ts";
 
 // ---------- reference: selectVisible / topK / encodeSnapshot as they were before E1 ----------
 const cellOf = (v: number): number => Math.floor(v / CELL) & (GRID_SIDE - 1);
@@ -60,12 +61,13 @@ function refEncode(s: SimState, self: number, ack: number, visible: number[]): U
   let high = 0;
   for (const id of visible) if (quantPos(Y[id]) !== ZERO_Q) high++;
   const low = visible.length - high;
-  const buf = new Uint8Array(30 + low * 6 + high * 8), dv = new DataView(buf.buffer);
+  const buf = new Uint8Array(40 + low * 6 + high * 8), dv = new DataView(buf.buffer);
   dv.setUint8(0, MSG.SNAPSHOT); dv.setUint32(1, s.tick >>> 0); dv.setUint16(5, ack & 0xffff); dv.setUint16(7, self);
   dv.setInt32(9, X[self]); dv.setInt32(13, Z[self]); dv.setInt32(17, Y[self]); dv.setInt32(21, s.mo.cols.vy[self]);
   dv.setUint8(25, (s.mo.cols.air[self] & 1) | ((s.mo.cols.buf[self] & 3) << 1));
   dv.setUint16(26, low); dv.setUint16(28, high);
-  let o = 30, h = 30 + low * 6;
+  dv.setInt32(30, s.mo.cols.vx[self]); dv.setInt32(34, s.mo.cols.vz[self]); dv.setUint16(38, packMov(s, self)); // wire 3 (sim 5): the own horizontal velocity and the movement counters
+  let o = 40, h = 40 + low * 6;
   for (const id of visible) {
     const qy = quantPos(Y[id]);
     if (qy === ZERO_Q) { dv.setUint16(o, id); dv.setUint16(o + 2, quantPos(X[id])); dv.setUint16(o + 4, quantPos(Z[id])); o += 6; }

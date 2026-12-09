@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fx, fxMul, fxDiv, fxSqrt, FX_ONE, rngNext, fnv1a, hex } from "../packages/core/src/index.ts";
 import { defineSchema, validate, fieldBits } from "../packages/schema/src/index.ts";
-import { createSim, spawnAvatar, step, stateHash, replay, referenceRecording, replayFingerprint, REFERENCE, BTN_JUMP } from "../packages/sim/src/index.ts";
+import { createSim, spawnAvatar, step, stateHash, replay, referenceRecording, replayFingerprint, REFERENCE, BTN_JUMP, packMov } from "../packages/sim/src/index.ts";
 import {
   BitWriter, BitReader, encodeSnapshot, decodeSnapshot, buildGrid, selectVisible, encodeInput, decodeInput,
   encodeWelcome, decodeWelcome, seqNewer, loopbackPair, quantPos, MSG,
@@ -53,10 +53,11 @@ test("determinism: 10,000 ticks replay to identical fingerprints", () => {
 });
 
 test("determinism: the reference fingerprint is pinned (a change here is a sim format change: ADR)", () => {
-  // a4cd99ce since sim format 4 (agile house pace: walk 3 m/s, run 6 m/s). Before: 7e630965 (format 3, J3: 1.5/4),
+  // 6b1ef57c since sim format 9 (a turn of more than ~27° uses the braking rate). Before: a6ed6a7b (format 8 the house walk is 2 m/s, was 1.6: `SPEED` only). Before: fa118f02 (format 5-7: movement feel: ground acceleration and braking, air control, coyote, the air jump at 75 %; the body
+  // carries its horizontal velocity). Before: 7c3462cf (same format, before the gentler air jump), a4cd99ce (format 4, agile house pace: walk 3 m/s, run 6 m/s), 7e630965 (format 3, J3: 1.5/4),
   // 93b192c8 (format 2, J2).
   const h = replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n));
-  assert.equal(hex(h), "a4cd99ce");
+  assert.equal(hex(h), "6b1ef57c");
 });
 
 test("determinism: input order does not matter", () => {
@@ -101,6 +102,7 @@ test("net: the fast snapshot writer is byte-for-byte the documented bit layout",
   w.write(MSG.SNAPSHOT, 8); w.write(s.tick, 32); w.write(513, 16); w.write(5, 16);
   w.write(s.tf.cols.x[5], 32); w.write(s.tf.cols.z[5], 32); w.write(s.tf.cols.y[5], 32); w.write(s.mo.cols.vy[5], 32);
   w.write(s.mo.cols.air[5] | (s.mo.cols.buf[5] << 1), 8); w.write(3, 16); w.write(1, 16); // 3 at ground level, 1 above
+  w.write(s.mo.cols.vx[5], 32); w.write(s.mo.cols.vz[5], 32); w.write(packMov(s, 5), 16); // wire 3 (sim 5): own horizontal velocity and the movement counters
   for (const id of [3, 7, 39]) { w.write(id, 16); w.write(quantPos(s.tf.cols.x[id]), 16); w.write(quantPos(s.tf.cols.z[id]), 16); }
   w.write(21, 16); w.write(quantPos(s.tf.cols.x[21]), 16); w.write(quantPos(s.tf.cols.z[21]), 16); w.write(quantPos(s.tf.cols.y[21]), 16);
   assert.deepEqual(encodeSnapshot(s, 5, 513, vis), w.finish());

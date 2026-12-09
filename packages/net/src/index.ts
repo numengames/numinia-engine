@@ -1,7 +1,7 @@
 // net: wire format (bit-packed, quantized by schema), area of interest, transports.
 // Every message starts with one type byte. The format is additive: new types, never changed ones.
 import { fxToFloat, FX_ONE } from "../../core/src/index.ts";
-import { MODO_VOLANDO } from "../../sim/src/index.ts";
+import { MODO_VOLANDO, packMov, unpackMov } from "../../sim/src/index.ts";
 import type { Body, SimState } from "../../sim/src/index.ts";
 import { fieldBits, textLenBits } from "../../schema/src/index.ts";
 import type { Field } from "../../schema/src/index.ts";
@@ -22,8 +22,9 @@ export * from "./enlace.ts"; // dardos enlazados (E1): the «visita de enlace»
 
 /** Wire format version, sent at the end of WELCOME. 1 = everything before J2 (it was never written on the wire);
  * 2 = J2: SNAPSHOT carries height (own vertical state exact, others with height in their own list), INPUT has a
- * buttons byte. A page whose number differs from its server's must reload. */
-export const WIRE_FORMAT = 2;
+ * buttons byte; 3 = sim 5: the own part of SNAPSHOT grows by 10 bytes (horizontal velocity and the movement counters, see
+ * below). A page whose number differs from its server's must reload. */
+export const WIRE_FORMAT = 4;
 
 // ---------- bit packing ----------
 export class BitWriter {
@@ -263,9 +264,13 @@ function ordenaIds(m: number, cota: number): number[] {
 // MSB-first BitWriter produces: same wire format, ~10x less work. BitWriter stays for sub-byte fields.
 // SNAPSHOT, wire format 2 (J2):
 //   type 1 · tick 4 · ack 2 · self 2 · x 4 · z 4 · y 4 · vy 4 · flags 1 (bit 0 air jump spent, bits 1-2 jump buffer, bit 3 flying: additive, an older page masks it away)
-//   · nLow 2 · nHigh 2, then nLow × (id 2, x 2, z 2) for others at ground level (their height quantizes to 0)
+//   · nLow 2 · nHigh 2 · (wire 3, sim 5) vx 4 · vz 4 (the own horizontal velocity, m/tick Q16.16) · mov 2 (the own movement counters, packed by
+//   `packMov` in sim: 0 until a feature of the movement uses them), then nLow × (id 2, x 2, z 2) for others at ground level (their height quantizes to 0)
 //   and nHigh × (id 2, x 2, z 2, y 2) for others above it. A crowd standing on the plaza costs what it cost before J2.
-const SNAP_HEADER = 30;
+//   Wire 4 (sim 7): flags bit 4 = the owner is being pushed (a dash): the message then ENDS with ix 4 · iz 4 (the push still alive, m/tick Q16.16), after
+//   the optional jump tail. Without a push the bytes are what they were.
+const SNAP_HEADER = 40;
+const FLAG_EMPUJE = 16, EMPUJE_BYTES = 8;
 const ZERO_Q = 32768; // quantPos(0)
 
 /** E1: every avatar's three quantized coordinates, worked out once per snapshot tick instead of once per viewer that
@@ -300,13 +305,17 @@ export function encodeSnapshot(s: SimState, self: number, ack: number, visible: 
   for (let i = 0; i < nv; i++) if (qys[visible[i]] !== ZERO_Q) high++;
   const low = nv - high;
   const nsal = saltos ? Math.min(saltos.length, SALTOS_MAX) : 0; // t_9cb3f636: the optional tail (see Salto); nothing when nobody jumped
-  const buf = trozo(SNAP_HEADER + low * 6 + high * 8 + (nsal ? 1 + nsal * 4 : 0));
+  const ixs = s.mo.cols.ix[self], izs = s.mo.cols.iz[self], empuje = ixs !== 0 || izs !== 0;
+  const buf = trozo(SNAP_HEADER + low * 6 + high * 8 + (nsal || empuje ? 1 + nsal * 4 : 0) + (empuje ? EMPUJE_BYTES : 0)); // a push needs the jump tail's count byte (0) so the end is unambiguous
   const T = s.tick >>> 0, a = ack & 0xffff, sx = X[self], sz = Z[self], sy = Y[self], vy = s.mo.cols.vy[self];
   buf[0] = MSG.SNAPSHOT; buf[1] = T >>> 24; buf[2] = T >>> 16; buf[3] = T >>> 8; buf[4] = T; buf[5] = a >> 8; buf[6] = a; buf[7] = self >> 8; buf[8] = self;
   buf[9] = sx >>> 24; buf[10] = sx >>> 16; buf[11] = sx >>> 8; buf[12] = sx; buf[13] = sz >>> 24; buf[14] = sz >>> 16; buf[15] = sz >>> 8; buf[16] = sz;
   buf[17] = sy >>> 24; buf[18] = sy >>> 16; buf[19] = sy >>> 8; buf[20] = sy; buf[21] = vy >>> 24; buf[22] = vy >>> 16; buf[23] = vy >>> 8; buf[24] = vy;
-  buf[25] = (s.mo.cols.air[self] & 1) | ((s.mo.cols.buf[self] & 3) << 1) | (s.mo.cols.modo[self] === MODO_VOLANDO ? 8 : 0);
+  buf[25] = (s.mo.cols.air[self] & 1) | ((s.mo.cols.buf[self] & 3) << 1) | (s.mo.cols.modo[self] === MODO_VOLANDO ? 8 : 0) | (empuje ? FLAG_EMPUJE : 0);
   buf[26] = low >> 8; buf[27] = low; buf[28] = high >> 8; buf[29] = high;
+  const vx = s.mo.cols.vx[self], vz = s.mo.cols.vz[self], mov = packMov(s, self);
+  buf[30] = vx >>> 24; buf[31] = vx >>> 16; buf[32] = vx >>> 8; buf[33] = vx; buf[34] = vz >>> 24; buf[35] = vz >>> 16; buf[36] = vz >>> 8; buf[37] = vz;
+  buf[38] = mov >> 8; buf[39] = mov;
   let o = SNAP_HEADER, h = SNAP_HEADER + low * 6;
   // big-endian 16-bit writes by hand (what DataView.setUint16 does by default), byte for byte the same
   for (let i = 0; i < nv; i++) {
@@ -314,7 +323,8 @@ export function encodeSnapshot(s: SimState, self: number, ack: number, visible: 
     if (qy === ZERO_Q) { buf[o] = id >> 8; buf[o + 1] = id; buf[o + 2] = qx >> 8; buf[o + 3] = qx; buf[o + 4] = qz >> 8; buf[o + 5] = qz; o += 6; }
     else { buf[h] = id >> 8; buf[h + 1] = id; buf[h + 2] = qx >> 8; buf[h + 3] = qx; buf[h + 4] = qz >> 8; buf[h + 5] = qz; buf[h + 6] = qy >> 8; buf[h + 7] = qy; h += 8; }
   }
-  if (nsal) { let t = h; buf[t++] = nsal; for (let i = 0; i < nsal; i++, t += 4) { const j = saltos![i], jt = j.tick & 0xffff; buf[t] = j.id >> 8; buf[t + 1] = j.id; buf[t + 2] = jt >> 8; buf[t + 3] = jt; } }
+  if (nsal || empuje) { let t = h; buf[t++] = nsal; for (let i = 0; i < nsal; i++, t += 4) { const j = saltos![i], jt = j.tick & 0xffff; buf[t] = j.id >> 8; buf[t + 1] = j.id; buf[t + 2] = jt >> 8; buf[t + 3] = jt; } }
+  if (empuje) { const e = buf.length - EMPUJE_BYTES; buf[e] = ixs >>> 24; buf[e + 1] = ixs >>> 16; buf[e + 2] = ixs >>> 8; buf[e + 3] = ixs; buf[e + 4] = izs >>> 24; buf[e + 5] = izs >>> 16; buf[e + 6] = izs >>> 8; buf[e + 7] = izs; }
   return buf;
 }
 /** t_9cb3f636: an avatar that was put somewhere on purpose (a teleport, a return to a safe spot) at server tick `tick` (low 16 bits).
@@ -337,13 +347,14 @@ export function decodeSnapshot(bytes: Uint8Array): Snapshot | null {
   for (let i = 0; i < nHigh; i++, o += 8) others[nLow + i] = { id: dv.getUint16(o), x: unwrapPos(dv.getUint16(o + 2), sx), y: dequantPos(dv.getUint16(o + 6)), z: unwrapPos(dv.getUint16(o + 4), sz) };
   const flags = dv.getUint8(25);
   const saltos: Salto[] = [];
-  if (bytes.length > o) { // the optional tail; a lying count is clipped to what is there
-    const n = Math.min(dv.getUint8(o), Math.floor((bytes.length - o - 1) / 4));
+  const empuje = (flags & FLAG_EMPUJE) !== 0 && bytes.length >= o + 1 + EMPUJE_BYTES, fin = bytes.length - (empuje ? EMPUJE_BYTES : 0);
+  if (fin > o) { // the optional tail; a lying count is clipped to what is there
+    const n = Math.min(dv.getUint8(o), Math.floor((fin - o - 1) / 4));
     for (let i = 0, t = o + 1; i < n; i++, t += 4) saltos.push({ id: dv.getUint16(t), tick: dv.getUint16(t + 2) });
   }
   return {
     tick: dv.getUint32(1), ack: dv.getUint16(5),
-    self: { id: dv.getUint16(7), x: dv.getInt32(9), z: dv.getInt32(13), y: dv.getInt32(17), vy: dv.getInt32(21), air: flags & 1, buf: (flags >> 1) & 3, vuela: (flags >> 3) & 1 },
+    self: { id: dv.getUint16(7), x: dv.getInt32(9), z: dv.getInt32(13), y: dv.getInt32(17), vy: dv.getInt32(21), air: flags & 1, buf: (flags >> 1) & 3, vuela: (flags >> 3) & 1, vx: dv.getInt32(30), vz: dv.getInt32(34), ...unpackMov(dv.getUint16(38)), ix: empuje ? dv.getInt32(fin) : 0, iz: empuje ? dv.getInt32(fin + 4) : 0 },
     others, saltos,
   };
 }
@@ -574,6 +585,28 @@ export function decodeLeyendo(bytes: Uint8Array): Leyendo[] | null {
 export const CIERRE_LLENO = 4004;
 /** t_9cb3f636: the server stopped hearing the page's heartbeat (its connection died without closing): 4005. */
 export const CIERRE_SILENCIO = 4005;
+/** BP1: the connection could not take what the server sends (its socket stayed over the send-buffer cap for SNAPSHOT_STALL_MS):
+ * the server cuts it with 4007 instead of holding snapshots for it in memory. A page that comes back finds a lighter link or a lighter world. */
+export const CIERRE_LENTO = 4007;
+/** O4a: the server refused this connection because its network address already holds the most connections allowed (MOTOR_MAX_CONN_IP): 4006. The reason says the cap and how to fix it. */
+export const CIERRE_TOPE_IP = 4006;
+/** U1R: the world's roles took the person out (taken out, banned, members only): never come back by yourself. */
+export const CIERRE_ROLES = 4003;
+/** U1R: the same person joined again (a reconnection, `?reanudar=1`) and this older connection was let go: it must not reconnect (two windows of one person would otherwise take turns throwing each other out). */
+export const CIERRE_REEMPLAZO = 4008; // 4006 is CIERRE_TOPE_IP (O4a)
+/** U1R: a page that lost its socket opens the next one with this query parameter: «this is the same person coming back». The server then lets go of
+ * any older connection of the same identity at once (no ghost avatar while the old socket's silence is still being counted). */
+export const REANUDAR_PARAMETRO = "reanudar";
+/** U1R: `url` with the reanudar parameter set (whatever query it already had stays). */
+export function conReanudar(url: string): string {
+  try { const u = new URL(url); u.searchParams.set(REANUDAR_PARAMETRO, "1"); return u.toString(); } catch { return `${url}${url.includes("?") ? "&" : "?"}${REANUDAR_PARAMETRO}=1`; }
+}
+/** U1R: server side: is this request (the `url` of the WebSocket upgrade) a reconnection? */
+export function esReanudar(url: string | undefined): boolean {
+  if (!url) return false;
+  try { return new URL(url, "http://x").searchParams.get(REANUDAR_PARAMETRO) === "1"; } catch { return false; }
+}
+
 /** t_9cb3f636: how often a page sends its heartbeat; the server calls a page that sent one gone after SILENCIO_MS without hearing
  * anything, or after SILENCIO_OCULTA_MS when the page said it is in a background tab (the browser throttles its timers to one a
  * second, and to one a minute after a few minutes). SILENCIO_MS is long on purpose: a phone or a headset can freeze the page's main

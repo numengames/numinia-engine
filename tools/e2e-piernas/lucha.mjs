@@ -32,8 +32,10 @@ const entorno = join(tmp, "entorno"), datos = join(tmp, "datos");
 mkdirSync(entorno); mkdirSync(datos);
 writeFileSync(join(entorno, "entorno.json"), JSON.stringify({ schema: "numinia-engine/entorno@1", aparicion: { x: 21, z: 10, radio: 1 }, pvp: PVP }, null, 2));
 
-// the house creature, but coming back 1 s after it dissolves (a few Corte Breve may finish it: the leg must not depend on the dice)
-writeFileSync(join(entorno, "lucha.json"), JSON.stringify({ schema: "numinia-engine/lucha@1", criaturas: [{ id: "guardian-1", especie: "guardian-crisalida", x: 24, y: 0, z: 10, reaparicion: 1 }] }));
+// the house creature, but coming back 1 s after it dissolves (a few Corte Breve may finish it: the leg must not depend on the dice),
+// and pinned (`fija`): since creatures walk and strike on their own, a slow page could be felled before step 3 and every ability refused
+// («Estás caído»); this leg is about the slots, not the walk (test/lucha-persigue.test.ts covers that)
+writeFileSync(join(entorno, "lucha.json"), JSON.stringify({ schema: "numinia-engine/lucha@1", criaturas: [{ id: "guardian-1", especie: "guardian-crisalida", x: 24, y: 0, z: 10, reaparicion: 1, fija: true }] }));
 const procs = [];
 const arrancar = (cmd, args, env, nombre) => { const p = spawn(cmd, args, { cwd: REPO, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true }); let t = ""; p.stdout.on("data", (d) => { t += d; }); p.stderr.on("data", (d) => { t += d; }); procs.push({ p, log: () => t, nombre }); return p; };
 arrancar("node", ["packages/server/src/main.ts"], { PORT: String(SP), MUNDO_DIR: entorno, DATOS_DIR: datos, SESIONES_DIR: join(tmp, "sesiones"), AVENTURA_DIR: "" }, "server");
@@ -107,11 +109,26 @@ try {
   await a.keyboard.press("2");
   await a.waitForFunction((v) => Math.round(globalThis.__numinia.lucha.carga()) < v, alta, { timeout: 4000 });
   const baja = await carga();
+  // 3b) cooldown on the slot: Incisión (4 s) was just confirmed (read at once: a screenshot under software GL can take seconds), so its slot is still dark with the seconds left, and
+  // pressing it again sends nothing and says so; Corte Breve (1 s) is long ready.
+  const slot = (k) => a.evaluate((k) => { const b = document.querySelector(`#habilidades [data-habilidad="${k}"]`); const e = b?.querySelector(".enf"); return { enfria: b?.classList.contains("enfriando") ?? false, oculto: e?.hidden ?? true, digitos: e?.querySelector("b")?.textContent ?? "", etiqueta: b?.getAttribute("aria-label") ?? "" }; }, k);
+  const inc = await slot("incision-semantica"), corte = await slot("corte-breve");
+  const usosAntes = await a.evaluate(() => globalThis.__numinia.lucha.enfriamiento("incision-semantica").restanteMs);
+  await a.keyboard.press("2");
+  await a.waitForFunction(() => /recarg|recharg/i.test(document.getElementById("avisos")?.textContent ?? ""), null, { timeout: 3000 }).catch(() => {});
+  const avisoRecarga = (await hud()).avisos;
+  nota("3b enfriamiento en la casilla", { incision: inc, corte, restanteMs: usosAntes, aviso: avisoRecarga.slice(-80) });
+  await foto("enfriamiento");
+  if (!inc.enfria || inc.oculto || !/^\d/.test(inc.digitos) || !/recarg|recharg/i.test(inc.etiqueta)) throw new Error(`Incisión slot does not show its cooldown: ${JSON.stringify(inc)}`);
+  if (corte.enfria || !corte.oculto) throw new Error(`Corte Breve still cooling after its 1 s: ${JSON.stringify(corte)}`);
+  if (!/recarg|recharg/i.test(avisoRecarga)) throw new Error(`pressing a cooling slot said nothing: «${avisoRecarga}»`);
   nota("3 tecla 2 baja la Carga", { antes: alta, despues: baja, hudCarga: (await hud()).hudCarga.replace(/\s+/g, " ").slice(0, 120) });
   await sleep(1300);   // the HUD re-reads once a second
   const h3 = await hud();
   if (!h3.hudCarga.includes(`${baja} / 100`)) throw new Error(`HUD bar says «${h3.hudCarga}», Carga is ${baja}`);
   await foto("hud");
+  await a.waitForFunction(() => !document.querySelector('#habilidades [data-habilidad="incision-semantica"]')?.classList.contains("enfriando"), null, { timeout: 5000 });
+  nota("3b la casilla vuelve a estar lista", await slot("incision-semantica"));
 
   // 4) PVP labels (only with E2E_PVP=1)
   if (PVP) {

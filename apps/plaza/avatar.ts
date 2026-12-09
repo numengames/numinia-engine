@@ -32,7 +32,7 @@ export type OpcionesAvatar = {
 
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
 
-const CSS = ` // i18n-ok: CSS, not text
+const CSS = `/* // i18n-ok: CSS, not text (a CSS comment: a JS one inside the literal swallowed the first rule) */
 #avatar-panel { position: fixed; top: 46px; right: 10px; z-index: 9; background: rgba(20, 24, 30, .92); color: #eef2f6;
   border-radius: 10px; padding: 10px; width: 230px; display: none; }
 #avatar-panel.abierto { display: block; }

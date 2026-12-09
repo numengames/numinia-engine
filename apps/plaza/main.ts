@@ -5,15 +5,23 @@ import { alPrimerCuadro, primerCuadroDado } from "./primer-cuadro.ts"; // t_45ef
 import { ponerFuentes } from "./fuentes.ts";
 import { version as versionPaquete } from "../../package.json"; // only this field reaches the page (docs/VERSIONES.md)
 import { hex } from "../../packages/core/src/index.ts";
-import { referenceRecording, replayFingerprint, TICK_HZ, STICK_MAX, BTN_JUMP, BTN_RUN } from "../../packages/sim/src/index.ts";
+import { referenceRecording, replayFingerprint, TICK_HZ, STICK_MAX, BTN_JUMP, BTN_RUN, BTN_JUMP_RELEASED } from "../../packages/sim/src/index.ts";
+import { crearSaltoSostenido } from "./salto-sostenido.ts"; // sim 5: held = full jump, released early = shorter
 import { botonesDeVuelo } from "./vuelo-teclas.ts";
 import { teclas, filasDeTeclas, lineaDeAyuda } from "./teclas.ts";
-import { CIERRE_LLENO, CIERRE_SILENCIO, LATIDO_MS, webSocketClient } from "../../packages/net/src/index.ts";
+import { CIERRE_LLENO, CIERRE_REEMPLAZO, CIERRE_SILENCIO, CIERRE_TOPE_IP, LATIDO_MS, conReanudar, webSocketClient } from "../../packages/net/src/index.ts";
+import { transporteReconectable } from "../../packages/client/src/reconexion.ts"; // U1R: a lost socket is made again (the same guest, a notice, «Retry» after a minute)
+import { montarReconexion } from "./reconexion-ui.ts";
 import { BARRIDO_MS, VigiaServidor } from "../../packages/client/src/vigia-servidor.ts"; // t_9cb3f636: the page notices the server went silent
+import { crearCapturaConsola, modoCompleto, COMPLETO, POR_DEFECTO } from "./consola-informe.ts"; // QA gap 4: error report, full mode behind ?qa=consola
 import { acciones, expresionDeDados } from "./acciones-informe.ts"; // T1: dice, photo, drop, hand jump, VR body and speed leave a line in the session log
 import { tx, ligar, alCambiarIdioma, idiomaActivo } from "../../packages/feature/src/idioma.ts";
-import { montarAjustes, leerAjuste, ponerIdiomaMundo } from "./menu-ajustes.ts"; // N2: settings menu + capabilities
-import { empujeRitmo } from "../../packages/client/src/ritmo.ts"; // the person's «Pace» on a flat screen
+import { montarFormatoDistinto } from "./formato-distinto.ts"; // J2b: static on purpose: an old page whose lazy chunks are gone must still be able to say «reload»
+import { estadoQA, LENTES_QA, marcaQA, qaPermitida } from "../../packages/client/src/qa.ts"; // QA1: the one switch of QA mode
+import { montarAjustes, leerAjuste, ponerIdiomaMundo, ponerQaPermitida } from "./menu-ajustes.ts"; // N2: settings menu + capabilities
+import { montarVozMotor, decirVoz } from "./voz-motor.ts"; // V3: the engine's own voice (queue with priorities, ducks the rest)
+import { alAnunciar } from "./paneles.ts";
+import { empujePalanca, empujeRitmo, ritmoConTecla } from "../../packages/client/src/ritmo.ts"; // the person's «Pace» on a flat screen
 import { montarCiudad } from "./ciudad.ts"; // t_5cff4f06: the corner button back to the city (a world's own ciudadUrl)
 import mundoPlaza from "./mundo.ajustes.json";
 import { montarPulsaciones } from "./pulsaciones.ts"; // U26: a press you can see (and feel) on every button
@@ -36,6 +44,7 @@ import { montarAvatar } from "./avatar.ts"; // H10: your avatar — house or upl
 import { montarHuecos } from "./huecos.ts";
 import { montarFlecha } from "./flecha.ts"; // T3: the arrow that points at the button of the current mission step
 import { montarGemelos } from "./gemelos.ts"; // H6: the HTML twin of the pictures placed in the world (screen readers, agents)
+import { montarCercanos } from "./cercanos.ts"; // V4: the HTML list of what is around you (screen readers, keyboard, phones); key T and the bar's «Lo cercano»
 import { enlaceAbrible, montarEnlaces } from "./enlaces.ts"; // J4: click on a thing with a link opens it (new tab, after confirming)
 import { disparadores } from "../../features/disparadores/client.ts"; // D-041: the cable — controller
 import { montarCablePuerta } from "./cable-puerta.ts"; // t_45ef2f70: cable.ts lands after the first frame; was montarCable from "./cable.ts" // D-041, historias 5-6 + C: builder's live view + the cable as a sentence with blanks
@@ -86,12 +95,14 @@ import { montarLlamarIA } from "./llamar-ia.ts"; // ia-llamar S11: the notice an
 import { burbujaPagina } from "../../features/burbuja/client.ts"; // ia-llamar S9: the shape of each AI's action bubble and the «entras» that flashes it
 import { ojosDe } from "../../features/ia/ojos.ts"; // t_5096d6f4: the eyes of an AI by the size of its model
 import { montarPresencia } from "./ia-presencia.ts";
-import { anclar } from "./anclar.ts"; // Pablo 11-11: boxes beside someone in the world, never over another panel // an AI faces the person it is with (features/burbuja `mira`)
+import { anclar } from "./anclar.ts"; // 11-11: boxes beside someone in the world, never over another panel // an AI faces the person it is with (features/burbuja `mira`)
 import { iaPagina } from "../../features/ia/client.ts"; // ia-visible S3: the public card of each AI (state, who answers, what it may do)
 import { asiento, interruptor as interruptorAsiento } from "../../features/asiento/client.ts"; // asiento v1: sitting down for real
 import { burbujas, interruptor as interruptorBurbujas } from "../../features/burbujas/client.ts"; // burbujas v1: voice bubbles
 import { baculo, interruptor as interruptorBaculo } from "../../features/baculo/client.ts"; // baculo v1: the Director's staff
 import { dados, interruptor as interruptorDados } from "../../features/dados/client.ts"; // dados v1: dice the server rolls
+import { interruptor as interruptorDerribado } from "../../features/derribado/client.ts"; // Y45b: the «Derribado» switch in Entorno (the buttons are the piece's own actions)
+import { espacios, interruptor as interruptorEspacios } from "../../features/espacios/client.ts"; // Y50b: own private spaces (the card is the lazy chunk apps/plaza/espacios.ts)
 import { contadores } from "../../features/contadores/client.ts"; // D-044: timers and counters everyone sees
 import { montarContadores } from "./contadores.ts";
 import { cerraduras } from "../../features/cerradura/client.ts"; // D-042: a lock that opens with a code (keypad) or a key
@@ -111,6 +122,9 @@ import { icono } from "./iconos.ts";
 import { rotularBoton } from "./menu-secciones-ui.ts"; // v2 paridad: the bar reads the one list of sections
 import { nombreDe, seccion, tituloDe } from "../../packages/render/src/menu-secciones.ts";
 import { gestosDePagina } from "../../features/gestos/client.ts";
+import { impulsoDePagina } from "../../features/impulso/client.ts"; // the dash: the page says which way, the server decides
+import { crearRumbo } from "./impulso-rumbo.ts";
+import { accionesDeLaBarra } from "./acciones-barra.ts"; // the desktop action bar: one chip per instant action (a panel keeps its top-bar button)
 import { cargar as cargarFrases } from "../../features/frases/client.ts"; // Y29: fixed phrases — the light door; its logic and panel load after the first frame
 import { FAVORITOS_INICIALES } from "../../features/gestos/movimientos.ts";
 import { montarRueda } from "./rueda.ts";
@@ -118,6 +132,7 @@ import { montarXR } from "./xr.ts";
 import { aplicarTema } from "./tema-mundo.ts"; // a world's look (ficha@1 `tema`): an event's colours and title face
 import type { Ocultable } from "./interfaz-mundo.ts"; // a world's hidden buttons (ficha@1 `interfaz.ocultar`): «gestos» = Saludar, Bailar, Movimientos; «recoger-soltar» = Recoger, Soltar. The code is fetched only by a world that has an `interfaz`
 import { montarFotoPuerta } from "./foto-puerta.ts"; // t_45ef2f70: the button now, the mode (foto.ts) after the first frame or at once for a photo's link. N13: photo mode (P): hide the interface, frame, filter, PNG, share, a link to the place
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 import { esTactil, perfil, montarMarco } from "./perfil-aparato.ts"; // U25: the device profile (touch, small screen, VR), one answer for the whole page
 import { montarNovedades } from "./novedades.ts"; // t_bdc2c2db: «qué hay de nuevo» card, once per version
 import { crearListo, aspectoBoton, MOTIVO_PREPARANDO } from "./boton-listo.ts"; // MIS-200 (t_9687b5fc): the entry buttons wait for the world
@@ -131,7 +146,7 @@ const hud = document.getElementById("hud")!;
 const url = serverUrl(location, import.meta.env.PROD); // the built page (Caddy or the engine itself) always talks to its own origin
 // v9: the socket opens now, not after /status and the 3D view: its handshake (TLS + upgrade, several round trips on a headset's wifi) runs
 // while the page builds the view, and the server's welcome waits in the transport until the session is there to read it.
-const transport = webSocketClient(url);
+const transport = transporteReconectable((reanuda) => webSocketClient(reanuda ? conReanudar(url) : url), { maximo: params.has("reintentos") ? Math.min(20, Math.max(1, Math.floor(Number(params.get("reintentos")) || 0) || 1)) : undefined }); // `?reintentos=<n>`: give up after n failed attempts (the e2e uses 2; default INTENTOS_MAX) // U1R: the first socket opens as always; a later one says it is the same person coming back
 transport.opened.catch(() => {}); // the message for the player is set below, where the HUD is; this one only keeps the early rejection from being «unhandled»
 // H1: files of things in the world come from the instance's server by their sha256 (ws://h:p -> http://h:p/a/<sha256>.glb)
 const activos = new URL(url.replace(/^ws/, "http")).origin;
@@ -159,12 +174,16 @@ let sonarServidor: (s: PeticionSonido) => boolean = (s) => catalogoSonidos.suena
 // of the catalogue that sounds as a single looping bed (today «ambiente-numinia», the CC0 mattress); `ambiente_ganancia` = its
 // volume (×0.042 by default, the one its author wanted); `ambiente_sintetizado` = the SYNTHESISED beds and layers that
 // this world turns on by name (by default, none).
-type Estado = { idioma?: string; temaHud?: unknown; espejo?: unknown; dardosEnlace?: unknown; version?: string; nombre?: string; tema?: unknown; interfaz?: unknown; avatar?: string; avatares?: unknown; aforo?: number; conectados?: number;
+type Estado = { qa?: boolean; idioma?: string; temaHud?: unknown; espejo?: unknown; dardosEnlace?: unknown; version?: string; nombre?: string; tema?: unknown; interfaz?: unknown; avatar?: string; avatares?: unknown; aforo?: number; conectados?: number;
   audio?: { ambiente?: string | null; ambiente_ganancia?: number; ambiente_sintetizado?: string[]; avisos?: Record<string, string> } };
 const estadoP: Promise<Estado | null> = fetch(`${activos}/status`).then((r) => r.json() as Promise<Estado>).catch(() => null);
 const estado = await Promise.race([estadoP, new Promise<null>((ok) => setTimeout(() => ok(null), 1500))]);
 let interfazMundo: typeof import("./interfaz-mundo.ts") | null = estado?.interfaz ? await import("./interfaz-mundo.ts") : null; // a world without `interfaz` never fetches it (the start bundle has a cap)
 let ocultos: ReadonlySet<Ocultable> = interfazMundo?.ocultosDe(estado?.interfaz) ?? new Set(); // P7/P15: the buttons the world took off the screen (ficha.json → interfaz.ocultar: «gestos», «recoger-soltar»); none = all there, as ever
+// QA1 (D-130): QA mode has one switch the SERVER allows (/status `qa`; a late /status still sets it). Defined here, before the first frame can report.
+let qaServidor = qaPermitida(estado);
+void estadoP.then((e) => { qaServidor = qaPermitida(e); ponerQaPermitida(qaServidor); });
+const qaAhora = () => estadoQA({ status: { qa: qaServidor }, search: location.search, ajuste: leerAjuste("qa.activa") === true });
 ponerAvisosMundo(estado?.audio?.avisos); // t_d7411a07: the sound of each quest notice the world picked (ficha.json → audio.avisos)
 void estadoP.then((e) => ponerAvisosMundo(e?.audio?.avisos)); // a slow /status (past the 1.5 s) still sets them
 // H4: a world with an espacio base shows the line mesh drawing itself on the loading screen (apps/plaza/carga.ts); any other keeps the moon
@@ -172,14 +191,16 @@ carga.etapa("codigo");
 const pintarEstadoCarga = (st: { espacioBase?: boolean } | null) => { if (st?.espacioBase) carga.espacioBase(); carga.etapa("estado"); };
 pintarEstadoCarga(estado);
 void estadoP.then(pintarEstadoCarga); // a slow /status (past the 1.5 s) still turns the mesh on, late
-if (estado?.nombre) { document.title = estado.nombre; hud.textContent = `Conectando a «${estado.nombre}»…`; }
+if (estado?.nombre) { document.title = estado.nombre; hud.textContent = `Conectando a «${estado.nombre}»…`; const cn = document.querySelector(".c-nombre"); if (cn && !cn.textContent) cn.textContent = estado.nombre; } // the page server already wrote the name into the loading screen; this covers a page served without it
 const enMovil = esMovil(perfil().clase); // U24: the phone layout: the joystick owns the left third, a bigger stick, the rest of the screen looks
 const catalogoAvatares = catalogoDeAvatares(activos, params, estado?.avatar);
 // H10: montarAvatar() below needs `session` and `view`, both built after this; the hook itself is only read each
 // frame (avatares.ts sync()), so a holder filled in later is enough — nothing calls it before montarAvatar runs.
+let mandoSostenido = false; // the stick or keys sent with the last input are not at rest (the avatars' stop wait reads it)
 let avatarUI: ReturnType<typeof montarAvatar> | null = null; // ux2-barra: also abrirSelector()/alternarSelector() for story B («Tú»)
 const view = await createView(document.body, { forceWebGL: params.has("webgl2"), movimientoReducido: () => leerAjuste("accesibilidad.menosMovimiento") === true, arMaxMs: Number(params.get("armax")) || undefined, battery: params.has("bateria"), maxFps: Number(params.get("fps")) || undefined, movil: perfil().forzado ? perfil().movil : undefined, assetUrl: (m) => `${activos}/a/${m}.glb`, lods: (sha) => tienda.lods(sha), leer: (u) => tienda.leer(u),
-  avatares: { catalogo: catalogoAvatares, yo: () => session.entity, eleccion: (c) => avatarUI?.eleccion(c), cuerpoPropio: (c) => avatarUI?.cuerpoPropio(c) } }); // J1: VRM avatars (session exists by the first draw); H7: the world's default avatar; H10: your own choice
+  avatares: { catalogo: catalogoAvatares, yo: () => session.entity, mando: () => mandoSostenido, eleccion: (c) => avatarUI?.eleccion(c), cuerpoPropio: (c) => avatarUI?.cuerpoPropio(c) } }); // J1: VRM avatars (session exists by the first draw); H7: the world's default avatar; H10: your own choice
+montarVozMotor({ activa: () => leerAjuste("accesibilidad.vozMotor") === true }); alAnunciar((t) => decirVoz(t, 1)); // V3: setting off by default; what the page announces to eyes and ears is also said
 carga.etapa("vista"); // H4
 view.naturaleza.tablaFauna(() => import("../../features/naturaleza/fauna-casa.ts").then((m) => m.FAUNA_CASA)); // F4: the house fauna table, fetched only with the fauna
 // game features (J7): their client parts, and how they may draw (a label, a hop) over any avatar
@@ -206,6 +227,7 @@ const session = new ClientSession(transport, {
     bubble: (e, text, ms) => view.bubble(e === session.entity ? "self" : e, text, ms),
     // J5: a name that stays over a person of the world
     tag: (key, t) => view.tag(key, t),
+    numero: (p) => view.numero(p), // a blow's floating number (features/lucha: the training dummy and every creature)
     forma: (key, f) => view.forma(key, f), // mundo-hermes: the flat shapes of the espejo
     moverForma: (key, x, z, r) => view.moverForma(key, x, z, r),
     marcador: (key, t) => view.marcador(key, t), // P4: evidence markers (features/misiones)
@@ -222,6 +244,7 @@ const session = new ClientSession(transport, {
     fundido: (ms) => { const f = document.getElementById("fundido")!; f.style.transition = "none"; f.style.opacity = "1"; f.offsetHeight; f.style.transition = `opacity ${ms}ms ease-out`; f.style.opacity = "0"; f.dataset.ultimo = String(Date.now()); },
     // J7b: the moves of the wheel, played on the avatar's VRM (false = a capsule: the feature shows a label)
     movimiento: (e, m) => view.movimiento(e === session.entity ? "self" : e, m),
+    precargarMovimientos: (clips) => view.precargarMovimientos(clips),
     orientar: (e, r) => view.orientar(e === session.entity ? "self" : e, r), // asiento: whoever sits faces where the seat looks
     // S6: a sound the SERVER chose (features/sonido): its id and its seed, so every page plays the same variant at
     // the same instant. `donde: null` = in the head, with no panner (the notices and the interface). The accessible
@@ -243,6 +266,7 @@ const session = new ClientSession(transport, {
       if (a.feature === "misiones" && a.event === "completada") return; // U14 (6): the «Misión completada» banner (a live region) reads it
       if (a.feature === "misiones" && a.event === "abrirEvaluacion") return; // P13: the end card says it itself (misiones.ts), with how to close it
       const box = document.getElementById(a.importance >= 3 ? "avisos-urgentes" : "avisos")!;
+      decirVoz(idiomaActivo() === "en" ? (a.en ?? a.text) : a.text, a.importance); // V3
       const p = document.createElement("p"); p.textContent = idiomaActivo() === "en" ? (a.en ?? a.text) : a.text; box.appendChild(p); // a Spanish source text has its English in avisos-en.ts
       while (box.childElementCount > 3) box.firstElementChild!.remove();
     },
@@ -250,7 +274,9 @@ const session = new ClientSession(transport, {
 });
 transport.opened.catch(() => { hud.textContent = tx(`Cannot reach the server ${url}.\nIs it running (npm run server)?`, `No llego al servidor ${url}.\n¿Está arrancado (npm run server)?`); });
 // H7: the door was closed because the world is full (ficha `aforo`): say so where everyone reads it (the HUD and the
-// alert region for screen readers), with the way out; the page does not reconnect by itself
+// alert region for screen readers), with the way out. U1R: `closed` now resolves only when the connection is over for good (the world's roles took
+// the person out, the same person joined from another window, the world was full at the very first try, or the server could not be reached at all);
+// any other loss is a reconnection (reconexion-ui.ts)
 let conexionCerrada = false; // t_9cb3f636: the socket closed for good: the silence notice gives way to the final one
 void transport.closed.then((c) => {
   conexionCerrada = true;
@@ -258,6 +284,18 @@ void transport.closed.then((c) => {
     hud.hidden = true;
     const aviso = document.getElementById("mundo-lleno")!;
     aviso.textContent = tx("The connection to the world was cut. Reload the page to enter again.", "Se cortó la conexión con el mundo. Vuelve a cargar la página para entrar de nuevo."); aviso.hidden = false;
+    return;
+  }
+  if (c.code === CIERRE_TOPE_IP) { // O4a: this network address already holds the most connections the world allows
+    hud.hidden = true;
+    const aviso = document.getElementById("mundo-lleno")!, n = /max (\d+)/.exec(c.reason);
+    aviso.textContent = tx(`Too many connections from your network${n ? ` (${n[1]} at most)` : ""}. Close other tabs or devices that are in this world, then reload the page.`, `Demasiadas conexiones desde tu red${n ? ` (${n[1]} como mucho)` : ""}. Cierra otras pestañas o aparatos que estén en este mundo y vuelve a cargar la página.`); aviso.hidden = false;
+    return;
+  }
+  if (c.code === CIERRE_REEMPLAZO) { // U1R: you came back from another window: this one gives way (and does not take the place back, or the two would quarrel)
+    hud.hidden = true;
+    const aviso = document.getElementById("mundo-lleno")!;
+    aviso.textContent = tx("You entered this world from another window, so this one was closed. Reload the page to come back here.", "Has entrado a este mundo desde otra ventana, así que esta se cerró. Vuelve a cargar la página para volver aquí."); aviso.hidden = false;
     return;
   }
   if (c.code !== CIERRE_LLENO) return;
@@ -268,8 +306,14 @@ void transport.closed.then((c) => {
   aviso.textContent = texto; aviso.hidden = false; // role=alert: screen readers read it at once
 });
 
+// J2b: a server in another wire format (updated, or this page is an old copy): «the world was updated: reload the page» with a button; the session never joins
+montarFormatoDistinto({ session, cerrarConexion: () => { conexionCerrada = true; transport.close(); } });
+
 // condiciones/c5: whoever else is still reading the norms is drawn inside a bubble with «<name> · leyendo las normas…»; the server only says so when it changes (nothing with the gate off).
 session.onLeyendo = (entidad, si) => view.leyendo(entidad, si);
+
+// U1R: the socket was lost and is being made again: the notice (and «Retry» after the last attempt). `session.desconectar` stops the inputs until the next WELCOME.
+const reconexion = montarReconexion({ transporte: transport, aviso: document.getElementById("mundo-lleno")!, alCortar: () => session.desconectar() });
 
 // M18: videos (and sounds) follow the SERVER's clock, so every page is at the same second whatever its computer's hour says
 view.fijarRelojMundo(() => session.relojServidorMs());
@@ -283,7 +327,7 @@ iaPagina.alCambiar((quien, ficha) => view.pensando(quien === session.entity ? "s
 // «entras» (YOU crossed its edge) makes it flash for a moment. Who is inside is the server's: the page only draws.
 burbujaPagina.alCambiar((quien, b) => view.burbuja(quien === session.entity ? "self" : quien, b, iaPagina.de(quien)?.estado === "dormida"));
 burbujaPagina.alEntrar((ia) => view.burbujaDestello(ia === session.entity ? "self" : ia));
-// presence (Pablo, 2026-11-11): an AI faces the person it is with (the server's `mira`) while it stands still
+// presence (2026-11-11): an AI faces the person it is with (the server's `mira`) while it stands still
 const presencia = montarPresencia({ burbujas: burbujaPagina, yo: () => session.entity, miPosicion: () => (session.entity >= 0 ? session.selfPosition(1) : null), otros: () => session.remotePositions(),
   orientar: (q, r) => view.orientar(q === session.entity ? "self" : q, r) });
 
@@ -304,7 +348,7 @@ const refrescarAcciones = (): void => {
   versionAcciones = v;
   for (const { a, b } of botonesAccion) { const oculto = (ocultos.size > 0 && interfazMundo!.accionOculta(a, ocultos)) || (a.disponible ? !a.disponible() : false); if (b.hidden !== oculto) b.hidden = oculto; }
 };
-setInterval(refrescarAcciones, 250);
+cadaVisible(refrescarAcciones, 250);
 // keymap v1: Ctrl+H hides (and shows) the whole interface, for photos and videos. The microphone warning stays: privacy outranks a clean picture.
 addEventListener("keydown", (e) => {
   if (!teclas.es(e, "ocultarUI") || e.repeat || e.altKey) return;
@@ -314,7 +358,7 @@ addEventListener("keydown", (e) => {
   if (r.classList.contains("ui-oculta")) document.querySelectorAll("dialog[open]").forEach((d) => (d as HTMLDialogElement).close());
 });
 // keymap v1: a feature names its action, the table of teclas.ts owns the key (so one key = one function, and Yours applies). Fishing keeps E and Q in pesca.ts.
-const ACCION_DE_FEATURE: Record<string, string> = { bailar: "bailar", soltar: "soltar", frases: "frases" };
+const ACCION_DE_FEATURE: Record<string, string> = { bailar: "bailar", soltar: "soltar", frases: "frases", impulso: "impulso" };
 // the «Reel in» button wears the E badge, but E itself is handled in pesca.ts (not by this generic listener)
 const INSIGNIA_DE_FEATURE: Record<string, string> = { ...ACCION_DE_FEATURE, recoger: "usar" };
 const teclaDe = (a: (typeof acts)[number]): string => (INSIGNIA_DE_FEATURE[a.id] ? teclas.etiqueta(INSIGNIA_DE_FEATURE[a.id]) : "");
@@ -332,7 +376,7 @@ if (esTactil()) {
 } else if (acts.length) {
   // U3: the action bar (bottom centre) also lists them on a desktop: a chip with the name and its key; the key still does the work
   const bar = document.getElementById("acciones")!;
-  for (const a of acts) {
+  for (const a of accionesDeLaBarra(acts)) { // «Frases» opens a panel and has its button in the top bar: no second chip here
     const b = document.createElement("button");
     b.type = "button"; if (teclaDe(a)) b.setAttribute("aria-keyshortcuts", teclaDe(a));
     const t = document.createElement("span"); b.append(t); alCambiarIdioma(() => { t.textContent = a.label; b.title = a.describe ?? ""; });
@@ -380,19 +424,29 @@ alPrimerCuadro(() => import("./entorno.ts").then((m) => m.montarEntorno(ambiente
   { id: "asientos", get etiqueta() { return tx("Seats", "Asientos"); }, get titulo() { return tx("Turn the seats of this world on or off for everyone («E» next to a seat to sit). Only visible to, and changeable by, whoever directs here or is in charge. Saved in asientos.json.", "Encender o apagar los asientos de este mundo («E» junto a un asiento y te sientas) para todos. Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en asientos.json."); }, get encendida() { return tx("Seats on.", "Asientos encendidos."); }, get apagada() { return tx("Seats off.", "Asientos apagados."); }, interruptor: interruptorAsiento },
   { id: "burbujas", get etiqueta() { return tx("Voice bubbles", "Burbujas de voz"); }, get titulo() { return tx("Turn the voice bubbles of this world on or off for everyone (inside one, only those inside hear each other; it is hearing privacy, not encryption). Only visible to, and changeable by, whoever directs here or is in charge. Saved in burbujas.json.", "Encender o apagar las burbujas de voz de este mundo (dentro de una, solo se oyen entre sí los que están dentro; es privacidad de oído, no cifrado) para todos. Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en burbujas.json."); }, get encendida() { return tx("Voice bubbles on.", "Burbujas de voz encendidas."); }, get apagada() { return tx("Voice bubbles off.", "Burbujas de voz apagadas."); }, interruptor: interruptorBurbujas },
   { id: "dados", get etiqueta() { return tx("Dice", "Dados"); }, get titulo() { return tx("Turn the dice of this world on or off for everyone (the dice tower and /tirar). Only visible to, and changeable by, whoever directs here or is in charge. Saved in dados.json.", "Encender o apagar los dados de este mundo (la torre de dados y /tirar) para todos. Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en dados.json."); }, get encendida() { return tx("Dice on.", "Dados encendidos."); }, get apagada() { return tx("Dice off.", "Dados apagados."); }, interruptor: interruptorDados },
+  { id: "derribado", get etiqueta() { return tx("Downed state", "Estado derribado"); }, get titulo() { return tx("Turn the downed state of this world on or off for everyone (falling is not dying: a companion lifts you, or you return to the respawn point; you lose nothing). Only visible to, and changeable by, whoever directs here or is in charge. Saved in derribado.json.", "Encender o apagar el estado derribado de este mundo para todos (caer no es morir: un compañero te levanta o vuelves al punto de reaparición; no pierdes nada). Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en derribado.json."); }, get encendida() { return tx("Downed state on.", "Estado derribado encendido."); }, get apagada() { return tx("Downed state off.", "Estado derribado apagado."); }, interruptor: interruptorDerribado },
+  { id: "espacios", get etiqueta() { return tx("Spaces", "Espacios"); }, get titulo() { return tx("Turn the private spaces of this world on or off for everyone (a corner the game master gives to a person: only they, their guests and who directs may enter). Off keeps the owners and what they placed. Only visible to, and changeable by, whoever directs here or is in charge. Saved in espacios.json.", "Encender o apagar los espacios privados de este mundo (un rincón que quien dirige da a una persona: solo entran ella, sus invitados y quien dirige) para todos. Apagados se guardan los dueños y lo que colocaron. Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en espacios.json."); }, get encendida() { return tx("Spaces on.", "Espacios encendidos."); }, get apagada() { return tx("Spaces off.", "Espacios apagados."); }, interruptor: interruptorEspacios },
   { id: "espejo", get etiqueta() { return tx("Hermes mirror", "Espejo de Hermes"); }, get titulo() { return tx("Turn Hermes' health, the master lamp of this world's switch panel, on or off for everyone. The other features are switched with the panel's lamps (E or click). Only visible to, and changeable by, whoever directs here or is in charge. Saved in espejo.json.", "Encender o apagar la salud de Hermes, la lámpara maestra del panel de interruptores de este mundo, para todos. Las demás funciones se encienden con las lámparas del panel (E o clic). Solo lo ve y lo cambia quien dirige aquí o manda. Se guarda en espejo.json."); }, get encendida() { return tx("Hermes health on.", "Salud de Hermes encendida."); }, get apagada() { return tx("Hermes health off.", "Salud de Hermes apagada."); }, interruptor: interruptorEspejo },
 ], interruptoresFunciones, { subir: (f, campo) => soltar.subirFondo(f, campo), nivel: () => view.entorno.nivel }))); // t_45ef2f70: the builder's drawer mounts after the first frame. H4b: fondo y HDR subidos; H4/H8: environment and elements, inside the builder's «Entorno» drawer (ux2-dock)
 // H7: the world's settings (title, picture, default avatar, people limit): the form below the switches (only who may), and the title in the tab follows the server
 alPrimerCuadro(() => import("./ficha-mundo.ts").then((m) => m.montarFichaMundo({ ajustes: ajustesMundo, padre: constructorUI.cajon("entorno"), avatares: catalogoAvatares?.modelos.map((x) => ({ id: x.id, nombre: x.nombre })) ?? [] })));
 alPrimerCuadro(() => import("./burbuja.ts").then((m) => m.montarBurbuja({ burbujas, cartel: document.getElementById("burbuja-cartel")! }))); // burbujas v1: the small label while you are inside a bubble
+let espaciosHud: Promise<unknown> | null = null; // Y50b: the card of MY space; the chunk is fetched only once the server says a space is mine (a world without spaces never loads it)
+espacios.alCambiar((que) => { if (que === "tuyo" && espacios.mio().id) espaciosHud ??= import("./espacios.ts").then((m) => m.montarEspacios({ espacios })); });
 alPrimerCuadro(() => import("./dados.ts").then((m) => m.montarDados({ dados, yo: () => (session.entity >= 0 ? session.selfPosition(1) : null), vista: view.dados }))); // dados v1: the dice card everyone near sees, the dice buttons beside a tower
 const contadoresPagina = montarContadores({ contadores, yo: () => (session.entity >= 0 ? session.selfPosition(1) : null) }); // D-044: the counters' panel (the sign in the world is the feature's own label)
-alPrimerCuadro(() => import("./director.ts").then((m) => m.montarDirector({ dj: dirigir, ambiente, view }))); // N6: the Game Director (who may direct: STD-052 manage-rituals): scenes, narrator, summons
+alPrimerCuadro(() => import("./director.ts").then((m) => m.montarDirector({ dj: dirigir, ambiente, view, clase: misiones.clase }))); // N6: the Game Director (who may direct: STD-052 manage-rituals): scenes, narrator, summons
 // ---- N16: «Gente» (L): go next to someone connected now; the light of every trip near you (none on tier D) ----
 // ux2-gente: friends kept in this browser, the sheet of whoever you pick, and the small card when you click someone in the
 // world (gente-tarjeta.ts). Silenciar = voz.ts drops their voice here; Bloquear = /bloquear; Denunciar = /denunciar.
 const distanciaA = (q: number): number | null => { if (session.entity < 0) return null; const r = session.remotePositions().find((x) => x.id === q); if (!r) return null; const y = session.selfPosition(1); return Math.hypot(r.x - y.x, r.z - y.z); };
 const llamarIA = montarLlamarIA({ llamar: llamarPagina, ia: iaPagina, burbuja: burbujaPagina, distancia: distanciaA, nombre: (q) => chatDePagina.nombres.get(q) ?? null, abrirAlEntrar: () => leerAjuste("llamar.abrirAlEntrar") === true, sinAbrirSolo: () => esTactil() || view.vr.active || view.ar.state !== "off", idioma: () => document.documentElement.lang });
+/** Turn towards someone (the camera; the body follows it when you move) and wave: the house «saludar». «Gente» and the nearby list (V4) use this one door. */
+const saludarA = (q: number) => {
+  const r = session.remotePositions().find((x) => x.id === q), y = session.entity >= 0 ? session.selfPosition(1) : null;
+  if (r && y) view.cam.mirarHacia(rumboHacia(y.x, y.z, r.x, r.z));
+  return gestosDePagina.hacer("saludar");
+};
 const gente = montarGentePuerta({ viajar, llamar: { puede: llamarIA.puede, hablar: llamarIA.hablar }, barra: document.getElementById("barra-arriba"), orden: (t) => chatDePagina.decir(t),
   mundo: () => estado?.nombre ?? "",
   ia: iaPagina, idioma: () => document.documentElement.lang,
@@ -407,11 +461,7 @@ const gente = montarGentePuerta({ viajar, llamar: { puede: llamarIA.puede, habla
   },
   voz: { silenciar: (q, si) => voz.silenciar(q, si), silenciado: (q) => voz.silenciado(q) },
   chat: (t) => cajaChat.abrir(t),
-  saludar: (q) => { // turn towards them (the camera; the body follows it when you move) and wave: the house «saludar»
-    const r = session.remotePositions().find((x) => x.id === q), y = session.entity >= 0 ? session.selfPosition(1) : null;
-    if (r && y) view.cam.mirarHacia(rumboHacia(y.x, y.z, r.x, r.z));
-    return gestosDePagina.hacer("saludar");
-  },
+  saludar: saludarA,
   vista: view });
 setTimeout(() => gente.pedir(), 3000); // once after joining: voices you silenced on an earlier visit stay silent
 viajar.alDestello((d) => view.teletransporte.lanzar({ ...d, clave: d.quien === session.entity ? "self" : d.quien }));
@@ -454,13 +504,13 @@ let dardosHud: Promise<unknown> | null = null;
 dardos.alCambiar(() => { if (!dardos.sitios().length) return; /* f2: darts switched off: nothing to load */ dardosHud ??= import("./dardos.ts").then((m) => m.montarDardos({ dardos, view, session, hud: document.getElementById("dardos-hud")! })).catch((e) => console.warn(`[dardos] no se pudo cargar la página de dardos: ${(e as Error)?.message ?? e}`)); }); // i18n-ok: developer log / diagnostics report, not shown to the player
 
 // ---- S6f: everything sounds through ONE door — the catalogue file if there is one, and if not the synthesised recipe; buttons,
-// my steps, my jump and my landing are local, and what is shared (door, dice, darts, fish, teleport) is sent by the
+// my steps, my jump and my landing are local, and what is shared (door, lock, machine, dice, darts, fish, teleport) is sent by the
 // server. Lazy, so it stays out of the startup bundle. ----
 alPrimerCuadro(() => import("./sonidos.ts").then(async (m) => { // t_45ef2f70: the house sounds (and the voice pool behind them) wait for the first frame; until then the notices keep their oscillator notes
   const { crearPuerta, ponerPuerta } = await import("../../packages/render/src/audio/sonar.ts");
   const puerta = ponerPuerta(crearPuerta());
   sonarServidor = (s) => puerta.sonar(s.id, { semilla: s.semilla, donde: s.donde ?? null });
-  m.montarSonidos({ session, cerraduras, pesca, suelo: () => view.entorno.estado().suelo?.tipo ?? null, misiones }, puerta);
+  m.montarSonidos({ session, pesca, suelo: () => view.entorno.estado().suelo?.tipo ?? null, misiones }, puerta);
   // The ambient BED: only if the world asks for it in its sheet (`audio.ambiente`), and with the gain it says
   // (×0.042 by default, the volume its author wanted). On top rules the player's «ambiente» slider: at zero,
   // it does not even start. The SYNTHESISED beds and layers stay off except those the world names in `ambiente_sintetizado`.
@@ -539,7 +589,7 @@ view.manos.on((e) => { if (e.tipo === "soltar") acciones.registrar("soltar", { d
 { const tirar = dados.tirar.bind(dados); dados.tirar = (expresion, sitio, oculta) => { const r = tirar(expresion, sitio, oculta); if (r.ok) acciones.registrar("dados", { detalle: expresionDeDados(expresion), activo: oculta === true }); return r; }; }
 const xr = montarXR({ session, view, misiones, interaccion, enlaces, huecos }); // J4: + the ray points at things with a link and the trigger asks before opening // J10: hands in VR take, point and answer; what you took is in your hand
 let condicionesXR: { tick(): void } | null = null; // condiciones/c4: the bubble inside the headset — loaded with the VR chunk below, only where the browser can present VR
-montarDialogo(misiones, document.getElementById("dialogo")!, view, { // Pablo 11-11: the box stays beside whoever talks to you
+montarDialogo(misiones, document.getElementById("dialogo")!, view, { // 11-11: the box stays beside whoever talks to you
   donde: (pnj) => { const v = session.features.stateOf("pnj").get(pnj); return v ? view.puntoEnPantalla(Number(v.x), Number(v.y ?? 0) + 1.7, Number(v.z)) : null; },
 });
 montarFlecha({ misiones }); // T3: idle costs nothing; with a step that points at a button it follows the button
@@ -553,7 +603,7 @@ montarLibro(misiones, {
   evaluacion: document.getElementById("evaluacion")!, // P13: the end evaluation card
   ahora: document.getElementById("mision-ahora")!, // H3: the quest card while building
 });
-{ // Pablo 11-11: the quest card stays beside the person who gives the quests (the nearest person of the world), never over a panel
+{ // 11-11: the quest card stays beside the person who gives the quests (the nearest person of the world), never over a panel
   const card = document.getElementById("mision-ahora")!;
   const quien = (): { x: number; y: number } | null => {
     const yo = session.entity >= 0 ? session.selfPosition(1) : null; let mejor: { x: number; y: number; z: number } | null = null, d2 = Infinity;
@@ -588,6 +638,7 @@ const mapa = montarMapaPuerta({ session, view, otros,
   andar: { ir: (d) => { const yo = session.entity >= 0 ? session.selfPosition(1) : null; return yo ? andar.empezar(d, yo) : { ok: false, motivo: "invalido" as const }; }, parar: () => andar.cancelar(), activo: () => andar.activo() },  alAgente: (q) => { mapa.cerrar(); if (view.personaEnPantalla(q) && gente.tarjeta(q)) return; gente.elegir(q); }, /* the big map is a modal dialog: close it so the card shows; an AI behind the camera gets her sheet in «Gente» instead */ alIr: (donde) => { constructorUI.alIr({ id: donde.id.replace(/^c:objetos:/, "") }); },
   /* MIS-240: a thing of the world picked on the map: «Editar» opens Construir on it (only when you may build and it is an object, not a person or a mission) */
   puedeEditar: (donde) => { const id = idDeObjeto(donde.id); return id !== "" && constructorUI.puedeEditar(id); }, alEditar: (donde) => constructorUI.editar(idDeObjeto(donde.id)), teletransporte: { activo: () => viajar.activo(), ir: (x, z, nombre) => viajar.irAPunto(x, z, nombre) } });
+const cercanos = montarCercanos({ mapa, session, view, saludar: saludarA }); // V4: built from the map's markers (the same data an agent reads from the cards); `__numinia.cercanos.lista()` for agents and checks
 // ---- N13: photo mode (P or the camera button): the photo owns the screen and the keys; your avatar stands still ----
 const foto = montarFotoPuerta({ view, yo: () => (session.entity >= 0 ? session.selfPosition(1) : null), mapa, boton: document.getElementById("foto-abrir") as HTMLButtonElement, volverA: () => document.getElementById("camara-abrir"), ocupado: () => dardos.tirando(), registrar: (d) => acciones.registrar("foto", d),
   misiones, // P10: a quest's `foto` step hears the camera's pose (the server decides); a world without one never hears of it
@@ -595,7 +646,7 @@ const foto = montarFotoPuerta({ view, yo: () => (session.entity >= 0 ? session.s
   portada: { puede: () => ajustesMundo.estado.puede && ajustesMundo.actual() !== null, usar: (f) => import("./foto-portada.ts").then((m) => m.ponerPortada(ajustesMundo, soltar.subirImagen, f)) }, // MIS-265: the photo as the world's cover
   decir: (t) => { const box = document.getElementById("avisos")!; const p = document.createElement("p"); p.textContent = t; box.appendChild(p); while (box.childElementCount > 3) box.firstElementChild!.remove(); } });
 montarObjetivo({ lucha, interaccion });
-montarCombate({ lucha }); // combate nivel 2: the three skill slots (keys 1–3) — hidden until the page hears of fighting
+montarCombate({ lucha, reducido: () => leerAjuste("accesibilidad.menosMovimiento") === true }); // combate nivel 2: the three skill slots (keys 1–3), with their cooldown shade — hidden until the page hears of fighting
 const fuentesLucha = fuentesDeLucha(lucha); // the character HUD's Estado and Carga come from the lucha client (hud-personaje.ts reads them from __numinia)
 // ux2-barra: your sheet (C, keymap v1) opens from your card, top left (hud-personaje.ts); no «Ficha» under the minimap any more
 // «Tú» (C): the avatar you wear (its portrait: tu-logica.ts) and the world's name, read when the sheet draws
@@ -683,6 +734,8 @@ function manoEnMandos(): boolean {
 const RUN_EDGE = 0.97;
 /** This tick's run flag from the flat-screen pace (readAxes sets it, readButtons sends it). */
 let ritmoCorrer = false;
+const rumboImpulso = crearRumbo(); // dash: the last way you pushed (or the camera's front)
+impulsoDePagina.rumbo = () => rumboImpulso.dar(view.cam.yaw());
 function readAxes(): [number, number] {
   andarCorrer = false; ritmoCorrer = false;
   if (andar.activo() && (condiciones.cerrada() || foto.activo())) andar.cancelar();
@@ -713,9 +766,11 @@ function readAxes(): [number, number] {
   [x, z] = haciaMundo(x, z, view.cam.yaw()); // N1: W walks where the camera looks
   if (view.ar.state === "placed") { const [ax, az] = view.ar.axes(); if (ax || az) { x = ax; z = az; } } // J8b: walk on the table
   else if (!session.volando()) { // the person's «Pace» (controles.ritmo): a shorter push, or the run flag with one; flying keeps Shift's meaning
-    const corriendo = teclas.sujeta(keys, "correr") || !!(touch && Math.hypot(touch.dx, touch.dy) >= RUN_EDGE);
     const { andar: an, correr: co } = session.ritmoMundo();
-    const e = empujeRitmo(x, z, String(leerAjuste("controles.ritmo") ?? "normal"), corriendo, an, co);
+    const ritmo = String(leerAjuste("controles.ritmo") ?? "normal");
+    // the touch stick is analog: a dead zone, then in proportion up to the pace, then a smooth ramp to the run at the edge (no step between the two); Shift still runs
+    const shift = teclas.sujeta(keys, "correr"), conTecla = ritmoConTecla(ritmo, shift); // under «Always run», Shift walks
+    const e = touch && !(pad && (pad[0] || pad[1])) && !shift ? empujePalanca(x, z, ritmo, an, co) : empujeRitmo(x, z, conTecla.ritmo, conTecla.corriendo || !!(touch && Math.hypot(touch.dx, touch.dy) >= RUN_EDGE), an, co);
     x = e.mx; z = e.mz; ritmoCorrer = e.correr;
   }
   return [Math.round(x * STICK_MAX), Math.round(z * STICK_MAX)];
@@ -724,17 +779,21 @@ function readAxes(): [number, number] {
 // ---- J2: Space jumps (again in the air: higher), Shift held runs; on touch screens a «Saltar» button and the stick
 // pushed to its edge runs; in VR, A or X jumps and the stick at its edge runs. A tap waits for the next 20 Hz tick ----
 let saltoPendiente = false;
+const saltoSostenido = crearSaltoSostenido(); // sim 5: held to the top = full jump, let go early = a shorter one
 addEventListener("keydown", (e) => {
   if (!teclas.es(e, "saltar") || escribiendo(e)) return;
   e.preventDefault(); // no scrolling, no clicking the focused button
-  if (!e.repeat) saltoPendiente = true;
+  if (!e.repeat) { saltoPendiente = true; saltoSostenido.tecla(true); }
 });
+addEventListener("keyup", (e) => { if (teclas.es(e, "saltar")) saltoSostenido.tecla(false); });
+addEventListener("blur", () => saltoSostenido.tecla(false));
 const pedirSalto = (): void => { saltoPendiente = true; }; // U24: the phone's big button (when nothing is near) and «…» jump through this
 if (esTactil()) {
   const b = document.createElement("button");
   b.type = "button"; b.id = "saltar"; ligar(b, "textContent", "Jump", "Saltar"); ligar(b, "title", "Jump (again in the air: higher)", "Saltar (otra vez en el aire: más alto)");
   let porToque = false;
-  b.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); porToque = true; saltoPendiente = true; }); // not a joystick touch
+  b.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); porToque = true; saltoPendiente = true; saltoSostenido.boton(true); }); // not a joystick touch
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => saltoSostenido.boton(false));
   b.addEventListener("click", () => { if (!porToque) saltoPendiente = true; porToque = false; }); // screen readers click
   document.getElementById("acciones")!.prepend(b);
 }
@@ -742,7 +801,10 @@ function readButtons(): number {
   let b = 0;
   if (condiciones.cerrada()) { saltoPendiente = false; return 0; } // condiciones/c3
   if (foto.activo()) { saltoPendiente = false; return 0; } // N13
-  if (view.vr.takeJump() || view.ar.takeJump() || saltoPendiente) { saltoPendiente = false; if (!rueda.abierta()) b |= BTN_JUMP; }
+  const saltoVrAr = view.vr.takeJump() || view.ar.takeJump(); // takeJump() is a once-only read: take it once
+  if (saltoVrAr) saltoSostenido.otro(); // a VR / AR press cannot be held
+  if (saltoVrAr || saltoPendiente) { saltoPendiente = false; if (!rueda.abierta()) b |= BTN_JUMP; }
+  if (saltoSostenido.soltado() && !session.volando()) b |= BTN_JUMP_RELEASED; // sim 5: the key or button is up: a rise is cut short
   if (andarCorrer) b |= BTN_RUN; // MIS-257: a long walk-by-itself runs (ir-andando.ts), the last stretch walks
   if (view.vr.active) { if (view.vr.correr()) b |= BTN_RUN; return b; } // in VR only the headset's stick runs: its edge (RUN_EDGE, packages/render/src/vr-paso.ts) or a speed above 100 %
   if (ritmoCorrer) b |= BTN_RUN; // readAxes decided it this same tick: Shift, the touch stick's edge or a pace above the walk
@@ -807,7 +869,18 @@ setInterval(() => { // the «…» menu's «Entrar en VR» clicks this button, s
   if (asp.titulo) vrBtn.title = asp.titulo; else vrBtn.removeAttribute("title");
 }, 250);
 
-// ---- the version, at the foot of the settings (Pablo, 16-10: «la versión, 0.1…, sin branding»): the semantic version
+// ---- AR ⇄ VR from the wrist menu (xr-cambio.ts): the menu ends one session and starts the other in the same press. If the browser wants a
+// click for the new session (no activation survived the change) the change is left pending and this big flat button finishes it: its click is the activation.
+{
+  const b = document.createElement("button");
+  b.id = "xr-reanudar"; b.type = "button"; b.hidden = true;
+  b.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;padding:18px 28px;font:600 20px system-ui,sans-serif;border-radius:14px;border:0;background:#2fb8b0;color:#06222a;cursor:pointer";
+  b.onclick = () => { void view.xr.reanudar().then((r) => { if (!r.ok) decirAviso(r.why); }); };
+  document.body.appendChild(b);
+  view.xr.alPendiente((a) => { b.hidden = a === null; if (a) b.textContent = a === "vr" ? tx("Enter VR", "Entrar en VR") : tx("Enter AR", "Entrar en AR"); });
+}
+
+// ---- the version, at the foot of the settings (16-10: «la versión, 0.1…, sin branding»): the semantic version
 // of package.json (docs/VERSIONES.md, STD-019), nothing else on screen; the server's build (/status `version`, «<commit>
 // <date>», what /health, the installer and the world zip carry) only as the tooltip, for whoever helps with a fault ----
 const versionMotor = document.getElementById("version-motor");
@@ -837,7 +910,7 @@ if (document.fullscreenEnabled) {
   pantalla.classList.add("solo-icono");
   pantalla.onclick = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else void document.documentElement.requestFullscreen().catch(() => {}); };
   addEventListener("fullscreenchange", pintar);
-  setInterval(pintar, 1000);
+  cadaVisible(pintar, 1000);
   alCambiarIdioma(() => { pantalla.title = ""; pintar(); }); // the new language rewrites the label at once
 }
 
@@ -847,14 +920,14 @@ const PULSO_MS = Math.max(1000, Number(params.get("pulso")) || 10_000);
 const medidorUI = montarMedidor({ activo: params.has("medidor"), view });
 const medidor = medidorDeCuadros();
 medidor.vigilar(); // B5: a hidden or frozen page is a pause, not a freeze; Long Animation Frames where the browser has them
-const informe: { entrada: boolean; bienvenidaMs: number; primerCuadroMs: number; errores: number; oculta: boolean; pulsos: number; carga?: { ocultaMs: number; msDesdeWelcome: number; piezas: number; pendientes: number; tope: boolean } } = { entrada: false, bienvenidaMs: 0, primerCuadroMs: 0, errores: 0, oculta: false, pulsos: 0 }; // C: `carga` = how the loading screen left (when, with how many pieces not ready, by the cap or not)
+const informe: { entrada: boolean; bienvenidaMs: number; primerCuadroMs: number; oculta: boolean; pulsos: number; carga?: { ocultaMs: number; msDesdeWelcome: number; piezas: number; pendientes: number; tope: boolean } } = { entrada: false, bienvenidaMs: 0, primerCuadroMs: 0, oculta: false, pulsos: 0 }; // C: `carga` = how the loading screen left (when, with how many pieces not ready, by the cap or not)
 let bateria: { nivel: number; cargando: boolean } | null = null;
 const modo = () => (view.vr.active ? "vr" : view.ar.state !== "off" ? "ar" : "plano");
 const enviarEntrada = async () => {
   informe.entrada = true;
   const [vr, ar] = await Promise.all([view.vrSupported(), view.arSupported()]);
   const aparato = await leerAparato({ backend: view.backend, gpu: await view.gpu(), xr: { vr, ar } });
-  const r = { k: "entrada", ...aparato, tiempos: { bienvenidaMs: informe.bienvenidaMs, primerCuadroMs: informe.primerCuadroMs, huellaMs: probe.ms }, huellaIgual: probe.browser === probe.server, origen: location.protocol.replace(":", ""), motorPagina: "plaza" };
+  const r = { k: "entrada", ...aparato, tiempos: { bienvenidaMs: informe.bienvenidaMs, primerCuadroMs: informe.primerCuadroMs, huellaMs: probe.ms }, huellaIgual: probe.browser === probe.server, origen: location.protocol.replace(":", ""), motorPagina: "plaza", ...marcaQA(qaAhora()) };
   if (!session.report(r)) session.report({ ...r, ua: String(r.ua).slice(0, 60), gpu: String(r.gpu).slice(0, 60) }); // too long: shorter texts
 };
 setInterval(async () => {
@@ -864,16 +937,18 @@ setInterval(async () => {
   session.report({
     k: "pulso", modo: modo(), ...medidor.ventana(), objetivoFps: view.vr.active || view.ar.state !== "off" ? view.xrHz() || 72 : view.power.stats.targetFps,
     hzXR: view.xrHz(), escala: view.power.scale, modoBateria: view.power.battery, rttMs: s.rttMs, correcciones: s.corrections, visibles: s.visible,
-    oculta: informe.oculta || document.hidden, bateria: bateria ?? undefined, errores: informe.errores, memoriaMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : undefined,
+    oculta: informe.oculta || document.hidden, bateria: bateria ?? undefined, errores: consola.resumen().errores, memoriaMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : undefined, ...marcaQA(qaAhora()),
   });
   informe.oculta = document.hidden; informe.pulsos++;
 }, PULSO_MS);
 addEventListener("visibilitychange", () => { if (document.hidden) informe.oculta = true; });
 let modoAntes = "plano";
 setInterval(() => { const m = modo(); if (m !== modoAntes) { session.report({ k: "xr", modo: m === "plano" ? modoAntes : m, accion: m === "plano" ? "sale" : "entra", detalle: m === "plano" ? "" : `${view.xrHz() || "?"} Hz` }); modoAntes = m; } }, 250);
-const informarError = (mensaje: unknown, donde: string) => { informe.errores++; if (informe.errores <= 5) session.report({ k: "error", mensaje: String(mensaje).slice(0, 160), donde: donde.slice(0, 160) }); };
-addEventListener("error", (e) => informarError(e.message, `${(e.filename ?? "").split("/").pop()}:${e.lineno}`));
-addEventListener("unhandledrejection", (e) => { const r = e.reason as { message?: unknown; name?: unknown } | null | undefined; informarError(r === undefined || r === null ? `rechazo sin motivo (${modo()})` : r.message ?? r.name ?? r, "promesa"); }); // i18n-ok: developer log / diagnostics report, not shown to the player
+// QA gap 4: what the page's console tells the session log. Every player: 5 errors of 160 characters. With `?qa=consola`: 50 of each, a stack, and the warnings.
+const consola = crearCapturaConsola({ ...(modoCompleto(location.search) ? COMPLETO : POR_DEFECTO), report: (r) => session.report(r) });
+addEventListener("error", (e) => consola.error(e.message, `${(e.filename ?? "").split("/").pop()}:${e.lineno}`, (e.error as { stack?: unknown } | null)?.stack));
+addEventListener("unhandledrejection", (e) => { const r = e.reason as { message?: unknown; name?: unknown; stack?: unknown } | null | undefined; consola.error(r === undefined || r === null ? `rechazo sin motivo (${modo()})` : r.message ?? r.name ?? r, "promesa", r?.stack); }); // i18n-ok: developer log / diagnostics report, not shown to the player
+if (consola.resumen().completo) { const avisar = console.warn.bind(console); let dentro = false; console.warn = (...a: unknown[]) => { avisar(...a); if (dentro) return; dentro = true; try { consola.aviso(a.map((x) => (typeof x === "string" ? x : x instanceof Error ? x.message : String(x))).join(" ")); } finally { dentro = false; } }; }
 let lastDrawAt = 0;
 
 // ---- loop: fixed 20 Hz client ticks inside the display loop, drawing blends between ticks ----
@@ -887,12 +962,12 @@ setInterval(() => session.latido(document.hidden), LATIDO_MS);
 addEventListener("visibilitychange", () => session.latido(document.hidden));
 // t_9cb3f636: the SERVER went silent (nothing received for ~1.5 s while the page is running and shown): say so in the world's connection
 // notice (#mundo-lleno, role=alert) and take it away when traffic returns. The server itself waits 15 s before it lets go of a page, so
-// a short stall heals by itself. No automatic reconnect yet: when the socket does close, the final «recarga» notice above stands.
+// a short stall heals by itself. When the socket does close, the page reconnects by itself (U1R, reconexion-ui.ts).
 {
   const vigia = new VigiaServidor(performance.now());
   let visto = session.oidoEn, mostrado = false;
   setInterval(() => {
-    if (conexionCerrada || session.entity < 0) return;
+    if (conexionCerrada || session.entity < 0 || reconexion.activa()) return; // U1R: a lost socket has its own notice
     const ahora = performance.now();
     if (session.oidoEn > visto) { visto = session.oidoEn; vigia.recibido(visto); }
     vigia.barrer(ahora, document.hidden);
@@ -921,7 +996,7 @@ view.loop((now) => {
   if (session.welcome && session.welcome !== bienvenidaVista) { bienvenidaVista = session.welcome; view.cam.llegar(); } // P1: each arrival starts in the world's view, facing its heading
   acc += dt;
   if (acc >= TICK_MS) view.vr.ritmoMundo = session.ritmoMundo(); // VR asks for its human pace in the world's own (vr-paso.ts)
-  while (acc >= TICK_MS) { const [mx, mz] = readAxes(); session.tick(mx, mz, readButtons()); acc -= TICK_MS; }
+  while (acc >= TICK_MS) { const [mx, mz] = readAxes(); mandoSostenido = mx !== 0 || mz !== 0; rumboImpulso.ejes(mx, mz); session.tick(mx, mz, readButtons()); acc -= TICK_MS; }
   // v9: the determinism probe (a replay, ~60 ms on a PC, ~230 ms at 4x slower CPU) runs after the first frame, not before it
   if (session.welcome && !probe.done && (informe.primerCuadroMs || document.hidden)) runProbe();
   if (session.welcome && !informe.bienvenidaMs) { informe.bienvenidaMs = Math.round(performance.now()); carga.etapa("bienvenida"); }
@@ -946,14 +1021,15 @@ view.loop((now) => {
     view.draw(dt / 1000);
     cost = view.lastFrame(); cost.cpuMs = Math.round((performance.now() - t0) * 100) / 100;
     if (view.power.reportCost(cost.cpuMs, dt, view.vr.active || view.ar.state !== "off")) view.applyPixelRatio(); // E1: in XR the headset owns the image size
+    view.reguladorXR.cuadro(dt, cost.cpuMs); // E2: the image size inside the headset (does nothing outside XR)
     frames++;
     // T1: interval between draws against the target of the moment. A gap of 1 s or more is a freeze, counted apart
     // (B5), unless the page was hidden or frozen meanwhile; draw calls, triangles, programs and pixel ratio ride along
     const xr = view.vr.active || view.ar.state !== "off";
     const programas = view.programas(); // the pulse never carried the programs: `cost.programs` was never set (the live meter reads them from three)
     if (lastDrawAt) medidorUI.cuadro({ dtMs: now - lastDrawAt, cpuMs: cost.cpuMs, llamadas: cost.calls, triangulos: cost.triangles, programas, compilesTardios: view.compiles().tardias });
-    medidorUI.pintar(now);
-    if (lastDrawAt) medidor.cuadro(now - lastDrawAt, cost.cpuMs, xr ? view.xrHz() || 72 : view.power.targetFps(active), { dc: cost.calls, tri: cost.triangles, programas, ratio: view.power.pixelRatio(), xr, compilesTardios: view.compiles().tardias });
+    medidorUI.pintar(now, { reposo: !active && !xr, topeFps: xr ? view.xrHz() || 72 : view.power.targetFps(active) }); // rest is on purpose: the meter says so
+    if (lastDrawAt) medidor.cuadro(now - lastDrawAt, cost.cpuMs, xr ? view.xrHz() || 72 : view.power.targetFps(active), { dc: cost.calls, tri: cost.triangles, programas, ratio: xr ? view.reguladorXR.escala : view.power.pixelRatio(), xr, compilesTardios: view.compiles().tardias });
     if (lastDrawAt) view.posproceso.vigilar(now - lastDrawAt, active); // H12b: the effects' cost gate (level A only; a no-op when they are off)
     lastDrawAt = now;
     if (session.welcome && !informe.primerCuadroMs) { informe.primerCuadroMs = Math.round(performance.now()); primerCuadroDado(); }
@@ -997,7 +1073,7 @@ function drawHud() {
 }
 
 // handle for automated checks (tools/e2e.mjs)
-(globalThis as unknown as { __numinia: unknown }).__numinia = { pintar, gemelos, ajustesMundo, session, view, condiciones, probe, cost: () => cost, informe, constructor, constructorUI, chat: chatDePagina, cajaChat, misiones, interaccion, huecos, enlaces, videoMandos, mapa, andar, ficha, miAvatar, ambiente, elementos, voz, compartir, xr, baculo, burbujas, pesca, lucha, estado: fuentesLucha.estado, carga: fuentesLucha.carga, bienes, dardos, dardosEnlace, dados, contadores, contadoresPagina, pescaPagina: () => pescaPagina, dirigir, foto, viajar, ia: iaPagina, burbuja: burbujaPagina, presencia, llamar: { ...llamarPagina, ...llamarIA }, gente, web: pantallasWeb, webPagina, disparadores, cable, graboso, inventario: { ...inventarioCtl, abrir: inventario.abrir, cerrar: inventario.cerrar }, gestos: gestosDePagina, rueda, ancestros, ancestrosPagina, funciones: interruptoresFunciones, medidorVivo: medidorUI, espejo: espejoCtl, pantallaRed };
+(globalThis as unknown as { __numinia: unknown }).__numinia = { conexion: reconexion.estado, pintar, gemelos, cercanos, ajustesMundo, session, view, condiciones, probe, espacios, cost: () => cost, informe, constructor, constructorUI, chat: chatDePagina, cajaChat, misiones, interaccion, huecos, enlaces, videoMandos, mapa, andar, ficha, miAvatar, ambiente, elementos, voz, compartir, xr, baculo, burbujas, pesca, lucha, estado: fuentesLucha.estado, carga: fuentesLucha.carga, bienes, dardos, dardosEnlace, dados, contadores, contadoresPagina, pescaPagina: () => pescaPagina, dirigir, foto, viajar, ia: iaPagina, burbuja: burbujaPagina, presencia, llamar: { ...llamarPagina, ...llamarIA }, gente, web: pantallasWeb, webPagina, disparadores, cable, graboso, inventario: { ...inventarioCtl, abrir: inventario.abrir, cerrar: inventario.cerrar }, gestos: gestosDePagina, rueda, ancestros, ancestrosPagina, funciones: interruptoresFunciones, medidorVivo: medidorUI, espejo: espejoCtl, pantallaRed };
 
 // ---- t_5cff4f06: back to the city — hidden unless this world's mundo.ajustes.json sets ciudadUrl; ux2-barra: an entry
 // of the bar's «Menú» (O), no longer a corner button ----
@@ -1063,7 +1139,7 @@ void view.vrSupported().then(async (ok) => {
     if (camaraB.title !== t) camaraB.title = t;
   };
   new MutationObserver(pintarCamara).observe(graboso.boton, { attributes: true, attributeFilter: ["aria-pressed"] });
-  setInterval(pintarCamara, 500); pintarCamara();
+  cadaVisible(pintarCamara, 500); pintarCamara();
 
   // «Teclas y ayuda»: the keys of this page, from the help line (#help) every module already writes into
   const ayudaB = document.createElement("button"); ayudaB.type = "button"; ayudaB.id = "teclas-abrir";
@@ -1092,8 +1168,11 @@ void view.vrSupported().then(async (ok) => {
 
 // ---- N2: settings and capabilities (menu-ajustes.ts): gear + O, window.__numinia.ajustes / .capacidades. Applied here,
 // before the first frame: the display loop above only draws from the next animation frame on ----
-montarAjustes({ idiomaMundo: estado?.idioma, view, session, params, funciones, numinia: (globalThis as unknown as { __numinia: Record<string, unknown> }).__numinia });
+montarAjustes({ idiomaMundo: estado?.idioma, qaPermitida: qaServidor, view, session, params, funciones, numinia: (globalThis as unknown as { __numinia: Record<string, unknown> }).__numinia });
 montarPulsaciones({ ajuste: leerAjuste });
+// QA1: `__numinia.qa` for agents (the entry and pulse reports carry the mark only when QA is on).
+Object.assign((globalThis as unknown as { __numinia: Record<string, unknown> }).__numinia, { qa: { get permitida() { return qaAhora().permitida; }, get activa() { return qaAhora().activa; }, get lentes() { return qaAhora().lentes; }, get ignoradas() { return qaAhora().ignoradas; }, estado: qaAhora } });
+if (qaAhora().ignoradas.length || qaAhora().pedidaSinPermiso) console.warn(qaAhora().pedidaSinPermiso ? "[qa] ?qa= ignored: this server does not allow QA mode (start it with MOTOR_QA=1)" : `[qa] unknown lenses ignored: ${qaAhora().ignoradas.join(", ")}; known: ${LENTES_QA.join(", ")}`); // i18n-ok: developer log
 // D-076: the sun that follows the real one, only for a world that offers it AND a player who accepted (sol-real.ts)
 const solReal = montarSolReal({ view, ajustes: (globalThis as unknown as { __numinia: { ajustes: Parameters<typeof montarSolReal>[0]["ajustes"] } }).__numinia.ajustes, decir: (t) => { const box = document.getElementById("avisos"); if (!box) return; const p = document.createElement("p"); p.textContent = t; box.appendChild(p); while (box.childElementCount > 3) box.firstElementChild!.remove(); } });
 Object.assign((globalThis as unknown as { __numinia: Record<string, unknown> }).__numinia, { solReal });
