@@ -73,7 +73,7 @@ async function pasada(engine) {
     ok("redibujo", quieto <= (movimientos > 0 ? 11 : 2) && andando >= (metros > 1 ? 1 : 0) && andando <= 11, { quieto2s: quieto, cambiosDeMarcadores: movimientos, andando2s: andando, metrosAndados: metros, tecla: teclaAndada, busyQuieto });
     // 3) a block placed 3 m in front of A is a marker with its name, in the list with its direction in words
     const n0 = await a.evaluate(() => globalThis.__numinia.session.features.stateOf("objetos").size);
-    await a.evaluate(() => globalThis.__numinia.mapa.capas.poner("objetos", true)); // the «Objetos» layer starts off (Map v2.2): a block is a marker only once it is on
+    // the «Objetos» layer starts off (`defecto: false` in mapa-interes.ts): it is switched on below, only AFTER the default has been asserted
     await a.evaluate(() => globalThis.__numinia.constructor.colocar("bloque"));
     await espera(a, (n) => { const g = globalThis.__numinia; return !!g.constructor.estado.seleccionado && g.session.features.stateOf("objetos").size > n; }, n0, 5000);
     idBloque = await a.evaluate(() => globalThis.__numinia.constructor.estado.seleccionado);

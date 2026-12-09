@@ -51,10 +51,15 @@ const errors = [], out = { errors }, checks = {};
 let ok = false;
 const abrir = async (ctxOpts = {}, ctx0 = null) => {
   const ctx = ctx0 ?? await browser.newContext({ viewport: { width: 1000, height: 900 }, ...ctxOpts }); // a fresh context = a fresh guest
+  await ctx.addInitScript(() => { try { localStorage.setItem("numinia.ajustes", JSON.stringify({ v: 1, valores: { "graficos.resolucion": 50 } })); } catch { /* storage blocked: the page starts at full ratio */ } }); // the first frames are cheap too
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(BASE);
   await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && !!globalThis.__numinia.session.who, null, { timeout: 40000 });
+  // What is checked here is the Bolsa (slots, the server's decisions, the page's own plan), not the picture: a software
+  // renderer would spend most of the leg drawing frames nobody looks at. Draw them at the lowest pixel ratio the engine
+  // allows.
+  await p.evaluate(() => { const v = globalThis.__numinia.view; v.power.setResolucion(0.25); v.applyPixelRatio(); });
   return p;
 };
 const yo = (p) => p.evaluate(() => globalThis.__numinia.session.selfPosition(1));
@@ -127,6 +132,8 @@ try {
   const a = await abrir({}, ctxA), b = await abrir();
   const entA = await a.evaluate(() => globalThis.__numinia.session.entity);
   checks.dosPersonas = entA !== await b.evaluate(() => globalThis.__numinia.session.entity);
+  // B only has to exist and, at the end, show an empty Bolsa: let it draw a frame a second, so it does not take the CPU A walks with
+  await b.evaluate(() => globalThis.__numinia.view.power.setMaxFps(1));
 
   // ── A takes the quest from Alma and picks up the three things: three objects in slots 0, 1, 2 ──
   await esperar(a, () => globalThis.__numinia.session.features.cards().some((c) => c.feature === "pnj" && c.key === "alma"));

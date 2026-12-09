@@ -42,7 +42,7 @@ export function montarMapaPuerta(h: HostMapa): MapaPuerta {
     capas: { estado: () => puerta.real()?.capas.estado() ?? {}, poner: (id, si) => luego((r) => r.capas.poner(id, si)), ids: () => puerta.real()?.capas.ids() ?? [] },
     fallos: () => puerta.real()?.fallos() ?? [],
     dibujado: () => puerta.real()?.dibujado() ?? { mini: {}, grande: {} },
-    stats: () => puerta.real()?.stats() ?? ({ mini: {}, grande: {}, imagenes: 0, vueltas: 0, ocultas: 0, corte: 0 } as unknown as ReturnType<Real["stats"]>),
+    stats: () => puerta.real()?.stats() ?? ({ mini: {}, grande: {}, imagenes: 0, vueltas: 0, ocultas: 0, quietas: 0, msLeer: 0, corte: 0 } as unknown as ReturnType<Real["stats"]>),
     volver: () => puerta.real()?.volver() ?? false, // there is no «where you were» before the map exists
     puedeVolver: () => puerta.real()?.puedeVolver() ?? false,
     irAndando: (m: Sitio) => { const r = puerta.real(); if (r) return r.irAndando(m); ya((x) => { x.irAndando(m); }); return !!h.andar; },

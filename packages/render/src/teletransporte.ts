@@ -15,7 +15,7 @@ export type Luz = { tipo: "sale" | "llega"; x: number; y: number; z: number; var
 
 type Hueco = { grupo: THREE.Group; haz: THREE.Mesh; chispas: THREE.Sprite; uS: ReturnType<typeof uniform>; uB: ReturnType<typeof uniform>; uV: ReturnType<typeof uniform>; uT: ReturnType<typeof uniform>; t: number; tipo: "sale" | "llega"; libre: boolean };
 
-export function crearTeletransporte(h: { world: THREE.Object3D; nivel: () => Nivel }) {
+export function crearTeletransporte(h: { world: THREE.Object3D; nivel: () => Nivel; /** V7: may a light begin now? (false with «reduce motion» or when the flash limiter says no; the body still hides and shows) */ luzPermitida?: () => boolean }) {
   const huecos: Hueco[] = [];
   const ocultos = new Map<Clave, { desde: number; hasta: number }>();
   let reloj = 0, lanzadas = 0, saltadas = 0;
@@ -67,7 +67,7 @@ export function crearTeletransporte(h: { world: THREE.Object3D; nivel: () => Niv
       if (l.tipo === "sale") ocultos.set(l.clave, { desde: reloj + CORTE_SALE * T, hasta: reloj + CORTE_SALE * T + OCULTO_MAX_S });
       else { const o = ocultos.get(l.clave); ocultos.set(l.clave, { desde: o ? Math.min(o.desde, reloj) : reloj, hasta: reloj + CORTE_LLEGA * T }); }
       const nivel = h.nivel(), max = LUCES_MAX[nivel];
-      if (!max || ![l.x, l.y, l.z].every(Number.isFinite)) { saltadas++; return; }
+      if (!max || ![l.x, l.y, l.z].every(Number.isFinite) || (h.luzPermitida && !h.luzPermitida())) { saltadas++; return; }
       let hu = huecos.find((x) => x.libre);
       if (!hu) { if (huecos.length >= max) { saltadas++; return; } hu = nuevoHueco(nivel); huecos.push(hu); }
       hu.libre = false; hu.t = 0; hu.tipo = l.tipo;

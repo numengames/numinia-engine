@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three/webgpu";
 import { disposicionPaleta, medidasPaleta, indiceGrosor, pxGrosor, NOMBRES_COLOR, GROSORES_VR } from "../packages/render/src/menu-paleta.ts";
-import { CONTENIDO, BOTON_MIN, idBoton } from "../packages/render/src/menu-vr.ts";
+import { CONTENIDO, BOTON_MIN, idBoton, LIENZO } from "../packages/render/src/menu-vr.ts";
 import { createMenuInvocado, type Proveedor, type ContenidoPaleta } from "../packages/render/src/menu-invocado.ts";
 import { PALETA_TRAZO } from "../packages/render/src/trazo-tubo.ts";
 import { TRAZO } from "../packages/net/src/ficheros.ts";
@@ -56,7 +56,7 @@ test("palette in the menu: it draws as «paleta» content with 13 buttons; a pre
 test("palette in the menu: the ray finds each swatch (zone ids 100…107 in order, left to right)", () => {
   const { m } = menuConPaleta();
   m.abrir(new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(0, 0, -1), "construir");
-  const d = disposicionPaleta(), uv = (r: { x: number; y: number; w: number; h: number }) => new THREE.Vector2((r.x + r.w / 2) / 1440, 1 - (r.y + r.h / 2) / 880);
+  const d = disposicionPaleta(), uv = (r: { x: number; y: number; w: number; h: number }) => new THREE.Vector2((r.x + r.w / 2) / LIENZO.w, 1 - (r.y + r.h / 2) / LIENZO.h);
   const p = m.paneles()[0];
   d.colores.forEach((r, i) => assert.equal(p.fila(uv(r)), idBoton(i)));
   d.grosores.forEach((r, i) => assert.equal(p.fila(uv(r)), idBoton(8 + i)));

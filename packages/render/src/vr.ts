@@ -30,7 +30,7 @@ import { completarSesionXR, textoDeFallo } from "./xr-compat.ts"; // old headset
 import { calentarOcultos } from "./precompilar.ts"; // MIS-200: warm what only VR draws while it is still hidden
 import { crearEstable } from "./entrada-estable.ts"; // MIS-200: no VR drawing until the first calm frames
 import { aplicarRendimiento, normalizarRendimiento, pedirFrecuencia, type RendererLike, type RendimientoXR, RENDIMIENTO_DEFECTO } from "./rendimiento-xr.ts"; // MIS-200: foveation, scale, multiview, 72 Hz
-import { acercar, crearMedidorSentado } from "./sentado-politica.ts"; // V7: seated mode
+import { acercar, acotarAjusteSentado, crearMedidorSentado, elevacionSentado } from "./sentado-politica.ts"; // V7: seated mode
 import { audio } from "./audio/nucleo.ts"; // S1: the engine's one audio graph (it sleeps when the session ends)
 /** The hands (manos.ts) as the view hands them over: loaded on entering (`cargar`), then mounted. */
 export type ManosXR = { cargar(): Promise<unknown>;
@@ -332,7 +332,7 @@ export function createVR(h: VRHooks) {
   let giroDeg: number = SNAP_DEG, yawDeg = 0, velocidad = 1, alturaM = 0; // rediseño v2: the menu's VR settings
   let alturaPieCm = 0, espacioBase: unknown = null, espacioCorregido = false; // J19: the floor correction (vr-altura.ts), applied to the session's reference space
   // V7 seated mode: the lift measured on the person (sentado-politica.ts) eases in on top of the menu's height; off = eases back to 0
-  let sentado = false, sentadoM = 0;
+  let sentado = false, sentadoM = 0, ajusteSentadoM = 0; // ajusteSentadoM: the person's own ± trim of the seated height
   const medidorSentado = crearMedidorSentado();
   let ritmo = { andar: ANDAR_MS, correr: CORRER_MS }; // the world's pace (m/s), which the sim moves the push with: VR keeps its own human pace under it
   let moveX = 0, moveZ = 0, correrVR = false, turnLatched = false, strength = 0, navLatched = false;
@@ -552,7 +552,7 @@ export function createVR(h: VRHooks) {
   function update(self: { x: number; z: number; y?: number } | null, dtSeconds: number): void {
     if (!session) { if (enAR()) actualizarAR(); return; }
     ultimoFotograma = performance.now();
-    sentadoM = acercar(sentadoM, sentado ? medidorSentado.objetivo() : 0, dtSeconds);
+    sentadoM = acercar(sentadoM, sentado ? elevacionSentado(medidorSentado.listo(), medidorSentado.objetivo(), ajusteSentadoM) : 0, dtSeconds);
     if (!mostrado) { // MIS-200: no VR drawing until the frames are calm; meanwhile only the avatar's floor follows
       if (self) rig.position.set(self.x + empujeX, (self.y ?? 0) + alturaM + sentadoM, self.z + empujeZ);
       if (!estable.fotograma(ultimoFotograma)) return;
@@ -721,6 +721,9 @@ export function createVR(h: VRHooks) {
     /** V7 seated mode: raise the view by what the headset measures (head below standing eyes), eased in; off lowers it back. */
     get sentado() { return sentado; },
     set sentado(v: boolean) { const si = v === true; if (si && !sentado) medidorSentado.reiniciar(); sentado = si; },
+    /** V7b: the person's ± trim of the seated height (m, −0.2…0.2); counts only while seated mode is on and measured. */
+    get ajusteSentadoM() { return ajusteSentadoM; },
+    set ajusteSentadoM(v: number) { ajusteSentadoM = acotarAjusteSentado(v); },
     /** The lift seated mode applies right now (m), for checks and the settings card. */
     get sentadoM() { return sentadoM; },
     /** Rediseño v2: the wrist watch and the menu panel (for the page's wiring and for checks). */

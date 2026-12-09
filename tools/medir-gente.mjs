@@ -68,10 +68,10 @@ try {
         const n = globalThis.__numinia, m = n.medidorVivo, av = n.view.avatares(), s = m.resumen(), c = m.censo(), pw = n.view.power?.stats ?? {};
         return { resumen: s, personasLlamadas: c?.porCategoria?.personas, nombresLlamadas: c?.porCategoria?.nombres, lotes: c?.porCategoria?.lotes, censoLlamadas: c?.llamadas,
           vrm: { dibujados: av.dibujados, cupo: av.cupo, cerca: av.lista.filter((q) => q.dibujado && q.cerca).length, lejos: av.lista.filter((q) => q.dibujado && !q.cerca).length },
-          power: { scale: pw.scale, emaCostMs: pw.emaCostMs, targetFps: pw.targetFps, mobile: pw.mobile }, tris: n.view.renderer.info.render.triangles };
+          power: { scale: pw.scale, emaCostMs: pw.emaCostMs, targetFps: pw.targetFps, mobile: pw.mobile }, tris: n.view.renderer.info.render.triangles, multitud: n.view.multitud?.() };
       });
       const fila = { tasa, escena: e.nombre, n: e.n, fps: x.resumen.fps, cuadroMsP50: x.resumen.cuadroMs.p50, cuadroMsP99: x.resumen.cuadroMs.p99, cpuMsP50: x.resumen.cpuMs.p50, cpuMsMax: x.resumen.cpuMs.max, cuadros: x.resumen.cuadros,
-        llamadas: x.resumen.llamadas.ultima, vrm: x.vrm, personas: x.personasLlamadas, nombres: x.nombresLlamadas?.llamadas, lotes: x.lotes?.llamadas, power: x.power, tris: x.tris };
+        llamadas: x.resumen.llamadas.ultima, vrm: x.vrm, personas: x.personasLlamadas, nombres: x.nombresLlamadas?.llamadas, lotes: x.lotes?.llamadas, power: x.power, tris: x.tris, multitud: x.multitud };
       r.filas.push(fila);
       console.error(JSON.stringify({ tasa, escena: e.nombre, fps: fila.fps, p50: fila.cuadroMsP50, cpu: fila.cpuMsP50, llamadas: fila.llamadas, vrm: fila.vrm }));
     }

@@ -86,6 +86,32 @@ test("V6 avisos: la interfaz tiene su propio deslizador (no el de efectos), con 
   assert.equal(b.n.estado().volumen.interfaz, SUELO, "un aviso a 0 no se calla del todo");
 });
 
+test("V6 ganancias(): sin grafo no hay nada que leer y no se construye; con grafo lee los nodos, no lo pedido", () => {
+  const b = banco();
+  const antes = b.n.ganancias();
+  assert.equal(antes.grafo, false); assert.deepEqual(antes.volumen, {}); assert.equal(antes.salida, "estereo");
+  assert.equal(b.nodos.length, 0, "leer no construye el grafo");
+  b.n.ctx();
+  b.n.aplicarAjustes((id) => ({ "sonido.efectos": 40, "sonido.avisos": 70, "sonido.general": 90, "sonido.mono": true } as Record<string, unknown>)[id]);
+  const g = b.n.ganancias();
+  assert.equal(g.grafo, true);
+  assert.equal(g.volumen.efectos, 0.4); assert.equal(g.volumen.interfaz, 0.7); assert.equal(g.volumen.master, 0.9);
+  assert.equal(g.salida, "mono"); assert.equal(g.canales, 1);
+  // the reading follows the node: if the node is moved by someone else, the reading says so
+  delMaster(b).channelCountMode = "max"; delMaster(b).channelCount = 2;
+  assert.equal(b.n.ganancias().salida, "estereo");
+});
+
+test("V6 avisos aparte: bajar los efectos a 0 deja los avisos como estaban en los nodos, y los avisos nunca bajan del suelo", () => {
+  const b = banco(); b.n.ctx();
+  b.n.aplicarAjustes((id) => ({ "sonido.efectos": 0, "sonido.avisos": 100 } as Record<string, unknown>)[id]);
+  assert.equal(b.n.ganancias().volumen.efectos, 0);
+  assert.equal(b.n.ganancias().volumen.interfaz, 1);
+  b.n.aplicarAjustes((id) => ({ "sonido.efectos": 80, "sonido.avisos": 0 } as Record<string, unknown>)[id]);
+  assert.equal(b.n.ganancias().volumen.interfaz, SUELO);
+  assert.equal(b.n.ganancias().volumen.efectos, 0.8);
+});
+
 test("los ajustes de V6 están declarados: avisos (deslizador), mono y baliza (apagados de serie)", () => {
   const por = (id: string) => AJUSTES_MOTOR.find((a) => a.grupo === "sonido" && a.id === id) as unknown as Record<string, unknown>;
   assert.equal(por("avisos").tipo, "numero"); assert.equal(por("avisos").defecto, 100);

@@ -6,16 +6,19 @@ import { sonar } from "./sonar.ts";
 
 export const AJUSTE_BALIZA = "sonido.baliza";
 
-export function montarBalizaSonora(view: { beacon?(x: number, z: number, text: string, ms: number): void; oyente?: () => { pose(): { x: number; y: number; z: number } } | null }, leer: (id: string) => unknown, h: { sonar?: (id: string, donde: { x: number; y: number; z: number }) => boolean; ahora?: () => number } = {}): Baliza {
+export function montarBalizaSonora(view: { beacon?(x: number, z: number, text: string, ms: number): void; oyente?: () => { pose(): { x: number; y: number; z: number } } | null }, leer: (id: string) => unknown, h: { sonar?: (id: string, donde: { x: number; y: number; z: number }) => boolean; ahora?: () => number; oculto?: () => boolean } = {}): Baliza {
   const ahora = h.ahora ?? (() => Date.now());
+  // V6: with the tab hidden nobody hears it and the audio core sleeps: the beacon does no work then (it picks up when the tab is back)
+  const oculto = h.oculto ?? (() => typeof document !== "undefined" && document.hidden === true);
   const baliza = crearBaliza({
-    sonar: h.sonar ?? ((id, donde) => sonar(id, { donde, gain: 1 })),
+    // an accessibility sound: the voice pool never sets it aside before a sound that is not (packages/render/src/audio/voces.ts)
+    sonar: h.sonar ?? ((id, donde) => sonar(id, { donde, gain: 1, accesible: true })),
     oido: () => view.oyente?.()?.pose() ?? null,
     ahora,
   });
   let reloj: ReturnType<typeof setInterval> | null = null;
   const parar = () => { if (reloj !== null) { clearInterval(reloj); reloj = null; } };
-  const latir = () => { baliza.pulso(); if (!baliza.activa()) parar(); };
+  const latir = () => { if (!oculto()) baliza.pulso(); if (!baliza.activa()) parar(); };
   const luz = view.beacon?.bind(view);
   if (luz) {
     view.beacon = (x: number, z: number, text: string, ms: number) => {

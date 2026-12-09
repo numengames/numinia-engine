@@ -29,8 +29,8 @@ function geometria(): THREE.BufferGeometry {
 export type Rayo = {
   malla: THREE.Mesh;
   motas: THREE.Sprite;
-  /** Once per frame: where the walker is (m from the foot of the beam, or null) and whether «menos movimiento» is on. */
-  actualizar(ahora: number, distM: number | null, quieto: boolean): void;
+  /** Once per frame: where the walker is (m from the foot of the beam, or null) and whether «menos movimiento» is on. `puedeDestellar` is asked on the frame a swell would begin (the screen's flash limiter): false = no swell this time. */
+  actualizar(ahora: number, distM: number | null, quieto: boolean, puedeDestellar?: () => boolean): void;
   /** The swell, now (a mission completed). Ignored while still. */
   destellar(ahora: number): void;
   /** For checks. */
@@ -92,9 +92,9 @@ export function crearRayo(nivel: Nivel): Rayo {
   let desde = -Infinity, valor = 0, cercaAhora = 0;
   return {
     malla, motas,
-    actualizar(ahora, distM, quieto) {
+    actualizar(ahora, distM, quieto, puedeDestellar) {
       cercaAhora = distM === null ? 0 : cerca(distM);
-      if (!quieto && distM !== null && paso(saludo, distM)) desde = ahora;
+      if (!quieto && distM !== null && paso(saludo, distM) && (puedeDestellar ? puedeDestellar() : true)) desde = ahora;
       valor = quieto ? 0 : destello((ahora - desde) / 1000);
       uCerca.value = cercaAhora; uDestello.value = valor; uDist.value = distM ?? 30;
     },

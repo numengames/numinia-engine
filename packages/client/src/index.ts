@@ -383,7 +383,10 @@ export class ClientSession {
   remotePositions(now = nowMs()): { id: number; x: number; y: number; z: number; speed: number }[] {
     const est = this.serverTickNow(now), at = est - INTERP_TICKS, out = [];
     for (const [id, r] of this.remotes) {
-      if (est - r.lastTick > FORGET_TICKS) { this.remotes.delete(id); continue; }
+      // Forgotten only when snapshots we RECEIVED after its last one did not list it. Judged by the wall clock alone, a stall of this page
+      // (a loaded device, a long task: the snapshots wait unread in the socket) dropped every remote after 2 s and brought them back a moment
+      // later, capsules and VRMs dressed again (AVA2). A dead link is the watchdog's business (vigia-servidor.ts), not this loop's.
+      if (this.stats.lastServerTick > r.lastTick && est - r.lastTick > FORGET_TICKS) { this.remotes.delete(id); continue; }
       const sm = r.samples;
       let a = sm[0], b = sm[sm.length - 1];
       for (let i = 0; i < sm.length - 1; i++) if (sm[i].tick <= at && at <= sm[i + 1].tick) { a = sm[i]; b = sm[i + 1]; break; }

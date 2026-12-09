@@ -420,6 +420,13 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
       "Para jugar sentado: sube tu vista lo que tu cabeza está por debajo de unos ojos de pie, con suavidad. La altura en VR se suma.",
     ), defecto: false, requiere: ["xrVr"],
   },
+  {
+    grupo: "controles", id: "alturaSentadoVR", tipo: "numero", min: -20, max: 20, paso: 5, unidad: "cm", nombre: T("Seated height adjust in VR", "Ajuste de altura sentado en VR"),
+    describe: T(
+      "A small trim of the seated view, in steps of 5 cm. Only with Seated mode on; it moves what you see, never your avatar. 0: as measured.",
+      "Un retoque de la vista sentado, de 5 en 5 cm. Solo con el modo sentado; mueve lo que ves, no tu avatar. 0: como se mide.",
+    ), defecto: 0, requiere: ["xrVr"],
+  },
   { grupo: "controles", id: "teclaAjustes", tipo: "tecla", soloVer: true, nombre: T("Open and close the settings", "Abrir y cerrar los ajustes"), describe: T("The key that opens this menu. Escape also closes it.", "La tecla que abre este menú. Escape también lo cierra."), defecto: "KeyO" },
   { grupo: "controles", id: "teclaDensidad", tipo: "tecla", soloVer: true, nombre: T("Change the interface density", "Cambiar la densidad de interfaz"), describe: T("The key that goes from Minimum to Normal, to Full and back.", "La tecla que pasa de Mínimo a Normal, a Completo y vuelta."), defecto: "KeyU" },
   { grupo: "controles", id: "microfonoModo", tipo: "eleccion", nombre: T("Microphone key", "Tecla del micrófono"), describe: T("Hold the microphone key to talk (default), or press it once to open the microphone and again to close it. It never opens by itself.", "Mantén pulsada la tecla del micrófono para hablar (por defecto), o púlsala una vez para abrirlo y otra para cerrarlo. Nunca se abre solo."), opciones: [{ valor: "mantener", nombre: "Hold to talk" }, { valor: "alternar", nombre: "Press to open and close" }], defecto: "mantener" },

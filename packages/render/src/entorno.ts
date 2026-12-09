@@ -74,7 +74,7 @@ export type UniformesCielo = { cenit: Nodo; alto: Nodo; horizonte: Nodo; suelo: 
 const CIELO_AL_FINAL = 1000;
 const PARADAS = ["cenit", "alto", "horizonte", "suelo"] as const;
 
-type Sky = THREE.Mesh & { turbidity: { value: number }; rayleigh: { value: number }; mieCoefficient: { value: number }; mieDirectionalG: { value: number }; sunPosition: { value: THREE.Vector3 }; cloudCoverage: { value: number }; cloudDensity: { value: number }; showSunDisc: { value: number } };
+type Sky = THREE.Mesh & { turbidity: { value: number }; rayleigh: { value: number }; mieCoefficient: { value: number }; mieDirectionalG: { value: number }; sunPosition: { value: THREE.Vector3 }; cloudCoverage: { value: number }; cloudDensity: { value: number }; cloudSpeed?: { value: number }; showSunDisc: { value: number } };
 
 export function crearEntorno(h: EntornoHooks) {
   const { renderer, scene, world, camera, hemi, sun, ground, grid } = h;
@@ -101,8 +101,12 @@ export function crearEntorno(h: EntornoHooks) {
 
   // ---- sky: the atmosphere (three's SkyMesh, lazy), a gradient dome, or a flat colour ----
   let sky: Sky | null = null;
+  // V7: «reduce motion» stands the clouds still (their drift is the live sky's own clock times this speed; three's default is 0.00002)
+  let nubesQuietas = false;
+  const ponerNubes = (): void => { if (sky?.cloudSpeed) sky.cloudSpeed.value = nubesQuietas ? 0 : 0.00002; };
   const cargaCielo = import("three/addons/objects/SkyMesh.js").then((m) => {
     sky = new m.SkyMesh() as unknown as Sky;
+    ponerNubes();
     sky.scale.setScalar(300); sky.frustumCulled = false; sky.renderOrder = -10; sky.userData.sinSombra = true; sky.name = "cielo";
     if (d) aplicar(d);
   }).catch((e) => { console.warn(`[entorno] sin cielo de atmósfera: ${(e as Error)?.message ?? e}`); });
@@ -463,6 +467,8 @@ export function crearEntorno(h: EntornoHooks) {
 
   return {
     solDir, luzDir, viento, vientoU, solColorU, aguaLuz,
+    /** V7: «reduce motion» — the live sky's clouds stand still (true) or drift again (false). */
+    nubesQuietas(si: boolean): void { nubesQuietas = si; ponerNubes(); },
     /** H2: the day factor the sky already follows (uniform, 0 night … 1 day): pieces that only change colour read it (espacio-base/material.ts). */
     diaU: atmU.dia,
     get nivel(): Nivel { return nivel; },

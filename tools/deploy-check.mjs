@@ -83,7 +83,10 @@ try {
   if ((await fetch(`http://127.0.0.1:${PORT}/..%2f..%2fapp%2fbuild.json`).catch(() => null))?.status !== 404) fail("la página deja salir de www/");
   // C2 + primera vez: a new world got its own adventure — the Taller onboarding (Lumen, 11 missions, a sample cable), nothing of the example — and its manifest
   for (const f of ["aventura/pnj/lumen.json", "aventura/misiones/01-abre-el-taller.json", "aventura/misiones/11-tu-mini-mision.json", "entorno/disparadores.json", "entorno/espacio-base.json", "mundo.json"]) if (!existsSync(join(mundo, f))) fail(`el mundo nuevo no tiene ${f}`);
-  for (const f of ["aventura/pnj/alma.json", "aventura/habitantes/lia.json", "entorno/entorno.json"]) if (existsSync(join(mundo, f))) fail(`el mundo nuevo trae ${f}, que no es del onboarding`);
+  for (const f of ["aventura/pnj/alma.json", "aventura/habitantes/lia.json"]) if (existsSync(join(mundo, f))) fail(`el mundo nuevo trae ${f}, que no es del onboarding`);
+  // the Taller carries its own look (entorno/entorno.json, the midnight sky): a new world may have one, but only the Taller's
+  const aspecto = join(mundo, "entorno/entorno.json");
+  if (existsSync(aspecto) && readFileSync(aspecto, "utf8") !== readFileSync(join(root, "plantillas/taller/entorno/entorno.json"), "utf8")) fail("el mundo nuevo trae un entorno/entorno.json que no es el del Taller");
   if (!/aventura: 11 misiones, 1 personas/.test(log)) fail(`no leyó la aventura del mundo:\n${log}`);
   if (existsSync(join(mundo, "claves.env"))) fail("con claves en el entorno (JWT_SECRET, ADMIN_CODE) no debe escribir claves.env");
   if (log.includes(ADMIN) || log.includes("c".repeat(64))) fail("el registro enseña una clave");

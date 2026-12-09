@@ -167,6 +167,7 @@ PR que añaden piezas no chocan).
 - [The page's console in the session log: errors, warnings and a stack behind ?qa=consola (QA gap 4)](extender/consola-informe.md)
 - [Reconnection (U1R): the page makes a lost socket again, as the same guest; the server lets go of the old avatar](extender/reconexion.md)
 - [The nearby list (V4): an HTML list of the people and things around you for screen readers and keyboards; key T](extender/lista-de-cercanos.md)
+- [Sound mix (V6): notices volume apart, mono mode, reading the audio graph](extender/sonido-mezcla.md)
 - [Comfort and safety (V7): the screen's flash limiter, seated mode in VR, reduced motion](extender/comodidad.md)
 - [Escuchar y la ficha de aventura: el lector de un panel y la oferta de una persona (`pnj` v9)](extender/lector.md)
 - [Banco de IA (M-7): a repeatable test of whether an AI can play in a world, judged from the server's state](extender/banco-ia.md)
@@ -187,3 +188,4 @@ PR que añaden piezas no chocan).
 - [An AI neighbour with a daily budget (`habitante@1` `cerebro.topeDiario`): speaks until the cap, says so once, stays quiet; says it is an AI](extender/habitante-tope-diario.md)
 - [Many AIs in one world (M-12 groundwork): `tools/enjambre-ia.ts`, a repeatable recipe that puts N agents in through the bridge and measures tick and bytes](extender/enjambre-ia.md)
 - [Crowd test page (A1): `crowd.html`, N robots full vs baked, HUD and a measurement a browser check can read](extender/crowd-pagina.md)
+- [The far crowd baked in the real plaza (A4 part 1): near people full, far people one instanced call, device class decides, `?multitud`](extender/multitud.md)

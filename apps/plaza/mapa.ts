@@ -13,8 +13,8 @@
 // (the magnifying glass), grouped by kind.
 // that height (view.cenital) as the minimap's background too, and the cut's walls and columns as lines over it. The
 // picture is made when the minimap first needs it, then again only when the zone changes (at most every IMAGEN_MS),
-// never in XR (this clock stops there); until it exists, the minimap draws only what stands under the cut.
-import { proyectar, desproyectar, anguloFlecha, anguloBorde, yawDePaso, enPalabras, crearLimitador, crearRegistro, reunir, contar, cercanos, firma, matrizImagen, segmentosEnVista, quienDeAgente, puntoNorte } from "../../packages/client/src/mapa.ts";
+// never in XR (this clock keeps the markers up to date there for the VR panel, J13c, but draws nothing); until it exists, the minimap draws only what stands under the cut.
+import { proyectar, desproyectar, anguloFlecha, anguloBorde, yawDePaso, enPalabras, crearLimitador, crearRegistro, reunir, vueltaDelMapa, vrNecesitaMapa, contar, cercanos, firma, matrizImagen, segmentosEnVista, quienDeAgente, puntoNorte } from "../../packages/client/src/mapa.ts";
 import type { Vista, Marcador, Tipo, Fuente, Entrada } from "../../packages/client/src/mapa.ts";
 import type { ImagenCenital, Huella } from "../../packages/render/src/index.ts";
 import { bajoElCorte } from "../../packages/render/src/corte.ts";
@@ -43,7 +43,7 @@ export type HostMapa = {
   session: { entity: number; selfPosition(alpha: number): Vec; remotePositions(): { id: number; x: number; z: number }[]; features: { cards(): Ficha[]; stateVersion?: number; catalog?: unknown }; who: { id: string; nombre: string } | null };
   view: {
     power: { mobile: boolean };
-    vr: { active: boolean }; ar: { state: string };
+    vr: { active: boolean; menu?: { abierto: boolean; vista: string } }; ar: { state: string };
     beacon(x: number, z: number, text: string, ms: number): void;
     waypoint?(x: number, z: number, text: string): number; dropWaypoint?(id: number): void;
     cenital?(o?: { px?: number; incluir?: Vec; modo?: "gpu" | "huellas"; corte?: number }): Promise<ImagenCenital>;
@@ -928,21 +928,38 @@ export function montarMapa(h: HostMapa) {
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (vivo() && lg.ajustar()) pedir(); }).observe(zonaLienzo);
 
   // ---------- the clock: 5 looks per second; draws only what changed ----------
-  let vueltas = 0, ocultas = 0;
+  let vueltas = 0, ocultas = 0, quietas = 0, msLeer = 0;
+  // J13d: `rancio` = the clock skipped the read (a headset, nobody reading the markers): what `ultimos` holds is old. Whoever reads the markers
+  // next (the VR menu painting, an agent, a check) gets ONE read first, so «fresh on open» needs no help from the menu.
+  let rancio = false;
+  const fresco = (): void => { if (rancio && !document.hidden) { mirar(); leerDatos(); } };
   setInterval(() => {
     const xr = h.view.vr.active || h.view.ar.state !== "off";
-    if (mini.hidden !== xr) mini.hidden = xr; // hidden in XR (a wrist panel comes later)
-    if (xr || document.hidden) { ocultas++; return; }
-    mirar();
+    if (mini.hidden !== xr) mini.hidden = xr; // the corner minimap is not drawn in XR (the wrist panel has its own, J13b)
+    // J13c: in XR the DATA keeps following the world (the VR panel's «Lo cercano» rows and minimap read `ultimos`: cheap, nothing is drawn);
+    // only the drawing below stays stopped, as does everything while the tab is hidden. J13d: and the data is read only while the VR menu is
+    // open on a section that uses markers (`vrNecesitaMapa`); with the menu closed the look only watches the destination.
+    const hecho = vueltaDelMapa({ oculta: document.hidden, xr, leerEnXR: vrNecesitaMapa(h.view.vr.menu), mirar: () => { mirar(); return !!yo; }, leer: leerDatos, dibujar: dibujarVuelta, vigilar: vigilarDestino });
+    if (hecho === "quieta") { rancio = true; quietas++; }
+    if (hecho === "oculta" || hecho === "datos" || hecho === "quieta") ocultas++;
+  }, PASO_MS);
+  function comprobarLlegada(): void {
+    if (!destino || !yo) return;
+    const d = Math.hypot(destino.x - yo.x, destino.z - yo.z);
+    destino.lejos ||= d > LLEGADA_M + 2;
+    if (destino.lejos && d < LLEGADA_M) quitarDestino("llegada");
+  }
+  function vigilarDestino(): void { if (destino) { mirar(); comprobarLlegada(); } }
+  function leerDatos(): void {
     if (!yo) return;
-    vueltas++;
-    const ahora = performance.now();
+    const t0 = performance.now();
+    vueltas++; rancio = false;
     const r = reunir(fuentes); todos = r.marcadores; fallos = r.fallos; refiltrar();
-    if (destino) {
-      const d = Math.hypot(destino.x - yo.x, destino.z - yo.z);
-      destino.lejos ||= d > LLEGADA_M + 2;
-      if (destino.lejos && d < LLEGADA_M) quitarDestino("llegada");
-    }
+    comprobarLlegada();
+    msLeer += performance.now() - t0;
+  }
+  function dibujarVuelta(): void {
+    const ahora = performance.now();
     const v = h.view.cenitalVersion?.() ?? 0, c = h.view.mapaCorte?.() ?? 0;
     if (v !== huellasV || c !== corte) {
       if (c !== corte) imagenV = NaN; // U14: another cut is another picture
@@ -970,7 +987,7 @@ export function montarMapa(h: HostMapa) {
       if (ahora - listaT >= LISTA_MS) { listaT = ahora; pintarLista(); }
       if (v !== imagenV && corte <= 0) void generarImagen(false);
     }
-  }, PASO_MS);
+  }
 
   return {
     registro: reg,
@@ -984,15 +1001,16 @@ export function montarMapa(h: HostMapa) {
     fuente(id: string, f: Fuente): void { fuentes.set(id, f); limMini.forzar(); },
     quitarFuente(id: string): void { fuentes.delete(id); limMini.forzar(); },
     /** What the map knows right now (for checks and agents): markers, counts by kind, sources that failed. */
-    marcadores: (): readonly Marcador[] => ultimos,
-    contar: () => contar(ultimos),
+    marcadores: (): readonly Marcador[] => { fresco(); return ultimos; },
+    contar: () => { fresco(); return contar(ultimos); },
     /** Map v2: counts by kind of everything the sources gave, shown or not; and the layers (switch one: the maps and the list follow at once). */
-    contarTodos: () => contar(todos),
+    contarTodos: () => { fresco(); return contar(todos); },
     capas: { estado: (): Capas => ({ ...capas }), poner: (id: string, si: boolean): void => ponerCapa(id, si), ids: (): string[] => CAPAS.map((c) => c.id) },
-    fallos: () => fallos,
+    fallos: () => { fresco(); return fallos; },
     /** Counts by kind at the last draw of each map, and how often each drew (redraw rate). */
     dibujado: () => ({ mini: { ...dibujado.mini }, grande: { ...dibujado.grande } }),
-    stats: () => ({ mini: limMini.stats, grande: limGrande.stats, imagenes, vueltas, ocultas, corte }),
+    /** `vueltas` = reads of the markers; J13d: `quietas` = looks in a headset that read nothing (nobody was reading), `msLeer` = what the reads cost in all. */
+    stats: () => ({ mini: limMini.stats, grande: limGrande.stats, imagenes, vueltas, ocultas, quietas, msLeer, corte }),
     /** C2: go back to where you were before the last «Ir» (false when there is nowhere to go back to). */
     volver, puedeVolver: () => origenViaje !== null,
     /** MIS-257: walk to a marker (or a place of your own) by yourself, as the map's «Ir» does; false when it cannot start. */

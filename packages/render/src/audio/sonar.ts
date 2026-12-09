@@ -32,7 +32,7 @@
 //   - las CAMAS Y CAPAS SINTETIZADAS (`bed-*`, `capa-*` y todo lo del bus `ambiente` de `sintesis.ts`): APAGADAS por
 //     defecto, por decisión de Pablo. Solo suenan las que un mundo nombre en `audio.ambiente_sintetizado`.
 import { audio, BUSES, type Bus, type Nucleo } from "./nucleo.ts";
-import { crearVoces, type Voces, type Voz } from "./voces.ts";
+import { crearVoces, voces as vocesDePagina, type Voces, type Voz } from "./voces.ts";
 import { crearSonidos, sonidos as sonidosDePagina, type Sonidos, type SonidoTabla } from "./sonidos.ts";
 import { generar as generarReceta, RECETAS, SR, type Sonido as Receta } from "./sintesis.ts";
 
@@ -97,6 +97,8 @@ export type Opciones = {
   bucle?: boolean;
   /** ms; `0` = sin cooldown. Sin decir nada, el del catálogo. */
   cooldown?: number;
+  /** V6 · sonido de accesibilidad (la baliza…): nunca se aparta antes que uno que no lo es. Los avisos (bus `interfaz`) y las voces ya lo son. */
+  accesible?: boolean;
 };
 
 /** Lo que un mundo pide del ambiente (`ficha.json` → `audio`). Todo opcional: lo que no se dice, no suena. */
@@ -191,7 +193,8 @@ const varianteDe = (id: string, semilla: number | undefined, cuantas: number): n
 /** La puerta. Sin hechuras usa el núcleo, el pool y el catálogo de la página, y las recetas de `sintesis.ts`. */
 export function crearPuerta(h: HechurasPuerta = {}): Puerta {
   const nucleo = h.nucleo ?? (audio() as Nucleo);
-  const voces = h.voces ?? crearVoces({ nucleo });
+  // V6: sin hechuras, el pool es EL de la página (uno solo: el tope del aparato y la prioridad de accesibilidad valen para todo)
+  const voces = h.voces ?? (h.nucleo ? crearVoces({ nucleo }) : vocesDePagina());
   const cat = h.sonidos ?? sonidosDePagina() ?? crearSonidos({ nucleo, voces });
   const recetas = h.recetas ?? (RECETAS as Readonly<Record<string, { bus: Bus; bucle?: boolean }>>);
   const generar = h.generar ?? ((id, v) => generarReceta(id, v) as Receta | null);
@@ -257,7 +260,7 @@ export function crearPuerta(h: HechurasPuerta = {}): Puerta {
 
     // ── (a) el fichero gana ──
     if (hayFichero(f)) {
-      const ok = cat.suena({ id, semilla: o.semilla, donde: o.donde ?? null, gain: o.gain, tono: o.tono, bucle: o.bucle });
+      const ok = cat.suena({ id, semilla: o.semilla, donde: o.donde ?? null, gain: o.gain, tono: o.tono, bucle: o.bucle, accesible: o.accesible });
       if (ok) ficheros++; else fallados++;
       return ok;
     }
@@ -287,6 +290,7 @@ export function crearPuerta(h: HechurasPuerta = {}): Puerta {
       prioridad: f?.prioridad,
       cooldown: o.cooldown ?? f?.cooldown_ms,
       semilla: o.semilla,
+      accesible: o.accesible,
     });
     if (voz) recetasTocadas++; else fallados++;
     return !!voz;

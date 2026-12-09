@@ -55,11 +55,11 @@ test("letters: messages and phrases are at least 1.2° tall at the menu's distan
   assert.ok(gradosDePx(TEXTO.frase) >= 1.2);
   assert.ok(medidasChat().minLetraGrados >= 1.2);
 });
-test("the section is the computer's «Chat»: same id, icon and name, a row of the VR panel after Ajustes", () => {
+test("the section is the computer's «Chat»: same id, icon and name, a row of the VR panel after Ajustes (J13a: «Lo cercano» follows it)", () => {
   const s = seccion("chat");
   assert.deepEqual([s.id, s.icono, s.es, s.botones[0]], ["chat", "chat-circle", "Chat", "chat-boton"]);
   assert.ok(s.aparatos.includes("vr") && !s.sinVR);
-  assert.equal(SECCIONES.at(-1), "chat"); assert.equal(seccionDeId(idSeccion(SECCIONES.length - 1)), "chat");
+  assert.equal(SECCIONES.at(-2), "chat"); assert.equal(seccionDeId(idSeccion(SECCIONES.length - 2)), "chat"); assert.equal(SECCIONES.at(-1), "cercanos");
 });
 
 // ── the panel: phrases are buttons; pressing sends through the page's chat ────────────────────────────────────────

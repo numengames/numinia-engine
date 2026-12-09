@@ -59,6 +59,7 @@ import { createOjosIA } from "./ojos-ia.ts"; // t_5096d6f4: the eyes of an AI sa
 import { ojosMax } from "./ojos-ia-forma.ts";
 import { crearRayo, relojDelRayo, type Rayo } from "./rayo.ts"; // MIS-229: the beam of a beacon, special (motes, pulse, breathing ring, swell); tier D keeps the plain column
 import { rayoEspecial } from "./rayo-politica.ts";
+import { dtPropio, puedeDestellar } from "./calma-politica.ts"; // V7: «reduce motion» and the flash limiter, as pure rules
 import { createOrbesIA } from "./orbe-ia.ts"; // t_466efdb8: the «thinking» orb over an AI that was called and has not answered (one instanced quad for all, none on tier D)
 import { orbesMax } from "./orbe-ia-forma.ts";
 import { createBurbujas } from "./burbujas.ts"; // ia-llamar S9: the action bubble of every AI (4 shapes; pooled, shared geometry and materials, capped)
@@ -102,6 +103,7 @@ import { hornearEscena } from "./hornear.ts";
 import type { Fundido } from "./fundir.ts";
 import type { Parte } from "./lotes.ts";
 import { INSTANCIAR_DESDE, INSTANCIAR_DESDE_VR, instanciarDesde, lejosDeNiebla, tapadoPorNiebla, esGrupoDeFuncion } from "./dibujo-politica.ts";
+import { MULTITUD, hayQueCargar, limitesMultitud, repartirHorneados } from "./multitud-politica.ts"; // A4: the far crowd baked (the heavy half, multitud.ts, is loaded when it is needed)
 import { crearTeletransporte } from "./teletransporte.ts";
 import { crearCaminos } from "./caminos.ts";
 import { crearPrecompilador, calentarOcultos, ESPERA_MAX_MS } from "./precompilar.ts";
@@ -174,10 +176,13 @@ async function leerGpu(renderer: THREE.WebGPURenderer, backend: Backend): Promis
   } catch { return ""; }
 }
 
-export async function createView(parent: HTMLElement, opts: { forceWebGL?: boolean; /** «reduce motion» (engine setting accesibilidad.menosMovimiento): freezes the paths' pulse */ movimientoReducido?: () => boolean; arMaxMs?: number; battery?: boolean; maxFps?: number; movil?: boolean; assetUrl?: (model: string) => string; lods?: (sha: string) => number; leer?: (url: string) => Promise<ArrayBuffer | null>; avatares?: { catalogo?: CatalogoAvatares; yo?: () => number; mando?: () => boolean; eleccion?: (clave: number | "yo") => number | undefined;
+export async function createView(parent: HTMLElement, opts: { forceWebGL?: boolean; /** «reduce motion» (engine setting accesibilidad.menosMovimiento): freezes the paths' pulse */ movimientoReducido?: () => boolean; /** V7: the screen's flash limiter (≤ 3 per second, WCAG 2.3.1): asked before a beam swells, a bubble flashes or a trip's light begins; true = go ahead */ destellos?: () => boolean; arMaxMs?: number; battery?: boolean; maxFps?: number; movil?: boolean; assetUrl?: (model: string) => string; lods?: (sha: string) => number; leer?: (url: string) => Promise<ArrayBuffer | null>; avatares?: { catalogo?: CatalogoAvatares; yo?: () => number; mando?: () => boolean; eleccion?: (clave: number | "yo") => number | undefined;
     /** habitante@1 `apariencia`: the .glb of the world (sha256, size) this other player wears INSTEAD of an avatar, or undefined. Asked every sync(). */
-    cuerpoPropio?: (id: number) => { sha: string; escala: number } | undefined } } = {}) {
+    cuerpoPropio?: (id: number) => { sha: string; escala: number } | undefined };
+    /** A4 (part 1): the far crowd drawn baked (one instanced call), the near people full, nobody changing more than once a second; decided by device class (multitud-politica.ts). Off by default. */
+    multitud?: boolean } = {}) {
   // U25: `movil` = the device class a forced profile declares (?aparato, development only); undefined = read the device
+  const quieto = (): boolean => opts.movimientoReducido?.() === true; // V7: «reduce motion» is on (asked every time, never cached)
   const power = createPower(conClase(readCaps(), opts.movil), { battery: opts.battery, maxFps: opts.maxFps });
   // XR on a WebGPU backend needs the session's "webgpu" feature, and neither vr.ts nor ar.ts asks for it: a WebGPU page
   // can never enter VR or AR (three: «WebGPU XR sessions require the "webgpu" session feature», the session ends at once).
@@ -476,7 +481,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   };
   const avs = createAvatares({ world, mobile: power.mobile, xr: () => renderer.xr.isPresenting, catalogo: opts.avatares?.catalogo, yo: opts.avatares?.yo, mando: opts.avatares?.mando, compilar: (o) => renderer.compileAsync(o, camera, scene), reducido: () => opts.movimientoReducido?.() ?? false,
     suelo: sueloDeVista(() => cajasM, () => sueloT), punto: (x, z, y) => sueloT?.punto?.(x, z, y) ?? NaN,
-    asentar: asentarVista, eleccion: opts.avatares?.eleccion });
+    asentar: asentarVista, eleccion: opts.avatares?.eleccion, multitud: () => !!opts.multitud });
   /** H12c: when the environment changes one of those keys after the loading screen, the world's programs for the new state link BEFORE it is drawn. */
   const vigilanteClaves = crearVigilanteClaves({ leer: clavesDeEscena, listo: () => compiles.estado().cargaLista, alCambiar: (motivos) => luzCambiada(motivos.some((m) => m.startsWith("tono:") || m.startsWith("xr:"))) });
   const salidaDeTono = crearSalidaDeTono({ renderer, compilar: (o, c) => compilarComoSeDibuja(o, c) });
@@ -485,7 +490,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     fichero: (f) => { const i = f.lastIndexOf("."); return (opts.assetUrl ?? ((m: string) => `/a/${m}.glb`))(f.slice(0, i)).replace(/\.glb$/, f.slice(i)); } });
   const elementos = vistaElementos({ renderer, scene, world, camera, entorno, luzCambiada }); // H4/H8: water, fire, smoke, dust (lazy)
   const caminos = crearCaminos({ padre: world, nivel: () => entorno.nivel, yo: () => selfXZ, reducido: () => opts.movimientoReducido?.() ?? false }); entorno.alAplicar((v) => caminos.aplicar(v)); // the glowing paths of the world's entorno.json (one draw call; builds nothing without `caminos`)
-  const tele = crearTeletransporte({ world, nivel: () => entorno.nivel }); // N16: the light of a trip (none on tier D)
+  const tele = crearTeletransporte({ world, nivel: () => entorno.nivel, luzPermitida: () => puedeDestellar(quieto(), opts.destellos) }); // N16: the light of a trip (none on tier D)
 
   const yoNat = { x: 0, y: 0, z: 0 }; // F4 audit: one object reused every frame (the nature reads it at once)
   const naturaleza = crearNaturalezaPerezosa({ padre: world, ground, vientoU: entorno.vientoU, nivel: () => entorno.nivel, camara: camera, yo: () => (selfXZ ? (yoNat.x = selfXZ.x, yoNat.y = selfXZ.y ?? 0, yoNat.z = selfXZ.z, yoNat) : null), niebla: () => (scene.fog instanceof THREE.Fog ? scene.fog.color.getHex() : 0xc9d8e4), aguaLuz: entorno.aguaLuz, detalleAgua: () => detalleAgua(entorno.nivel, entorno.calidadActual.agua), hora: () => horaDeEntorno(entorno.datos), nucleo: audio, hitos: () => hitos, atmosfera: entorno.atmosfera }); // R7.1 atmosphere; N4 + F4 + F5 (creature sound on the audio core's ambient bus) (hour of day for the fauna)
@@ -552,7 +557,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     /** MIS-247: which head is on («fina» = the GLB, «sencilla» = the fallback; «ninguna» = the relic's code has not loaded yet). */
     cabeza(): "fina" | "sencilla" | "ninguna" { return graboso3d?.cabeza() ?? "ninguna"; },
   };
-  const ancestros = crearSalon({ world, camara: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera), luz: () => LUCES_FUEGO[entorno.nivel] > 0, luzCambiada }); // ancestros v1: the hall and the hologram of the tribute to Asimov (ancestros.ts)
+  const ancestros = crearSalon({ world, camara: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera), luz: () => LUCES_FUEGO[entorno.nivel] > 0, luzCambiada, quieto: () => quieto() }); // ancestros v1: the hall and the hologram of the tribute to Asimov (ancestros.ts)
   function dropLabel(t: Target): void {
     const d = labels.get(t);
     if (!d) return;
@@ -599,7 +604,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   let waypointSeq = 0;
   function updateDecorations(now: number): void {
     relojDelRayo(now, rayoQuieto);
-    const verRayo = (b: { group: THREE.Group; rayo?: Rayo }) => b.rayo?.actualizar(now, selfXZ ? Math.hypot(selfXZ.x - b.group.position.x, selfXZ.z - b.group.position.z) : null, rayoQuieto);
+    const verRayo = (b: { group: THREE.Group; rayo?: Rayo }) => b.rayo?.actualizar(now, selfXZ ? Math.hypot(selfXZ.x - b.group.position.x, selfXZ.z - b.group.position.z) : null, rayoQuieto, () => puedeDestellar(quieto(), opts.destellos));
     for (const w of waypoints.values()) { w.group.children[1].quaternion.copy(camera.quaternion); verRayo(w); }
     for (let i = beacons.length - 1; i >= 0; i--) {
       const b = beacons[i];
@@ -1308,6 +1313,12 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
   const idPartes = new WeakMap<Parte[], number>();
   let nPartes = 0;
   const capsulasCuadro: THREE.Mesh[] = [], matricesTmp: THREE.Matrix4[] = [];
+  // A4: the far crowd baked. `multi` is the lazy half (multitud.ts), null until enough people are not full avatars.
+  const multiOn = !!opts.multitud;
+  let multi: import("./multitud.ts").Multitud | null = null, multiPedida = false;
+  const multiHorneados = new Set<number>(), ultimoHorneado = new Map<number, number>(), capsulasIds: number[] = [], candidatosH: { id: number; d2: number }[] = [];
+  const ROBOT_CASA = "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319"; // the house robot (features/objetos/biblioteca.json), CC0
+  const CAPACIDAD_HORNEADOS = Math.max(MULTITUD.escritorio.horneadosMax, MULTITUD.visor.horneadosMax, MULTITUD.movil.horneadosMax);
   let dibujoUltimo = { lejos: Infinity, niebla: 0, instanciadas: 0, lotes: 0 };
   const matricesDe = (objs: readonly THREE.Object3D[]): THREE.Matrix4[] => {
     matricesTmp.length = objs.length;
@@ -1357,7 +1368,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     fijados.actualizar(fijosCuadro);
     for (let i = 0; i < fijosSlots.length; i++) if (fijados.cubre(fijosCuadro[i].id)) { const g = fijosSlots[i].group; if (g.visible) ocultar(g); }
     fijados.antes((x, y, z, r) => tapadoPorNiebla(x - ojo.x, y - ojo.y, z - ojo.z, r, lejos));
-    capsulasCuadro.length = 0;
+    capsulasCuadro.length = 0; capsulasIds.length = 0;
     // N16: whoever the light holds is not there (nor slides across while the server moves them)
     enLuz.clear();
     for (const k of tele.ocultos()) enLuz.add(k);
@@ -1366,7 +1377,32 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
       if (enLuz.has(id)) { if (m.visible) ocultar(m); continue; }
       if (m.layers.mask === 0) continue; // wears a VRM (avatares.ts hides the capsule this way)
       if (tapa(m, 1)) { ocultar(m); niebla++; continue; }
-      capsulasCuadro.push(m);
+      capsulasCuadro.push(m); capsulasIds.push(id);
+    }
+    if (multiOn) { // A4: the people who are not full avatars are drawn baked (one call) once the crowd is ready, else they stay capsules
+      const l = limitesMultitud({ mobile: power.mobile, xr: renderer.xr.isPresenting });
+      if (!multiPedida && hayQueCargar(capsulasCuadro.length, l)) {
+        multiPedida = true;
+        void import("./multitud.ts").then(async (m) => {
+          const t = await getTools();
+          multi = m.crearMultitud({ padre: world, capacidad: CAPACIDAD_HORNEADOS, cargar: () => t.load(assetUrl(ROBOT_CASA)) as unknown as Promise<import("./crowd.ts").Gltf> });
+          multi.pedir();
+        }).catch((e: unknown) => console.warn(`[multitud] no se pudo cargar: ${(e as Error)?.message ?? e}`));
+      }
+      if (multi) {
+        const t = performance.now();
+        candidatosH.length = 0;
+        for (let i = 0; i < capsulasCuadro.length; i++) { const p = capsulasCuadro[i].position; candidatosH.push({ id: capsulasIds[i], d2: (p.x - ojo.x) ** 2 + (p.z - ojo.z) ** 2 }); }
+        repartirHorneados(multiHorneados, candidatosH, multi.lista(), ultimoHorneado, t, l);
+        multi.dibujar(multiHorneados, others, t);
+        let k = 0;
+        for (let i = 0; i < capsulasCuadro.length; i++) {
+          if (multiHorneados.has(capsulasIds[i])) ocultar(capsulasCuadro[i]);
+          else capsulasCuadro[k++] = capsulasCuadro[i];
+        }
+        capsulasCuadro.length = k;
+        if (ultimoHorneado.size > multiHorneados.size + 64) for (const id of ultimoHorneado.keys()) if (!others.has(id)) ultimoHorneado.delete(id);
+      }
     }
     if (capsulasCuadro.length >= INSTANCIAR_DESDE) {
       lotes.dibujar("~capsulas", capsulasParte, "", matricesDe(capsulasCuadro));
@@ -1394,14 +1430,14 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     }
     cuadroEsferas++;
     hitosMalla.antes();
-    lotes.raiz.visible = true; fijados.raiz.visible = true;
+    lotes.raiz.visible = true; fijados.raiz.visible = true; multi?.mostrar();
     dibujoUltimo = { lejos, niebla, instanciadas, lotes: nLotes };
   }
   function despuesDelCuadro(): void {
     for (const o of ocultosCuadro) o.visible = true;
     ocultosCuadro.length = 0;
     hitosMalla.despues();
-    lotes.raiz.visible = false; fijados.raiz.visible = false;
+    lotes.raiz.visible = false; fijados.raiz.visible = false; multi?.ocultar();
   }
   // MIS-200: the Graboso inside XR films a small mirror of the left eye (espejo-xr.ts); the module is fetched at the first
   // recording in XR and `espejoXR` stays null (one null check per frame) in every other session
@@ -1499,7 +1535,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     updateThings(dtSeconds);
     selfMat.visible = renderer.xr.isPresenting || !cam.primeraPersona(); // N1: in first person your body is not drawn
     editor.frame();
-    entorno.actualizar(); naturaleza.actualizar(dtSeconds); espacioBase.actualizar(dtSeconds); elementos.actualizar(dtSeconds); tele.actualizar(dtSeconds); caminos.actualizar(dtSeconds); graboso3d?.actualizar(dtSeconds); ancestros.actualizar(dtSeconds, selfXZ); formas.actualizar();
+    const dtPropioS = dtPropio(dtSeconds, quieto()); // V7: with «reduce motion» the scene's own clocks (wind, water, fire, sparks, fauna) stand still
+    entorno.actualizar(); naturaleza.actualizar(dtPropioS); espacioBase.actualizar(dtSeconds); elementos.actualizar(dtPropioS); tele.actualizar(dtSeconds); caminos.actualizar(dtSeconds); graboso3d?.actualizar(dtSeconds); ancestros.actualizar(dtSeconds, selfXZ); formas.actualizar();
     if (renderer.xr.isPresenting) { cam.planoVR(); ar.update(dtSeconds); vr.update(sueloVR(selfXZ), dtSeconds); cuerpoEnVR(); pesca.actualizar(dtSeconds); dardosVR.actualizar(dtSeconds); pincelVR.actualizar(dtSeconds); colocarLlevados(); puestos.actualizar(); web.actualizar(); oyente?.actualizar(); dibujarCuadro(); return; } // S5: tras vr.update, el oyente lee la pose de la cabeza de este cuadro // N4: after the hands moved, so a held rod does not trail a frame
     pesca.actualizar(dtSeconds); dardos.actualizar(dtSeconds); dados3d.actualizar(dtSeconds);
     if (selfXZ) { feet.x = selfXZ.x; feet.y = selfXZ.y ?? 0; feet.z = selfXZ.z; } // N1b: the height too (jumps, floors)
@@ -1684,7 +1721,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     /** MIS-229: «menos movimiento» — the beams stand on one still pose (no motes rising, no breathing, no swell). */
     rayoQuieto(si: boolean): void { rayoQuieto = si; },
     /** MIS-229: every beam alive swells once, softly (a mission completed). Nothing while «menos movimiento» is on or on tier D. */
-    rayoDestello(): void { if (rayoQuieto) return; const t = performance.now(); for (const b of [...beacons, ...waypoints.values()]) b.rayo?.destellar(t); },
+    rayoDestello(): void { if (rayoQuieto || !puedeDestellar(quieto(), opts.destellos)) return; const t = performance.now(); for (const b of [...beacons, ...waypoints.values()]) b.rayo?.destellar(t); },
     /** MIS-229 (for checks): each live beam's look, its swell and closeness, how many motes it draws. */
     rayos(): { especial: boolean; destello: number; cerca: number; motas: number }[] { return [...beacons, ...waypoints.values()].map((b) => ({ especial: !!b.rayo, ...(b.rayo?.estado() ?? { destello: 0, cerca: 0, motas: 0 }) })); },
     /** Beacons alive right now (for checks). */
@@ -1926,6 +1963,10 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     labels(): Target[] { return [...labels.keys()]; },
     /** J1: VRM avatars (for checks): files loaded, clips, who wears which avatar and which clip plays. */
     avatares(): ReturnType<typeof avs.stats> { return avs.stats(); },
+    /** A4: the baked far crowd (for checks): is it on, how many people are drawn baked, and the state/cost of the bake. */
+    multitud(): { activa: boolean; horneados: number; estado: string; dibujados: number; capacidad: number; cargaMs: number; horneadoMs: number; bytes: number; triangulos: number } {
+      return { activa: multiOn, horneados: multiHorneados.size, ...(multi?.stats() ?? { estado: "dormida", dibujados: 0, capacidad: 0, cargaMs: 0, horneadoMs: 0, bytes: 0, triangulos: 0 }) };
+    },
     /** J7b: play a move (the wheel's) on an avatar's VRM, or stop it (`null`); false = no VRM there (show a label). */
     movimiento(t: Target, mov: Movimiento | null): boolean { return avs.movimiento(t === "self" ? "yo" : t, mov); },
     /** t_3f0e5846: fetch the clips of the move the person is pointing at in the wheel; nothing at world entry. */
@@ -1961,6 +2002,8 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     pensando(t: Target, si: boolean): void { orbesIA.poner(t, si); },
     /** t_466efdb8: «menos movimiento» — the orbs stand still. */
     orbeQuieto(si: boolean): void { orbesIA.quieto(si); },
+    /** V7: «reduce motion» — the live sky's clouds stand still (see entorno.nubesQuietas). */
+    nubesQuietas(si: boolean): void { entorno.nubesQuietas(si); },
     /** t_466efdb8 (for checks): who thinks, how many orbs are drawn, that they share one mesh. */
     orbesIA() { return orbesIA.lista(); },
     /** P15: mark the thing the «E: …» prompt is about (a ring facing the camera at `x y z`, radius `r` metres), or `null` for none. */
@@ -1974,7 +2017,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     /** ia-llamar S9: this AI has an action bubble of this shape, radius and visibility (`null`: it has none now); `dormida` = it sleeps (dim, dashed). */
     burbuja(t: Target, cfg: { forma: "esfera" | "cupula" | "cilindro" | "caja"; radio: number; visible: "siempre" | "al-acercarte" | "nunca" } | null, dormida = false): void { burbujas.poner(t, cfg, dormida); },
     /** ia-llamar S9: you have just entered this AI's bubble: it lights up for a moment (not when its keeper chose «nunca»). */
-    burbujaDestello(t: Target): void { burbujas.destellar(t, performance.now()); },
+    burbujaDestello(t: Target): void { if (puedeDestellar(quieto(), opts.destellos)) burbujas.destellar(t, performance.now()); },
     /** ia-llamar S9 (for checks): who has a bubble (shape, radius, visibility, drawn or not, level) and how much the bubbles share. */
     burbujas() { return { lista: burbujas.lista(), ...burbujas.compartidos() }; },
     bubbles() { return nombres.bubbles(); },

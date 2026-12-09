@@ -19,6 +19,8 @@ import type { Calidad } from "../../packages/render/src/power.ts";
 import mundoPlaza from "./mundo.ajustes.json";
 import { AJUSTE_APARATO, capacidadesDelPerfil, nivelDelPerfil } from "../../packages/client/src/aparato.ts";
 import { perfil, desarrollo, origenPerfil, cambiarAparato } from "./perfil-aparato.ts"; // U25
+import { anunciar } from "./paneles.ts"; // V7b: say seated-mode changes
+import { fraseAjusteSentado, fraseModoSentado } from "./sentado-voz.ts";
 
 type View = Awaited<ReturnType<typeof createView>>;
 /** Contracts of branches built in parallel (N1 camera, H4 environment): optional until they are merged. */
@@ -154,11 +156,15 @@ export function montarAjustes(o: { idiomaMundo?: unknown; qaPermitida?: boolean;
   a.alAplicar("controles.alturaVR", (v) => { view.vr.alturaM = Number(v) / 100; });
   a.alAplicar("controles.alturaPieVR", (v) => { view.vr.alturaPieCm = Number(v); }); // J19: the floor the headset reports, corrected on its reference space
   a.alAplicar("controles.sentadoVR", (v) => { view.vr.sentado = v === true; }); // V7: seated mode
+  // V7b: the trim of the seated height (cm → m, the view's offset only) and what the page says when either one changes (not on the first apply)
+  let sentadoDicho: boolean | undefined, ajusteDicho: number | undefined;
+  a.alAplicar("controles.sentadoVR", (v) => { const si = v === true; if (sentadoDicho !== undefined && sentadoDicho !== si) anunciar(fraseModoSentado(si, idiomaActivo())); sentadoDicho = si; });
+  a.alAplicar("controles.alturaSentadoVR", (v) => { const cm = Number(v); view.vr.ajusteSentadoM = cm / 100; if (ajusteDicho !== undefined && ajusteDicho !== cm) anunciar(fraseAjusteSentado(cm, idiomaActivo())); ajusteDicho = cm; });
   // MIS-200: «Rendimiento en gafas» (foveation live; scale and multiview on the next entry)
   a.alAplicar("graficos.foveacionVR", (v) => { view.vr.rendimiento = { foveacion: Number(v) / 100 }; });
   a.alAplicar("graficos.escalaVR", (v) => { view.vr.rendimiento = { escala: Number(v) / 100 }; });
   a.alAplicar("graficos.multiviewVR", (v) => { view.vr.rendimiento = { multiview: v === true }; });
-  a.alAplicar("accesibilidad.menosMovimiento", (v) => { html.classList.toggle("menos-movimiento", v === true); view.orbeQuieto(v === true); view.rayoQuieto(v === true); }); // t_466efdb8: the «thinking» orbs stand still too
+  a.alAplicar("accesibilidad.menosMovimiento", (v) => { html.classList.toggle("menos-movimiento", v === true); view.orbeQuieto(v === true); view.rayoQuieto(v === true); view.nubesQuietas(v === true); }); // t_466efdb8: the «thinking» orbs stand still too
   a.alAplicar("accesibilidad.textoGrande", (v) => { html.classList.toggle("texto-grande", v === true); });
   a.alAplicar("accesibilidad.altoContraste", (v) => { html.classList.toggle("alto-contraste", v === true); });
   a.alAplicar("accesibilidad.anunciar", (v) => { $("avisos")?.setAttribute("aria-live", v === true ? "polite" : "off"); }); // safety notices (assertive) always
@@ -216,7 +222,27 @@ export function montarAjustes(o: { idiomaMundo?: unknown; qaPermitida?: boolean;
     get abierto(): boolean { return ventana.real()?.abierto() ?? false; },
   };
   boton?.addEventListener("click", alBoton);
-  Object.assign(o.numinia, { ajustes: api, capacidades: caps.valores });
+  // V6: what the sound graph holds right now, read back from its nodes (agents and the browser leg; read-only, builds nothing).
+  // `preparar()` builds the graph (it is lazy) so a check can read it before anything has sounded.
+  const nucleo = audio();
+  // V6: the device tier decides how many sources may sound at once (limits.json audio_sources A32 B16 C8 D4): the voice pool reads it from the core
+  nucleo.aparato(caps.valores.nivel as Nivel);
+  caps.alCambiar((cambiadas) => { if (cambiadas.includes("nivel")) nucleo.aparato(caps.valores.nivel as Nivel); });
+  Object.assign(o.numinia, { ajustes: api, capacidades: caps.valores, audio: {
+    ganancias: () => nucleo.ganancias(), estado: () => nucleo.estado(), preparar: () => { nucleo.ctx(); return nucleo.ganancias(); },
+    // V6: the voice pool (cap, who sounds, who is set aside, distances from the head) and the one door to sound something, for agents and the browser leg.
+    // Asked for on demand: the pool's chunk is not part of the start.
+    voces: async () => (await import("../../packages/render/src/audio/voces.ts")).voces().estado(),
+    sonar: async (id: string, op?: Record<string, unknown>) => (await import("../../packages/render/src/audio/sonar.ts")).sonar(id, op),
+    // V6: a silent source of `segundos` through the same pool (checks of the cap and of the tab hidden, no files needed); false = it did not start
+    fuente: async (op: { id: string; bus?: string; prioridad?: number; accesible?: boolean; posicion?: { x: number; y: number; z: number }; segundos?: number; bucle?: boolean }) => {
+      const ctx = nucleo.ctx(); if (!ctx) return false;
+      const buffer = ctx.createBuffer(1, Math.max(1, Math.round(48000 * (op.segundos ?? 10))), 48000);
+      const v = (await import("../../packages/render/src/audio/voces.ts")).voces();
+      return v.reproducir({ id: op.id, buffer, bus: op.bus as never, prioridad: op.prioridad, accesible: op.accesible, posicion: op.posicion, loop: op.bucle, cooldown: 0 }) !== null;
+    },
+    silenciar: async () => (await import("../../packages/render/src/audio/voces.ts")).voces().pararTodo(),
+  } });
   // i18n 3/5: the fixed text of index.html (data-en / data-es pairs) follows the language, now and at every change. The help line
   // also carries a menu hint on desktop: take it off before the swap (the swap only touches a text that is still its own), put it back after.
   const help = $("help");

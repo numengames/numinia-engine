@@ -17,6 +17,7 @@
 //    no es un limitador true-peak (el spec no garantiza lookahead): red de seguridad, no herramienta de mezcla.
 // Accesibilidad primero: `interfaz`, `voz-gente` y `voz-lector` NUNCA se duckean y tienen suelo mínimo de volumen.
 import { enCadaGesto, hayGesto, trasGesto } from "../gesto.ts";
+import type { Nivel } from "../calidad.ts";
 
 /** Los ocho buses fijos del motor. Cada mundo activa lo que quiera: nadie puede añadir ni quitar buses. */
 export const BUSES = ["master", "musica", "ambiente", "efectos", "interfaz", "voz-gente", "voz-lector", "pasos-propios"] as const;
@@ -101,6 +102,25 @@ export type Nucleo = {
    * haya una razón activa `siesta()` no duerme; al soltar la última, la siesta pedida entretanto se cumple. */
   despertar(razon: string, activo: boolean): void;
   estado(): Estado;
+  /** V6 · what the graph's nodes hold right now (read back from the nodes, not from the requests): the gain of every
+   *  bus's slider node and how the master is folded. For agents and the browser leg; it never builds the graph. */
+  ganancias(): Ganancias;
+  /** V6 · the device tier (A–D) the page decided; the voice pool takes its source cap from it. Without an argument it
+   *  only reads (default `A`). */
+  aparato(n?: Nivel): Nivel;
+  /** V6 · is the page hidden right now (the core is suspended on purpose)? Nothing short-lived is worth starting then. */
+  oculto(): boolean;
+};
+
+/** V6 · the live values of the audio graph (what the ears get), as the nodes report them. */
+export type Ganancias = {
+  /** `false` until something sounds for the first time (the graph is built lazily); until then `volumen` is empty. */
+  grafo: boolean;
+  /** Gain (0–1) of each bus's slider node, read from the node. */
+  volumen: Partial<Record<Bus, number>>;
+  /** How the master is folded before the limiter: `mono` = one fixed channel, `estereo` = left and right apart. */
+  salida: "mono" | "estereo";
+  canales: number;
 };
 
 /** Lo que el núcleo necesita del mundo exterior; todo tiene su valor real y en las pruebas se sustituye. */
@@ -129,6 +149,7 @@ export function crearNucleo(h: Hechuras = {}): Nucleo {
   const volumen = {} as Record<Bus, number>;
   for (const b of BUSES) volumen[b] = conSuelo(b, (DEFECTO[AJUSTE_DE[b]] ?? 100) / 100);
   let duckActivo = false;
+  let nivelAparato: Nivel = "A";              // V6: the device tier the page decided (the voice pool's cap follows it)
   const pausas = new Set<string>();
   const despiertos = new Set<string>(); let siestaPendiente = false; // v10: razones que impiden la siesta, y si se pidió una mientras tanto
 
@@ -237,6 +258,17 @@ export function crearNucleo(h: Hechuras = {}): Nucleo {
       if (!despiertos.delete(razon) || despiertos.size > 0 || !siestaPendiente) return;
       siestaPendiente = false;
       if (ctx) { try { sinRechazo(ctx.suspend?.()); } catch { /* ya suspendido */ } }
+    },
+    aparato(n?: Nivel): Nivel {
+      if (n === "A" || n === "B" || n === "C" || n === "D") nivelAparato = n;
+      return nivelAparato;
+    },
+    oculto(): boolean { return pausas.has("pagina"); },
+    ganancias(): Ganancias {
+      const volumenVivo: Partial<Record<Bus, number>> = {};
+      for (const b of BUSES) { const v = vca.get(b)?.gain.value; if (typeof v === "number") volumenVivo[b] = v; }
+      const mono = !!aMono && aMono.channelCountMode === "explicit" && aMono.channelCount === 1;
+      return { grafo: !!limitador, volumen: volumenVivo, salida: mono ? "mono" : "estereo", canales: aMono?.channelCount ?? 2 };
     },
     estado(): Estado {
       return {

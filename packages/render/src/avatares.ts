@@ -6,6 +6,7 @@
 import * as THREE from "three/webgpu";
 import { acercarPeso, pesoManoMeta } from "./mano-pose.ts";
 import { BRAZOS_PEGADOS_RAD, INCLINAR_TAU_S, inclinarMeta, ladearMeta, CABEZA_QUIETA, CABEZA_TAU_S, MARCHA_RITMO, acercarA, esMarcha, levantarSuela, SUELA_BAJA, SUELA_BAJA_MARCHA, PIE_ALCANCE_M, PIE_BAJA, PIE_BAJA_PIE, PIE_MAX_M, PIE_SUBE, caidaDelCuerpo, seguirCaida, reboteDe, ATERRIZAJE_S, ATERRIZAJE_SIN_CARRERA_MS, FUNDIDO_PARADA_S, FUNDIDO_SALTO_S, FUNDIDO_S, PARADA_S, nuevoVuelo, ritmoVoltereta, seguirVuelo, cadenciaAnimacion, clipPara, cupoVRM, distanciaVRM, elegirAvatar, elegirCercanos, empezarMovimiento, estadoPor, girarHacia, metaApoyo, movimientoOcupa, nuevaMarcha, pasoDeMovimiento, seguir, suavizarApoyo } from "./avatares-politica.ts";
+import { frenarCambios, limitesMultitud, olvidar } from "./multitud-politica.ts";
 import { FASE_TALON, clipsDeMezcla, mezclaMarcha, ritmoDe, tiempoDeClip, type Marchas, type Mezcla } from "./marcha-mezcla.ts";
 /** Time constant (s) of turning towards a fixed heading: a person (or an AI) turns to you in about half a second, never snaps. */
 export const GIRO_FIJO_S = 0.15;
@@ -59,7 +60,10 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
    * wears right now, or undefined to keep the old per-entity default (`elegirAvatar`). Asked every sync(). */
   eleccion?: (clave: number | "yo") => number | undefined,
   /** Y25: «reduce motion» is on (asked every frame): no flip in the second jump, no squat on landing. */
-  reducido?: () => boolean }) {
+  reducido?: () => boolean;
+  /** A4: the far crowd is drawn baked (multitud.ts). Asked at every repaso: when on, the number of full avatars and how far they reach come from
+   * `limitesMultitud` (never above the J1/J14 caps) and a person changes between full and baked at most once per `PERMANENCIA_MS`. Off: as before. */
+  multitud?: () => boolean }) {
   const cat = o.catalogo;
   const n = cat?.modelos.length ?? 0;
   let vrm: Promise<{ m: Vrm; carga: ReturnType<Vrm["crearCargador"]> }> | null = null;
@@ -74,6 +78,7 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
   let ultimoVR = 0;
   let cargando = 0, errores = 0, cuadros = 0, ultimoRepaso = -Infinity, antes = -1, ocupado = false;
   let conVrm = new Set<number>();
+  const ultimoCambio = new Map<number, number>(); // A4: when each person last changed between full and baked
   let cuerpoPropio = true; // t_8217ffea (N2): in VR your own body is drawn (the setting controles.cuerpoVR)
   const nivelesVoz = new Map<number, number>(); // U13: who you hear right now, 0..1 (apps/plaza/voz.ts pushes this)
   const natural: Partial<Record<Clip, number>> = {};
@@ -256,10 +261,11 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
           g.fase = (g.fase + g.mezcla.ciclos * dtp) % 1;
           for (const k of CLIPS_MARCHA) { const x = g.acc[k]; if (!x) continue; x.time = tiempoDeClip(k, g.fase, x.getClip().duration); if (ahora >= a.fundidoHasta) x.setEffectiveWeight(g.mezcla.pesos[k]); }
         }
-        c.mixer.update(dtp);
+        const reducido = o.reducido?.() === true;
+        // V7: with «reduce motion» a body standing idle holds its first pose (the idle clip is breathing; walking, jumping, waving and dancing still play)
+        if (!(reducido && a.clip === "quieto" && !a.extras && !a.saliente && ahora >= a.fundidoHasta)) c.mixer.update(dtp);
         // the gait polish (bounce, arms, head): fades in with a gait clip and out with any other, so a wave or a dance is left as authored
         aj.marcha = acercarA(aj.marcha, esMarcha(a.clip) ? 1 : 0, dtp, MARCHA_RITMO);
-        const reducido = o.reducido?.() === true;
         let caderaMin = a.clip ? p.caderaMin.get(a.clip) : undefined, rebote = reboteDe(a.clip, v, reducido);
         if (g) { // each clip of the blend squeezes its own bounce towards its own lowest hips, by its weight
           let cm = 0, rb = 0, w = 0;
@@ -320,7 +326,15 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
       if (ahora - ultimoRepaso >= REPASO_MS) {
         ultimoRepaso = ahora;
         const lista = [...otros].map(([id, m]) => ({ id, x: m.position.x, z: m.position.z }));
-        conVrm = elegirCercanos(desde, lista, cupoVRM({ mobile: o.mobile, xr: o.xr() }), conVrm, undefined, distanciaVRM({ mobile: o.mobile, xr: o.xr() }));
+        const clase = { mobile: o.mobile, xr: o.xr() };
+        if (o.multitud?.()) { // A4: fewer full avatars, nearer, and nobody pops more than once per second
+          const l = limitesMultitud(clase), cupo = Math.min(cupoVRM(clase), l.completos);
+          const quiere = elegirCercanos(desde, lista, cupo, conVrm, undefined, Math.min(distanciaVRM(clase), l.desdeM));
+          const presentes = new Set<number>(); for (const q of lista) presentes.add(q.id);
+          olvidar(ultimoCambio, presentes);
+          for (const id of conVrm) if (!presentes.has(id)) conVrm.delete(id); // gone: its place is free at once
+          conVrm = frenarCambios(conVrm, quiere, ultimoCambio, ahora, cupo - (desde ? 1 : 0));
+        } else conVrm = elegirCercanos(desde, lista, cupoVRM(clase), conVrm, undefined, distanciaVRM(clase));
       }
       const quien = new Set<number | "yo">();
       if (yo) {

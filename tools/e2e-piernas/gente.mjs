@@ -25,8 +25,9 @@ if (FOTOS) mkdirSync(FOTOS, { recursive: true });
 const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 const errors = [];
 const checks = {};
-const ok = (k, v, data = {}) => { checks[k] = { ok: !!v, ...data }; };
-const contexto = async (o = { viewport: { width: 1600, height: 900 } }) => {
+const T0 = Date.now();
+const ok = (k, v, data = {}) => { checks[k] = { ok: !!v, ...data }; console.error(`[t+${Math.round((Date.now() - T0) / 100) / 10}s] ${k} ${v ? "ok" : "FAIL"}`); }; // progress on stderr: where the 120 s go
+const contexto = async (o = { viewport: { width: 900, height: 680 } }) => { // 900×680: the 384×560 panel is cut to the height minus ~96 px by its frame; a bigger page only makes the software rasteriser work more
   const c = await browser.newContext(o);
   await c.addInitScript((v) => { try { localStorage.setItem("numinia.novedades.version", v); } catch { /* */ } }, VERSION);
   return c;
@@ -48,7 +49,7 @@ const ultimoAviso = (p) => p.evaluate(() => globalThis.__numinia.chat.lineas.fil
 async function pulsar(a, quien) {
   for (let i = 0; i < 30; i++) {
     const s = await a.evaluate((q) => globalThis.__numinia.view.personaEnPantalla(q), quien);
-    if (s && s.x > 40 && s.x < 1560 && s.y > 40 && s.y < 860) {
+    if (s && s.x > 40 && s.x < 860 && s.y > 40 && s.y < 640) {
       const pie = await a.evaluate((q) => { const n = globalThis.__numinia; for (let dy = 10; dy <= 80; dy += 10) { const s = n.view.personaEnPantalla(q); if (n.view.pickPerson(s.x, s.y + dy) === q) return dy; } return 30; }, quien);
       await a.mouse.click(s.x, s.y + pie);
       return s;
@@ -61,7 +62,7 @@ async function pulsar(a, quien) {
 try {
   // A is the one page that needs a big screen (the card and the 384×560 panel, the click on B's body). B and C only have to be in the
   // world: a small viewport keeps the software rasteriser's work (every open page draws) low, or the phone's waits starve (LEG5).
-  const PEQUENA = { viewport: { width: 480, height: 300 } };
+  const PEQUENA = { viewport: { width: 320, height: 200 } };
   const ctxA = await contexto(), ctxB = await contexto(PEQUENA), ctxC = await contexto(PEQUENA);
   const a = await open(ctxA), b = await open(ctxB), c = await open(ctxC);
   const A = await ent(a), B = await ent(b), C = await ent(c);
@@ -71,9 +72,9 @@ try {
   // A and B go to an open bit of the plaza (the map's «Ir»), 6 m apart, and A looks at B
   await b.evaluate(() => globalThis.__numinia.viajar.irAPunto(4, 2));
   await a.evaluate(() => globalThis.__numinia.viajar.irAPunto(4, 8));
-  await a.waitForTimeout(3500);
-  await a.evaluate((q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); n.view.cam.mirarHacia(Math.atan2(-(r.x - y.x), -(r.z - y.z)), 0.15); }, B);
-  await a.waitForTimeout(1500);
+  // wait for what the next line reads (B in view, both arrived) instead of fixed pauses
+  await a.waitForFunction((q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); return !!r && Math.hypot(r.x - y.x, r.z - y.z) <= 8; }, B, { timeout: 30000 }).catch(() => {});
+  await a.evaluate((q) => { const n = globalThis.__numinia, r = n.session.remotePositions().find((x) => x.id === q), y = n.session.selfPosition(1); if (r) n.view.cam.mirarHacia(Math.atan2(-(r.x - y.x), -(r.z - y.z)), 0.15); }, B);
 
   // ---- the card ----
   const s = await pulsar(a, B);
@@ -96,7 +97,7 @@ try {
   // a click elsewhere closes it too
   await pulsar(a, B);
   await a.waitForTimeout(200);
-  await a.mouse.click(60, 860);
+  await a.mouse.click(60, 640);
   ok("fuera", (await a.evaluate(() => globalThis.__numinia.gente.tarjetaAbierta())) === null, {});
 
   // ---- C as a friend, then C leaves ----
@@ -109,14 +110,14 @@ try {
   ok("anadirCabecera", (await a.evaluate(() => globalThis.__numinia.gente.amigos().map((x) => x.nombre).sort((x, y) => x.localeCompare(y, "es")).join("|"))) === ord, {});
   await a.keyboard.press("Escape");
   await ctxC.close();
-  await a.waitForTimeout(1500);
 
   // ---- «Ver ficha» from the card: Gente on B ----
   await pulsar(a, B);
   await a.waitForFunction((q) => globalThis.__numinia.gente.tarjetaAbierta() === q, B, { timeout: 4000 }).catch(() => {});
   await a.click("#gente-tarjeta-ficha");
   await a.waitForFunction(() => document.getElementById("gente")?.open && !!document.getElementById("gente-ir"), null, { timeout: 4000 });
-  await a.waitForTimeout(5800); // the list refreshes (C gone)
+  // the list refreshes (C gone): wait for C's «desconectado» row, not a fixed 5.8 s
+  await a.waitForFunction(() => !!document.querySelector("#gente .gente-fila.fuera"), null, { timeout: 15000 }).catch(() => {});
   const ficha = await a.evaluate((q) => {
     const g = document.getElementById("gente"), it = g.querySelector(`[data-quien="${q}"]`), caja = g.getBoundingClientRect(), lista = g.querySelector(".gente-lista").getBoundingClientRect();
     return { nombre: it?.querySelector(".gente-fila b")?.textContent, estado: it?.querySelector(".gente-fila .sub span")?.textContent, abierta: it?.querySelector(".gente-fila")?.getAttribute("aria-expanded"),

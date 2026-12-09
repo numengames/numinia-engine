@@ -16,6 +16,7 @@ import { BARRIDO_MS, VigiaServidor } from "../../packages/client/src/vigia-servi
 import { crearCapturaConsola, modoCompleto, COMPLETO, POR_DEFECTO } from "./consola-informe.ts"; // QA gap 4: error report, full mode behind ?qa=consola
 import { acciones, expresionDeDados } from "./acciones-informe.ts"; // T1: dice, photo, drop, hand jump, VR body and speed leave a line in the session log
 import { tx, ligar, alCambiarIdioma, idiomaActivo } from "../../packages/feature/src/idioma.ts";
+import { destellosDePantalla } from "../../packages/feature/src/destellos.ts"; // V7: the screen's flash limiter (≤ 3 per second), also asked by the view's beams, bubbles and trip lights
 import { montarFormatoDistinto } from "./formato-distinto.ts"; // J2b: static on purpose: an old page whose lazy chunks are gone must still be able to say «reload»
 import { estadoQA, LENTES_QA, marcaQA, qaPermitida } from "../../packages/client/src/qa.ts"; // QA1: the one switch of QA mode
 import { montarAjustes, leerAjuste, ponerIdiomaMundo, ponerQaPermitida } from "./menu-ajustes.ts"; // N2: settings menu + capabilities
@@ -202,7 +203,7 @@ const catalogoAvatares = catalogoDeAvatares(activos, params, estado?.avatar);
 // frame (avatares.ts sync()), so a holder filled in later is enough — nothing calls it before montarAvatar runs.
 let mandoSostenido = false; // the stick or keys sent with the last input are not at rest (the avatars' stop wait reads it)
 let avatarUI: ReturnType<typeof montarAvatar> | null = null; // ux2-barra: also abrirSelector()/alternarSelector() for story B («Tú»)
-const view = await createView(document.body, { forceWebGL: params.has("webgl2"), movimientoReducido: () => leerAjuste("accesibilidad.menosMovimiento") === true, arMaxMs: Number(params.get("armax")) || undefined, battery: params.has("bateria"), maxFps: Number(params.get("fps")) || undefined, movil: perfil().forzado ? perfil().movil : undefined, assetUrl: (m) => `${activos}/a/${m}.glb`, lods: (sha) => tienda.lods(sha), leer: (u) => tienda.leer(u),
+const view = await createView(document.body, { forceWebGL: params.has("webgl2"), multitud: params.has("multitud") && params.get("multitud") !== "0", movimientoReducido: () => leerAjuste("accesibilidad.menosMovimiento") === true, destellos: () => destellosDePantalla().pedir(), arMaxMs: Number(params.get("armax")) || undefined, battery: params.has("bateria"), maxFps: Number(params.get("fps")) || undefined, movil: perfil().forzado ? perfil().movil : undefined, assetUrl: (m) => `${activos}/a/${m}.glb`, lods: (sha) => tienda.lods(sha), leer: (u) => tienda.leer(u),
   avatares: { catalogo: catalogoAvatares, yo: () => session.entity, mando: () => mandoSostenido, eleccion: (c) => avatarUI?.eleccion(c), cuerpoPropio: (c) => avatarUI?.cuerpoPropio(c) } }); // J1: VRM avatars (session exists by the first draw); H7: the world's default avatar; H10: your own choice
 montarVozMotor({ activa: () => leerAjuste("accesibilidad.vozMotor") === true }); alAnunciar((t) => decirVoz(t, 1)); // V3: setting off by default; what the page announces to eyes and ears is also said
 carga.etapa("vista"); // H4

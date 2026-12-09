@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crearCambioXR, type SesionXR } from "../packages/render/src/xr-cambio.ts";
-import { ID_CAMBIAR, ID_SALIR, cajaCambiar, cajaSalir, cajaCerrar, zonaDe, textoSalir, textoCambiar, otroModo } from "../packages/render/src/menu-vr.ts";
+import { ID_CAMBIAR, ID_SALIR, cajaCambiar, cajaSalir, cajaCerrar, zonaDe, textoSalir, textoCambiar, otroModo, LIENZO } from "../packages/render/src/menu-vr.ts";
 
 // a fake pair of sessions: `entrar` may be refused (a browser that wants a click), `salir` ends after a tick
 function montar(opts: { rechaza?: boolean; finTardio?: boolean } = {}) {
@@ -73,7 +73,7 @@ test("the header names follow the session, and «Ir a …» is only a target whe
   assert.ok(c.x + c.w < s.x, "«Ir a» sits left of «Salir», not on top of it");
   assert.ok(c.x > 0 && c.x + c.w < x.x);
   // lienzo → uv: zonaDe takes u,v in 0..1 (v up); the boxes are in pixels from the top
-  const uv = (b: { x: number; y: number; w: number; h: number }) => { const [px, py] = centro(b); return [px / 1440, 1 - py / 880] as const; };
+  const uv = (b: { x: number; y: number; w: number; h: number }) => { const [px, py] = centro(b); return [px / LIENZO.w, 1 - py / LIENZO.h] as const; };
   assert.equal(zonaDe(...uv(c), [], new Set(), true), ID_CAMBIAR);
   assert.notEqual(zonaDe(...uv(c), [], new Set(), false), ID_CAMBIAR, "not drawn → not pressable");
   assert.equal(zonaDe(...uv(s), [], new Set(), true), ID_SALIR);

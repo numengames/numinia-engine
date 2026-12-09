@@ -18,7 +18,9 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   p = await ctx.newPage();
   const errores = []; p.on("pageerror", (e) => errores.push(String(e))); p.on("console", (m) => consola.push(m.type() + ": " + m.text().slice(0, 200)));
-  await p.routeWebSocket(/^wss?:\/\/127\.0\.0\.1:\d+\/?(\?.*)?$/, (ws) => {
+  // Only the world server's socket: the dev server's own hot-reload socket (same host, another port) must not count as "the first connection".
+  const puertoServidor = new URL(BASE).searchParams.get("server")?.match(/:(\d+)\/?$/)?.[1] ?? "\\d+";
+  await p.routeWebSocket(new RegExp(`^wss?://127\\.0\\.0\\.1:${puertoServidor}/?(\\?.*)?$`), (ws) => {
     const quien = ++conexiones; urls.push(ws.url());
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
@@ -39,15 +41,20 @@ try {
   });
   out.reescrita = reescrita;
   const a = out.aviso;
-  const bien1 = /updated.*reload/i.test(a.texto) && /reload/i.test(a.boton) && a.rol === "alert" && a.vivo === "assertive" && a.servidor === "1" && a.enfocado && a.visible && (a.entidad === -1 || a.entidad === null) && reescrita === 1;
+  const bien1 = /(updated.*reload|actualizado.*recarga)/i.test(a.texto) && /(reload|recarga)/i.test(a.boton) && a.rol === "alert" && a.vivo === "assertive" && a.servidor === "1" && a.enfocado && a.visible && (a.entidad === -1 || a.entidad === null) && reescrita === 1;
   // the button reloads; the second connection is untouched, so this time the page joins
-  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.locator("#formato-distinto button").click()]);
+  // (a marker on the old document instead of waitForNavigation: the reload of a dev page can take longer than any navigation timeout under load)
+  await p.evaluate(() => { globalThis.__antesDeRecargar = true; });
+  out.fotograma = await p.evaluate(() => Promise.race([new Promise((r) => requestAnimationFrame(() => r("raf ok"))), new Promise((r) => setTimeout(() => r("no frame in 10 s"), 10000))]));
+  // the button holds focus (checked above), so Enter is the whole path for a keyboard or screen-reader user
+  await p.keyboard.press("Enter");
+  await p.waitForFunction(() => globalThis.__antesDeRecargar === undefined && globalThis.__numinia, null, { timeout: 100000 });
   await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0, null, { timeout: 100000 });
   out.trasRecargar = await p.evaluate(() => ({ oculto: document.getElementById("formato-distinto").hidden, entidad: globalThis.__numinia.session.entity }));
   out.errores = errores;
   out.ok = bien1 && out.trasRecargar.oculto === true && out.trasRecargar.entidad >= 0 && errores.length === 0;
 } catch (e) {
-  out.error = String(e).split("\n")[0]; out.urls = urls; out.vistos = vistos; out.conexiones = conexiones; out.reescrita = reescrita; out.consola = consola.slice(-15);
+  out.error = String(e).split("\n").slice(0, 8).join(" | "); out.urls = urls; out.vistos = vistos; out.conexiones = conexiones; out.reescrita = reescrita; out.consola = consola.slice(-15);
   try { out.estado = await p.evaluate(() => ({ caja: (() => { const c = document.getElementById("formato-distinto"); return c ? { hidden: c.hidden, texto: c.textContent } : null; })(), entidad: globalThis.__numinia?.session?.entity ?? "sin __numinia", formato: globalThis.__numinia?.session?.formatoDistinto ?? null, hud: document.getElementById("hud")?.textContent?.slice(0, 120) })); } catch (e2) { out.estado = String(e2).slice(0, 100); }
 }
 await browser.close();
