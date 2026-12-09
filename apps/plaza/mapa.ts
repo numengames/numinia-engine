@@ -148,6 +148,11 @@ function forma(g: CanvasRenderingContext2D, t: Tipo, x: number, y: number, s: nu
       g.arc(0, 0, s, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = "#1d1406"; g.beginPath(); g.moveTo(-s * 0.2, -s * 0.66); g.lineTo(s * 0.2, -s * 0.66); g.lineTo(s * 0.11, s * 0.16); g.lineTo(-s * 0.11, s * 0.16); g.closePath();
       g.moveTo(s * 0.17, s * 0.45); g.arc(0, s * 0.45, s * 0.17, 0, Math.PI * 2); g.fill(); g.restore(); return;
+    case "interrogacion": // J15: «?» — the warm disc with a hook and a dot in ink
+      g.arc(0, 0, s, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, -s * 0.2, s * 0.34, Math.PI * 1.05, Math.PI * 2.25); g.quadraticCurveTo(s * 0.2, s * 0.2, 0, s * 0.2); g.lineTo(0, s * 0.28);
+      g.strokeStyle = "#1d1406"; g.lineWidth = Math.max(1.5, s * 0.24); g.lineCap = "round"; g.stroke();
+      g.fillStyle = "#1d1406"; g.beginPath(); g.arc(0, s * 0.58, s * 0.14, 0, Math.PI * 2); g.fill(); g.restore(); return;
     case "visto": // U14 (4): «✓» — a green disc with a white tick
       g.arc(0, 0, s, 0, Math.PI * 2); g.fill(); g.stroke();
       g.beginPath(); g.moveTo(-s * 0.48, s * 0.02); g.lineTo(-s * 0.12, s * 0.38); g.lineTo(s * 0.5, -s * 0.36);
@@ -280,7 +285,7 @@ export function montarMapa(h: HostMapa) {
         const marca = mis?.marcaDe?.(c.feature, c.key), oficio = c.feature === "pnj" ? mis?.oficioDe?.(c.key) : "";
         // Map v2: what is only furniture or decoration goes to its own (quiet) layer: seats; characters the world declares as background (unless they have something for you)
         const capa = c.feature === "asiento" ? "asientos" : c.feature === "pnj" && !marca && esDecorativo(mundo?.ocultar.pnj, c.key) ? "decorativos" : undefined;
-        fichas.push({ id: `c:${c.feature}:${c.key}`, ...(capa ? { capa } : {}), tipo: marca === "!" ? "para-ti" : marca === "✓" ? "hecho" : reg.tipoDeRol(c.role), nombre: oficio ? `${c.name} (${oficio})` : c.name, x: c.at.x, z: c.at.z, ...(c.description ? { detalle: c.description } : {}) });
+        fichas.push({ id: `c:${c.feature}:${c.key}`, ...(capa ? { capa } : {}), tipo: marca === "?" ? "entrega" : marca === "!" ? "para-ti" : marca === "✓" ? "hecho" : reg.tipoDeRol(c.role), nombre: oficio ? `${c.name} (${oficio})` : c.name, x: c.at.x, z: c.at.z, ...(c.description ? { detalle: c.description } : {}) });
       }
     }
     return fichas;
@@ -368,17 +373,17 @@ export function montarMapa(h: HostMapa) {
   mini.id = "minimapa"; ligar(mini, "aria-label", "Minimap", "Minimapa");
   const miniCanvas = document.createElement("canvas"); miniCanvas.setAttribute("aria-hidden", "true");
   const miniTexto = document.createElement("p"); miniTexto.className = "solo-lector"; miniTexto.id = "minimapa-texto";
-  // ux2-barra: the minimap IS the button of the big map (M): no «−», «+», «Mapa», «Ficha» under it (MIS-257: and the N is the compass button on its rim). The wheel over it
+  // ux2-barra: the minimap IS the button of the big map (M): no «−», «+», «Mapa», «Ficha» under it (MIS-257: and the N is a button on its rim). The wheel over it
   // zooms; turning with the camera is a setting (Ajustes › Interfaz, interfaz.minimapaGira); the sheet is your card (I).
   const bMapa = document.createElement("button"); bMapa.type = "button"; bMapa.id = "minimapa-abrir";
   alCambiarIdioma(() => { bMapa.title = tx(`${tituloDe("mapa")} · wheel: zoom in and out`, `${tituloDe("mapa")} · rueda: acercar y alejar`); bMapa.setAttribute("aria-label", tituloDe("mapa")); }); // v2 paridad: the name is the list's
   bMapa.append(miniCanvas);
   // MIS-257: the north is a button, not a letter painted on the canvas: it rides just inside the rim where north is (up, or swinging
   // round when the minimap turns with the camera) and pressing it puts the minimap back: centred on you, north up,
-  // the usual radius. Phosphor «compass» (house icons); on a phone the folded minimap has no buttons (movil.css).
+  // the usual radius. A bold «N» on an amber disc (it must read on the beige map and on a phone, where it stays: movil.css just makes it smaller).
   const caja = document.createElement("div"); caja.className = "caja";
   const bNorte = document.createElement("button"); bNorte.type = "button"; bNorte.className = "norte"; bNorte.id = "minimapa-norte";
-  bNorte.innerHTML = icono("compass", 16); ligar(bNorte, "aria-label", "North up: centre the minimap on you", "Norte arriba: centrar el minimapa en ti"); ligar(bNorte, "title", "North up · centre the minimap on you", "Norte arriba · centrar el minimapa en ti");
+  bNorte.innerHTML = '<span class="letra" aria-hidden="true">N</span>'; ligar(bNorte, "aria-label", "North up: centre the minimap on you", "Norte arriba: centrar el minimapa en ti"); ligar(bNorte, "title", "North up · centre the minimap on you", "Norte arriba · centrar el minimapa en ti");
   // Map v2.2: the filter is a panel apart, opened by a small magnifying glass on the minimap's lower-left rim (and one on the big map)
   const bFiltroMini = document.createElement("button"); bFiltroMini.type = "button"; bFiltroMini.className = "filtro-boton"; bFiltroMini.id = "minimapa-filtro";
   bFiltroMini.innerHTML = icono("magnifying-glass", 16); ligar(bFiltroMini, "aria-label", "Filter the map: what to show", "Filtrar el mapa: qué mostrar"); ligar(bFiltroMini, "title", "Filter the map: what to show", "Filtrar el mapa: qué mostrar");
@@ -911,6 +916,8 @@ export function montarMapa(h: HostMapa) {
 
   return {
     registro: reg,
+    /** A kind's look and name (the nearby list, V4, says «Persona», «Objeto»…); unknown kinds look like «otro». */
+    tipo: (id: string) => reg.tipo(id),
     /** Add or change a kind of marker (an adventure's own). */
     registrar: (id: string, t: Parameters<typeof reg.registrar>[1]): void => { reg.registrar(id, t); fichasV = NaN; limMini.forzar(); limGrande.forzar(); },
     /** Draw cards of a role as a kind (E4: the cards are re-read: they are no longer rebuilt every second). */

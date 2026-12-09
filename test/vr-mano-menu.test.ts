@@ -88,3 +88,17 @@ test("sin reloj visible ninguna mano queda ocupada por él: las dos andan", asyn
   f.grupos[0].dispatchEvent({ type: "selectend" } as never);
   assert.ok(await pellizcarEnAire(f, 1), "la derecha anda");
 });
+
+// V7 seated mode: a plain setting, off by default, only where VR exists, in the VR menu right before the height row
+test("modo sentado: ajuste apagado por defecto, solo con VR, en el menú de VR antes de la altura", async () => {
+  const { AJUSTES_MOTOR } = await import("../packages/client/src/ajustes-motor.ts");
+  const a = AJUSTES_MOTOR.find((x) => x.id === "sentadoVR");
+  assert.ok(a, "the setting is declared");
+  assert.equal(a.grupo, "controles");
+  assert.equal(a.tipo, "bool");
+  assert.equal(a.defecto, false);
+  assert.deepEqual(a.requiere, ["xrVr"]);
+  assert.equal(AJUSTES_MOTOR.filter((x) => x.id === "sentadoVR").length, 1);
+  const i = AJUSTES_VR.indexOf("controles.sentadoVR");
+  assert.ok(i >= 0 && AJUSTES_VR[i + 1] === "controles.alturaVR", "listed in the VR menu, just before «Height in VR»");
+});

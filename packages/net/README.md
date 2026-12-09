@@ -1,6 +1,6 @@
 # net
 
-Bit packing, quantized snapshots (6 bytes per visible entity at ground level, 8 with height — J2), area of interest with a priority cap K, message types, `Transport` + in-memory loopback + WebSocket client. Wire format `WIRE_FORMAT` = 2 since J2 (sent at the end of WELCOME; 0 = a server from before J2).
+Bit packing, quantized snapshots (6 bytes per visible entity at ground level, 8 with height — J2), area of interest with a priority cap K, message types, `Transport` + in-memory loopback + WebSocket client. Wire format `WIRE_FORMAT` = 3 since sim 5 (the own SNAPSHOT part carries the horizontal velocity and the movement counters: 40-byte header; 2 since J2 (sent at the end of WELCOME; 0 = a server from before J2).
 
 - **Does not:** Game rules; it knows bytes, not meaning beyond position.
 - **Depends on:** core, schema, ecs, sim (rule: `tools/layers.json`)

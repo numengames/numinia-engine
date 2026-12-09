@@ -18,9 +18,9 @@ const todos = (d: string) => readdirSync(d, { recursive: true, withFileTypes: tr
 const json = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 
 const MISIONES = ["01-abre-el-taller", "02-pon-un-farolillo", "03-muevelo", "04-apagalo", "05-mira-el-cable", "06-tu-primer-cable", "07-cuando-zona", "08-cuanto-espera", "09-varios-que", "10-encadena", "11-tu-mini-mision"];
-/** The Spanish translation of the Taller (idiomas.ts): one file per English file of the sheet, the note for AIs, Lumen and the missions. */
-const IDIOMAS_ES = ["ficha.json", "LEEME-IA.md", "pnj.lumen.json", ...MISIONES.map((m) => `misiones.${m}.json`)].map((f) => `aventura/idiomas/es.${f}`);
-const ENTORNO = ["ancestros", "dardos", "disparadores", "espacio-base", "lucha", "naturaleza", "pesca"];
+/** The Spanish translation of the Taller (idiomas.ts): one file per English file of the sheet, the note for AIs, Lumen, the missions and the sample cable (entorno/disparadores.json). */
+const IDIOMAS_ES = ["ficha.json", "LEEME-IA.md", "pnj.lumen.json", "entorno.disparadores.json", ...MISIONES.map((m) => `misiones.${m}.json`)].map((f) => `aventura/idiomas/es.${f}`);
+const ENTORNO = ["ancestros", "dardos", "disparadores", "entorno", "espacio-base", "funciones", "lucha", "naturaleza", "pesca"];
 /** Exactly what a new world's folder holds besides mundo.json / datos / claves (which the server makes after). */
 const ESPERADOS = [
   "aventura/ficha.json", "aventura/LEEME-IA.md", "aventura/LICENSE.md", ...IDIOMAS_ES, ...MISIONES.map((m) => `aventura/misiones/${m}.json`), "aventura/pnj/lumen.json",
@@ -39,12 +39,23 @@ test("a new world (the folder does not exist) is born with exactly the Taller fi
   assert.deepEqual(base, ESPACIO_BASE_NUEVO); assert.deepEqual(base, ficheroNuevo());
   // and each house piece written EMPTY or OFF so the new world has none of it
   assert.deepEqual(json(join(c.entorno, "naturaleza.json")), { schema: "numinia-engine/naturaleza@1", activa: false });
-  assert.deepEqual(json(join(c.entorno, "pesca.json")).sitios, []);
-  assert.deepEqual(json(join(c.entorno, "dardos.json")).sitios, []);
+  // the two minigames (fishing, darts) are there to switch ON, not on at birth (01-12): one pond, switched off
+  assert.deepEqual(json(join(c.entorno, "pesca.json")).sitios.map((x: { id: string }) => x.id), ["estanque"]);
+  assert.equal(json(join(c.entorno, "funciones.json")).pesca, false, "fishing is born switched off");
+  // darts are there to switch ON, not on at birth (01-12: «no es que nazcan con una diana, es que lo puedes activar»): one board,
+  // thrown at by hand from its line in VR or hung on your own wall in AR (remoto), and the switch off
+  assert.deepEqual(json(join(c.entorno, "dardos.json")).sitios.map((x: { id: string; remoto?: boolean }) => [x.id, x.remoto]), [["diana", true]]);
+  assert.equal(json(join(c.entorno, "funciones.json")).dardos, false, "darts are born switched off");
   assert.equal(json(join(c.entorno, "dardos.json")).enlace, false, "no AR darts link to the Tower either");
   assert.deepEqual(json(join(c.entorno, "lucha.json")).criaturas, []);
   const anc = json(join(c.entorno, "ancestros.json")); assert.deepEqual([anc.hologramas, anc.muros], [[], []], "no Salón de los Ancestros");
-  assert.equal(existsSync(join(c.entorno, "entorno.json")), false, "the base space's own look: no entorno.json of the Taller's night");
+  // the Taller's entorno.json: the same midnight the espacio base is born with (hora 0, the sun follows the clock: the light comes from the moon drawn), a brighter
+  // key/fill so a dark avatar reads, and the arrival facing Lumen (Lumen faces back)
+  const ent = json(join(c.entorno, "entorno.json")); assert.deepEqual(ent.hora, { valor: 0, mueveElSol: true, cicloMinutos: 0 }); assert.equal(ent.sol.altura, undefined, "the clock moves the sun: no sol.altura here");
+  const lumen = json(join(c.aventura, "pnj", "lumen.json")), cara = (dx: number, dz: number) => Math.round(Math.atan2(dx, dz) * 180 / Math.PI);
+  const a = ent.aparicion as { x: number; z: number; giro: number; radio: number }, L = lumen.posicion as { x: number; z: number };
+  assert.ok(Math.abs(cara(L.x - a.x, L.z - a.z) - a.giro) <= 1, "people arrive facing Lumen");
+  assert.ok(Math.abs(cara(a.x - L.x, a.z - L.z) - Number(lumen.giro)) <= 1, "Lumen faces where people arrive");
   // the sample cable
   const cables = json(join(c.entorno, "disparadores.json")).disparadores;
   assert.deepEqual(cables.map((d: { id: string }) => d.id), ["boton-rojo"]);
@@ -129,7 +140,7 @@ test("the real server on a fresh folder starts the Taller and only it: 11 missio
   try {
     for (let i = 0; i < 150 && !log.includes("[instancia]"); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(log.includes("[instancia]"), log);
-    for (const re of [/aventura: 11 misiones, 1 personas, 0 cosas/, /pesca: 0 sitio\(s\)/, /lucha: 0 criatura\(s\)/, /dardos: 0 diana\(s\)/, /naturaleza: apagada/, /espacio base: encendido \(semilla 42\)/, /disparadores: 1 disparador/, /\[ficha\] el mundo se llama «Learn to Build»/, /dardos enlazados apagados/]) assert.match(log, re);
+    for (const re of [/aventura: 11 misiones, 1 personas, 0 cosas/, /pesca: 1 sitio\(s\)/, /lucha: 0 criatura\(s\)/, /dardos: 1 diana\(s\)/, /funciones: dardos no, pesca no/, /naturaleza: apagada/, /espacio base: encendido \(semilla 42\)/, /disparadores: 1 disparador/, /\[ficha\] el mundo se llama «Learn to Build»/, /dardos enlazados apagados/]) assert.match(log, re);
     assert.doesNotMatch(log, /sin ficha|no se usa|problema|desconocida/i, "no file of the template is refused by the engine");
     const st = await (await fetch(`http://127.0.0.1:${PORT}/status`)).json() as Record<string, unknown>;
     assert.equal(st.nombre, "Learn to Build"); assert.equal(st.espacioBase, true); assert.equal(st.dardosEnlace ?? null, null, "no AR darts link in /status");

@@ -52,9 +52,10 @@ test("webSocketClient: sin nada en espera, onMessage no entrega nada", () => {
 
 test("la página abre el socket antes de pedir /status y de montar la vista, y la sonda va tras el primer cuadro", () => {
   const src = readFileSync(new URL("../apps/plaza/main.ts", import.meta.url), "utf8");
-  const socket = src.indexOf("const transport = webSocketClient(url);");
+  const socket = src.indexOf("const transport = transporteReconectable((reanuda) => webSocketClient(reanuda ? conReanudar(url) : url)"); // U1R: the first socket opens right here; a later one only after a drop
   assert.ok(socket > 0, "el socket se crea en main.ts");
-  assert.equal(src.split("webSocketClient(url)").length - 1, 1, "una sola conexión");
+  assert.equal(src.split("webSocketClient(").length - 1, 1, "una sola conexión (la primera y las de reconectar salen de la misma línea)");
+  assert.equal(src.split("transporteReconectable(").length - 1, 1, "un solo transporte");
   assert.ok(socket < src.indexOf("fetch(`${activos}/status`)"), "antes de pedir /status");
   assert.ok(socket < src.indexOf("await createView("), "antes de montar la vista 3D");
   assert.ok(src.indexOf("transport.opened.catch(() => {})") > socket, "el rechazo temprano no queda sin atender");

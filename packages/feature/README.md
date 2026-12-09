@@ -22,7 +22,7 @@ gives `{ x, y, z }`. An adventure's text files (J5): `api.aventura(carpeta)` (se
   another feature's event on the server, scope `"server"` = no page hears it, `visible` = who a player's page draws),
   `ClientApi` (`on`, `send`, `state`, `action`, `view`; J3: `view.nameTag`, `view.bubble`), `escapeHtml`
 - **Limits (v1):** intents rate-limited per player (default 4/s, burst 8) and queued until the next
-  tick (≤ 32 per player); events scoped `to` one player, `near` a player or a point (default 32 m) or
+  tick (≤ 32 per player); events scoped `to` one player, `only` a list of players (J3b; `silent` = listeners do not hear it again), `near` a player or a point (default 32 m) or
   `all`; shared state is sent to everyone (area-of-interest scoping is J9); text fields ≤ 512 bytes;
   client → server messages ≤ 1,024 bytes (WebSocket limit); POST bodies to feature routes ≤ 4 KB.
 - **Settings (N2):** `ajustes?: AjusteDecl[]` in a declaration (≤ 16, validated like the rest: a bad one refuses the

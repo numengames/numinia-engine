@@ -1,5 +1,14 @@
 {
   "schema": "numinia-engine/pesca@1",
-  "sitios": [],
-  "notas": "Sin sitios de pesca: sin este fichero el motor pone su estanque de la casa en x 18, z −14."
+  "sitios": [
+    {
+      "id": "estanque",
+      "nombre": "Estanque",
+      "x": -8,
+      "y": 0,
+      "z": -8,
+      "radio": 4
+    }
+  ],
+  "notas": "Un estanque, APAGADO al nacer (funciones.json «pesca»: false): quien construye lo enciende en Ajustes → Este mundo (VR) o Construir → Entorno → Funciones. 01-12: los minijuegos (pesca, dardos) se activan, no nacen puestos."
 }

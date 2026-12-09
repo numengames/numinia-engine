@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  MARCOS_PLAZA, ANCLAS, ANCHO_MIN_MARCOS, ANCHO_COMPACTO, TOPE_AVISOS, AVISOS_MAX, SEGUNDOS_AL_CAMBIAR, apilarAviso, avisosVisibles, cajaDe, rectDe, cssMarcos, validarMarcos, marcosVisibles,
+  MARCOS_PLAZA, ANCLAS, ANCHO_MIN_MARCOS, ANCHO_COMPACTO, ANCHO_ESTRECHO, TOPE_AVISOS, AVISOS_MAX, SEGUNDOS_AL_CAMBIAR, apilarAviso, avisosVisibles, cajaDe, rectDe, sitioDe, nombreSitio, marcosConSitio, cssMarcos, validarMarcos, marcosVisibles,
   formatoHora, etiquetaHora, modoHora, msHastaMinuto, MODOS_HORA, AJUSTES_MOTOR, resolverTexto, validarAjuste, crearAjustes, crearCapacidades, leerNavegador,
 } from "../packages/client/src/ajustes.ts";
 import type { MarcoDensidad, Densidad, Guardado } from "../packages/client/src/ajustes.ts";
@@ -29,29 +29,48 @@ test("the wireframe's boxes at 1600×900: «now» top left, map + clock top righ
   assert.equal(cajaDe(marco("hud.reloj"), "normal")!.ancla, "arriba-derecha");
   assert.equal(cajaDe(marco("hud.minimapa"), "normal")!.dy, 94);
   assert.deepEqual(rect("hud.avisos"), { x: 580, y: 14, w: 440, h: 0 }, "notices: centred, 440 wide, at y = 14");
-  assert.deepEqual(rect("hud.accion"), { x: 620, y: 728, w: 360, h: 52 });
-  assert.deepEqual(rect("hud.acciones"), { x: 620, y: 804, w: 360, h: 80 });
+  // the action bar grows with its chips (no fixed height: two rows of chips took 130 px and the second row left the screen); what is stacked
+  // over it is pushed by its real height (`tras` + the page's --sitio-* variable), here 130 + 12 of air
+  const sitios = { "hud.acciones": sitioDe(130, true), "hud.habilidades": sitioDe(66, true) };
+  assert.deepEqual(rectDe({ ...cajaDe(marco("hud.acciones"), "normal")!, alto: 130 }, 1600, 900), { x: 620, y: 754, w: 360, h: 130 });
+  assert.deepEqual(rectDe({ ...cajaDe(marco("hud.habilidades"), "normal")!, alto: 66 }, 1600, 900, sitios), { x: 620, y: 676, w: 360, h: 66 });
+  assert.deepEqual(rectDe(cajaDe(marco("hud.accion"), "normal")!, 1600, 900, sitios), { x: 620, y: 612, w: 360, h: 52 }, "the prompt sits above the bar and the skills: it appears without moving them");
   assert.equal(cajaDe(marco("hud.chat"), "normal")!.ancho, 440);
   assert.deepEqual(rectDe({ ...cajaDe(marco("hud.chat"), "normal")!, alto: 150 }, 1600, 900), { x: 16, y: 734, w: 440, h: 150 });
   assert.equal(cajaDe(marco("hud.misiones"), "normal")!.ancho, 292);
   assert.equal(cajaDe(marco("hud.ayuda"), "completo")!.ancho, 410);
 });
 
-test("no overlap at 1600×900 and at 1280×720 between the frames that show together at each level", () => {
-  const conAlto: Record<string, number> = { "hud.reloj": 28, "hud.minimapa": 152 + 34, "hud.barra": 44, "hud.chat": 150, "hud.avisos": 38, "hud.ayuda": 100, "hud.objetivo": 92 };
+test("no overlap at 1600×900, 1280×720 and 1000×700 between the frames that show together at each level (stacks follow the real heights)", () => {
+  // heights of what the content takes (the table gives none for these); the action bar is the real two-row one (7 chips since the dash)
+  const conAlto: Record<string, number> = { "hud.reloj": 28, "hud.minimapa": 152 + 34, "hud.barra": 44, "hud.chat": 150, "hud.avisos": 38, "hud.ayuda": 100, "hud.objetivo": 92, "hud.acciones": 130, "hud.habilidades": 66, "hud.accion": 52, "hud.personaje": 80 };
   const conAncho: Record<string, number> = { "hud.reloj": 82, "hud.minimapa": 190, "hud.barra": 460 }; // what the content takes (no width in the table)
-  for (const [W, H] of [[1600, 900], [1280, 720]] as const) for (const n of ["minimo", "normal", "completo"] as const) {
-    const cajas = marcosVisibles(n).map((id) => [id, cajaDe(marco(id), n)] as const).filter(([, c]) => c).map(([id, c]) => {
-      const compacta = W < ANCHO_COMPACTO, cc = cajaDe(marco(id), n, compacta)!;
-      const caja = { ...cc, alto: cc.alto ?? conAlto[id] ?? 40, ancho: cc.ancho ?? conAncho[id] };
-      if (id === "hud.chat" && n === "completo") caja.alto = 300;
-      if (id === "hud.chat" && n === "minimo") caja.alto = 38;
-      return [id, rectDe(caja, W, H)] as const;
+  for (const [W, H] of [[1600, 900], [1280, 720], [1000, 700]] as const) for (const n of ["minimo", "normal", "completo"] as const) {
+    const compacta = W < ANCHO_COMPACTO, estrecha = W < ANCHO_ESTRECHO;
+    const altoDe = (id: string, n: Densidad) => (id === "hud.chat" && n === "completo" ? 300 : id === "hud.chat" && n === "minimo" ? 38 : conAlto[id] ?? 40);
+    const sitios: Record<string, number> = {};
+    for (const m of marcosConSitio()) sitios[m.id] = sitioDe(altoDe(m.id, n), marcosVisibles(n).includes(m.id));
+    const cajas = marcosVisibles(n).map((id) => [id, cajaDe(marco(id), n, compacta, estrecha)] as const).filter(([, c]) => c).map(([id, c]) => {
+      const caja = { ...c!, alto: c!.alto ?? altoDe(id, n), ancho: c!.ancho ?? conAncho[id] };
+      return [id, rectDe(caja, W, H, sitios)] as const;
     });
+    for (const [id, r] of cajas) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H, `${W}×${H} ${n}: ${id} leaves the screen (${JSON.stringify(r)})`);
     for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) {
       assert.equal(choca(cajas[i][1], cajas[j][1]), false, `${W}×${H} ${n}: ${cajas[i][0]} and ${cajas[j][0]} overlap`);
     }
   }
+});
+
+test("a frame stacked behind another follows it: its box is pushed by the measured room, the CSS carries the variable, nothing named is unknown", () => {
+  assert.equal(sitioDe(130, true), 142);
+  assert.equal(sitioDe(130, false), 0, "a hidden frame leaves no gap");
+  assert.equal(sitioDe(0, true), 0, "an empty one neither");
+  assert.equal(nombreSitio("hud.acciones"), "--sitio-hud-acciones");
+  assert.deepEqual(marcosConSitio().map((m) => m.id).sort(), ["hud.acciones", "hud.avisos", "hud.chat", "hud.habilidades"]);
+  const css = cssMarcos();
+  assert.ok(css.includes("bottom:calc(16px + var(--sitio-hud-acciones, 0px)"), "skills ride on the action bar's real height");
+  assert.ok(css.includes("@media (min-width:900px) and (max-width:1299px)"), "the narrow screens have their own rules");
+  assert.equal(validarMarcos([{ ...marco("hud.accion"), caja: { ...marco("hud.accion").caja!, tras: ["hud.no-existe"] } }, ...MARCOS_PLAZA.filter((m) => m.id !== "hud.accion")]).length, 1);
 });
 
 test("cssMarcos: one rule per box, wide screens only, glass by table, plain at the lowest quality, no rule sets display (hidden still hides)", () => {

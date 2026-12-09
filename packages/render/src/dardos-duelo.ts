@@ -135,7 +135,18 @@ export function pintarPanel(ctx: CanvasRenderingContext2D, p: Panel, conBoton = 
   ctx.textBaseline = "middle";
   if (p.ronda) { ctx.fillStyle = "#c9d3dc"; ctx.font = "600 26px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(p.ronda, w / 2, 24); }
   const nombre = (s: string) => (s.length > 14 ? `${s.slice(0, 13)}…` : s);
-  p.filas.forEach((f, i) => {
+  if (p.filas.length === 2) { // two players: a modern electronic board's screen, «JUGADOR 1 | JUGADOR 2», big scores, the turn lit in gold
+    const top = 40, bot = fy - 26, cw = (w - 36) / 2;
+    p.filas.forEach((f, i) => {
+      const x = 12 + i * (cw + 12), cx = x + cw / 2;
+      ctx.fillStyle = f.turno ? "rgba(255,210,122,.95)" : "rgba(255,255,255,.07)"; ctx.beginPath(); ctx.roundRect(x, top, cw, bot - top, 14); ctx.fill();
+      const tinta = f.turno ? "#1b1f24" : f.fuera ? "#7f8993" : "#eef2f6";
+      ctx.textAlign = "center"; ctx.fillStyle = f.turno ? "#1b1f24" : "#ffd27a"; ctx.font = "800 17px system-ui, sans-serif";
+      ctx.fillText(`JUGADOR ${i + 1}${f.yo ? " · TÚ" : ""}`, cx, top + 16);
+      ctx.fillStyle = tinta; ctx.font = "800 50px system-ui, sans-serif"; ctx.fillText(String(f.puntos), cx, top + (bot - top) / 2 + 4);
+      ctx.globalAlpha = 0.8; ctx.font = "600 16px system-ui, sans-serif"; ctx.fillText(nombre(f.nombre), cx, bot - 13); ctx.globalAlpha = 1;
+    });
+  } else p.filas.forEach((f, i) => {
     const y = 56 + i * FILA_PX;
     if (f.turno) { ctx.fillStyle = "rgba(255,210,122,.22)"; ctx.beginPath(); ctx.roundRect(12, y - 17, w - 24, 34, 10); ctx.fill(); }
     ctx.fillStyle = f.fuera ? "#7f8993" : f.turno ? "#ffd27a" : "#eef2f6"; ctx.font = `${f.turno ? 800 : 600} 30px system-ui, sans-serif`;

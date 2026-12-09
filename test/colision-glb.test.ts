@@ -171,6 +171,9 @@ test("h1: objetos is version 8 with colision ninguna|caja|malla; a v5 value (no 
   assert.ok(!mal.ok);
   // the wire: a solid box still comes out of the same fields the simulation reads (nothing changed for the pages)
   assert.equal(solidsFrom([["o1", r.value]]).length, 6);
+  // a malla thing collides by its triangles only: its box is not a solid (it would wall in its own stairs and ramps)
+  assert.equal(solidsFrom([["o1", { ...r.value, colision: "malla" }]]).length, 0);
+  assert.equal(solidsFrom([["o1", { ...r.value, colision: "malla" }], ["o2", r.value]]).length, 6);
 });
 
 const PNG = "f".repeat(64);

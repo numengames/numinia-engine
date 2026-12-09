@@ -78,7 +78,7 @@ export const crearMovedores = (opts: { movedores?: MovedorFichero[] } = {}) => s
     const p = reposo(v.f, v.n);
     publicar(v, p, v.lado);
     if (!v.mandado && !v.f.evento) return; // a clock that ticks by itself and tells nobody: nothing to announce every second
-    api.emit("llegada", { id: v.f.id, nombre: v.f.nombre, lado: v.lado, evento: v.f.evento, paso: v.n }, { near: { x: p.x, z: p.z }, radius: Number(movedores.state?.radius ?? 64) });
+    api.emit("llegada", { id: v.f.id, nombre: v.f.nombre, lado: v.lado, evento: v.f.evento, paso: v.n, x: p.x, z: p.z }, { near: { x: p.x, z: p.z }, radius: Number(movedores.state?.radius ?? 64) });
   };
 
   const llegada = (v: Vivo) => {
@@ -86,7 +86,8 @@ export const crearMovedores = (opts: { movedores?: MovedorFichero[] } = {}) => s
     const ladoFinal: Lado = v.haciaB ? "b" : "a";
     v.marcha = false; v.lado = ladoFinal; v.t = 0; v.esperaRestante = v.f.espera; v.ticksDesdePublicado = 0;
     publicar(v, poseDe(v.f, ladoFinal), ladoFinal);
-    api.emit("llegada", { id: v.f.id, nombre: v.f.nombre, lado: ladoFinal, evento: v.f.evento }, { near: { x: poseDe(v.f, ladoFinal).x, z: poseDe(v.f, ladoFinal).z }, radius: Number(movedores.state?.radius ?? 64) });
+    const fin = poseDe(v.f, ladoFinal);
+    api.emit("llegada", { id: v.f.id, nombre: v.f.nombre, lado: ladoFinal, evento: v.f.evento, x: fin.x, z: fin.z }, { near: { x: fin.x, z: fin.z }, radius: Number(movedores.state?.radius ?? 64) });
     // an explicit side asked for mid-ride (the cable's `lado`) is honoured now that it has stopped; if it already is there, nothing
     const quiere = v.pendiente; v.pendiente = null;
     if (quiere && quiere !== ladoFinal) empezar(v, ladoFinal === "a");

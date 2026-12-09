@@ -4,6 +4,7 @@
 // so the card is aria-hidden. In VR the HTML is not drawn: the label over the roller's head and /tirar in the chat are.
 import type { Tirada, Torre } from "../../features/dados/client.ts";
 import { tx } from "../../packages/feature/src/idioma.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 type Dados = {
   ultima(): Tirada | null;
@@ -90,6 +91,6 @@ export function montarDados(o: { dados: Dados; yo: () => { x: number; z: number 
   };
   barra.hidden = true;
   dados.alCambiar((q) => { if (q === "tirada") { const t = dados.ultima(); if (t) pintarTirada(t); } pintarBarra(); });
-  window.setInterval(pintarBarra, 400); // you walk up to a tower: the buttons follow
+  cadaVisible(pintarBarra, 400); // you walk up to a tower: the buttons follow
   return { cerca };
 }

@@ -94,3 +94,17 @@ test("E04 entorno: the analytic dome is live on EVERY tier, drawn last and depth
   const otra = e.atmosfera(atmosferaNaturaleza(NIVEL_AGUA, "analitico"));
   assert.equal(cielos(world)[0].material, matAnalitico); otra();
 });
+
+test("night light = the drawn moon: entorno.ts lights the night from the moon's own place (the crescent's, or the espacio base's full moon, 24° up at the sun's bearing)", async () => {
+  const { LUNA_BASE, LUNA_CRECIENTE } = await import("../packages/render/src/cielo-analitico.ts");
+  const { atmosferaEspacioBase } = await import("../packages/render/src/espacio-base/atmosfera.ts");
+  assert.ok(LUNA_BASE.grados >= 10 && LUNA_BASE.grados <= 40, "high enough to be in the frame");
+  for (const [luna, nombre] of [[LUNA_CRECIENTE, "crescent"], [LUNA_BASE, "base"]] as const) {
+    const { e } = banco();
+    e.atmosfera(nombre === "base" ? atmosferaEspacioBase() : atmosferaNaturaleza(NIVEL_AGUA, "analitico"));
+    e.aplicar({ ...MUNDO, solAltura: -65, solRumbo: 20, solHora: true, hora: 0 } as never);
+    const dibujada = direccionLuna(e.solDir, new THREE.Vector3(), luna.grados, luna.mismoRumbo);
+    assert.ok(e.luzDir.distanceTo(dibujada) < 1e-9, `${nombre}: the night light points at the moon the sky draws`);
+    assert.ok(e.luzDir.y > 0.2, "the moon is above the horizon: the light falls from above");
+  }
+});

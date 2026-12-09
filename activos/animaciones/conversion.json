@@ -437,6 +437,28 @@
    "speedPerHipHeight": 0,
    "minToeY": 0.002,
    "sha256": "ba912170434a9ff3cc1e710f5c605e9fe7752ee1d430bbe0d3817a8fe93ebd5d"
+  },
+  "brioso": {
+   "from": "100STYLE Rushed_FW.bvh frames 1893-1941",
+   "duration": 0.8,
+   "frames": 25,
+   "tracks": 53,
+   "bytes": 32252,
+   "speedMs": 1.81,
+   "speedPerHipHeight": 1.87,
+   "minToeY": 0,
+   "sha256": "308cce9cb100678c3ea436a2c1e9c54b4890c1514d9adc87940bf1dc8834d4a5",
+   "externo": {
+    "fuente": "https://zenodo.org/records/8127870",
+    "licencia": "CC-BY-4.0",
+    "credito": "The 100STYLE Dataset - Ian Mason",
+    "bvhSha256": "c6fd20797c3d75afd99ea9c8588ac89d722912083703ef778012d0c7e1a91758",
+    "cuadros": [
+     1893,
+     1941
+    ],
+    "viajeCapturaMs": 1.971
+   }
   }
  },
  "rest": {

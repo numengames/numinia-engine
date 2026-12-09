@@ -11,7 +11,7 @@ import { ClientSession } from "../packages/client/src/index.ts";
 import type { GuestKeeper } from "../packages/client/src/index.ts";
 import { signer } from "../packages/server/src/secret.ts";
 import { TICK_HZ } from "../packages/sim/src/index.ts";
-import { chat, TEXTO_MAX, CERCA_M, NOMBRES_M, HISTORIAL_MAX, RITMO_CERCA, RITMO_ZONA, RITMO_ZONA_TODOS, NOMBRES_MAX } from "../features/chat/feature.ts";
+import { chat, TEXTO_MAX, CERCA_M, NOMBRES_M, HISTORIAL_MAX, RITMO_CERCA, RITMO_ZONA, RITMO_ZONA_TODOS, NOMBRES_MAX, CERCA_TOPE, CERCA_VENTANA_TICKS } from "../features/chat/feature.ts";
 import chatServer, { AYUDA, NOMBRES_CADA_TICKS, ROBOT_TRAS_TICKS } from "../features/chat/server.ts";
 import { crearCliente } from "../features/chat/client.ts";
 import { limpiar, cortar, bytesDe } from "../features/chat/texto.ts";
@@ -282,6 +282,76 @@ test("bandwidth with chat (K=50, 10 Hz): names and a chat line every 10 s per pe
   assert.ok(withChat - bare <= 10, `chat and names add ${(withChat - bare).toFixed(1)} kbit/s`);
 });
 
+/** J3b: 200 people within 20 m of each other and of a listener, each saying one line in the same tick. */
+function multitud(opts: { hablan: boolean; texto?: string }) {
+  const oidas: Msg[] = [];
+  const oyente = serverPart(defineFeature({ id: "oyente", version: 1, describe: "Prueba: oye el chat cercano." }), (api) => { api.listen("chat", "dicho", (m) => { oidas.push(m); }); });
+  const W = world(201, { capacity: 256, extra: [oyente] });
+  const [L, ...T] = W.clients;
+  W.pump(2);
+  W.place(L.s.entity, 0, 0);
+  T.forEach((c, i) => W.place(c.s.entity, 1 + i * 0.09, 0)); // 1.00 … 18.91 m: the talker i is the (i+1)-th nearest to L
+  W.pump(2);
+  const enviados = () => (W.inst as unknown as { conns: { transport: { sentBytes: number } }[] }).conns.map((x) => x.transport.sentBytes);
+  const base = enviados();
+  if (opts.hablan) T.forEach((c, i) => c.s.features.send("chat", "decir", { texto: (opts.texto ?? "t") + i }));
+  W.pump(CERCA_VENTANA_TICKS + 2);
+  const bytes = enviados().map((b, i) => b - base[i]);
+  return { W, L, T, oidas, bytes };
+}
+
+test("crowd (J3b): 200 talk in one tick — each listener gets at most CERCA_TOPE lines a window, always the nearest speakers", () => {
+  const { L, T, oidas } = multitud({ hablan: true });
+  // the listener at the origin: exactly the 4 nearest talkers, nearest first
+  assert.deepEqual(textos(L), ["t0", "t1", "t2", "t3"].slice(0, CERCA_TOPE));
+  // every talker: its own line at once + the CERCA_TOPE nearest OTHER talkers (distance = |x_i − x_j|); the listener at the origin is not a talker
+  for (let i = 0; i < T.length; i++) {
+    const otros = T.map((_, j) => j).filter((j) => j !== i).sort((a, b) => Math.abs(a - i) - Math.abs(b - i) || a - b).slice(0, CERCA_TOPE);
+    const vistas = textos(T[i]).map((x) => Number(x.slice(1)));
+    assert.equal(vistas.length, CERCA_TOPE + 1, `talker ${i} got ${vistas.length} lines`);
+    assert.ok(vistas.includes(i), "its own line is echoed");
+    // tie at equal distance (one either side): the older line wins → the smaller index
+    assert.deepEqual(vistas.filter((x) => x !== i).sort((a, b) => a - b), otros.sort((a, b) => a - b), `talker ${i} reads its nearest`);
+  }
+  assert.equal(oidas.length, 200, "server features hear each line once, whoever it reached");
+  assert.equal(CERCA_TOPE, 4);
+});
+
+test("crowd (J3b): the next window starts fresh, a quiet room delivers at once, per-client bytes stay bounded", () => {
+  const texto = "x".repeat(80);
+  const callada = multitud({ hablan: false }), llena = multitud({ hablan: true, texto });
+  // chat bytes per client = the same run with and without the talking (same positions, same names, same snapshots)
+  const extra = llena.bytes.map((b, i) => b - callada.bytes[i]);
+  const peor = Math.max(...extra);
+  const linea = 4 + 2 + 2 + 10 + 80 + 3; // header + entity + quien + «Robot N» + text + length bytes: a generous bound per `dicho`
+  console.log(`[J3b] 200 talkers, 80-byte lines, one window: worst client +${peor} B (cap ${(CERCA_TOPE + 1) * linea} B); without the cap: ${200 * linea} B`);
+  assert.ok(peor <= (CERCA_TOPE + 1) * linea, `${peor} B`);
+  assert.ok(peor > 0);
+  // a second window gives each listener a fresh budget
+  const { W, L, T } = multitud({ hablan: true });
+  W.pump(CERCA_VENTANA_TICKS);
+  for (let i = 0; i < T.length; i++) T[i].s.features.send("chat", "decir", { texto: `u${i}` });
+  W.pump(CERCA_VENTANA_TICKS + 2);
+  assert.deepEqual(textos(L), ["t0", "t1", "t2", "t3", "u0", "u1", "u2", "u3"]);
+  // a quiet room is not delayed: two lines in a window (≤ the cap) arrive at the next tick, not at the end of the window
+  const Q = world(2);
+  Q.pump(); Q.place(Q.clients[0].s.entity, 0, 0); Q.place(Q.clients[1].s.entity, 5, 0); Q.pump(CERCA_VENTANA_TICKS);
+  Q.clients[0].chat.decir("uno"); Q.clients[0].chat.decir("dos"); Q.pump(2);
+  assert.deepEqual(textos(Q.clients[1]), ["uno", "dos"]);
+});
+
+test("crowd (J3b): a blocked speaker never reaches the listener, even with room in the budget", () => {
+  let api!: ServerApi;
+  const roles = serverPart(defineFeature({ id: "roles", version: 1, describe: "Prueba: avisa de un bloqueo.", events: { bloqueo: { describe: "quien deja de leer a `a`.", fields: { quien: { kind: "int", min: 0, max: 65535 }, a: { kind: "int", min: 0, max: 65535 }, si: { kind: "int", min: 0, max: 1 } }, announce: "silent" } } }), (a) => { api = a; });
+  const W = world(3, { extra: [roles] });
+  const [A, B, C] = W.clients;
+  W.pump(); W.place(A.s.entity, 0, 0); W.place(B.s.entity, 3, 0); W.place(C.s.entity, 6, 0);
+  api.emit("bloqueo", { quien: B.s.entity, a: A.s.entity, si: 1 }, "server");
+  A.chat.decir("hola"); W.pump(2);
+  assert.deepEqual(textos(C), ["hola"]);
+  assert.deepEqual(textos(B), [], "B blocked A");
+});
+
 test("limits.json carries the chat limits from the feature itself", () => {
   const lim = JSON.parse(readFileSync("limits.json", "utf8")).limits as { key: string; value: unknown }[];
   const v = (k: string) => lim.find((e) => e.key === k)?.value;
@@ -293,4 +363,5 @@ test("limits.json carries the chat limits from the feature itself", () => {
   assert.equal(v("chat_zone_history"), HISTORIAL_MAX);
   assert.equal(v("names_reach"), NOMBRES_M);
   assert.equal(v("names_per_page_max"), NOMBRES_MAX);
+  assert.equal(v("chat_near_cap_per_listener"), CERCA_TOPE);
 });

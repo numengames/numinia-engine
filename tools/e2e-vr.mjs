@@ -68,6 +68,19 @@ const shown = () => getComputedStyle(document.getElementById("vr")).display !== 
     await p.waitForFunction(() => globalThis.__numinia.view.vr.active, null, { timeout: 15000 }).catch(() => {});
     results.entered = await p.evaluate(() => globalThis.__numinia.view.vr.active);
     await p.waitForTimeout(1500);
+    // J19: «Altura del suelo en VR» — 10 cm shifts the session's floor: the head (and with it the hands) rises 0.10 m, live; 0 gives it back
+    {
+      const ojoY = () => p.evaluate(() => { const c = globalThis.__numinia.view.camera; c.updateWorldMatrix(true, false); return c.getWorldPosition(new c.position.constructor()).y; });
+      const antes = await ojoY();
+      await p.evaluate(() => { globalThis.__numinia.view.vr.alturaPieCm = 10; });
+      await p.waitForTimeout(700);
+      const con10 = await ojoY();
+      await p.evaluate(() => { globalThis.__numinia.view.vr.alturaPieCm = 0; });
+      await p.waitForTimeout(700);
+      const vuelta = await ojoY();
+      results.alturaPie = { antes: Math.round(antes * 1000) / 1000, con10: Math.round(con10 * 1000) / 1000, vuelta: Math.round(vuelta * 1000) / 1000 };
+      results.alturaPieOk = Math.abs(con10 - antes - 0.1) < 0.02 && Math.abs(vuelta - antes) < 0.02;
+    }
     results.driftWithStaleFlatInput = await drift(2000); // sticks at rest in the headset: you must stand still
     const p0 = await pos();
     // left stick pushed forward (thumbstick y = -1)
@@ -168,7 +181,7 @@ await browser.close();
 results.errors = errors;
 const ok = results.noXrButtonHidden && results.vrButtonShown && results.entered && results.moved > 0.5 && results.vignetteWhileMoving > 0.2
   && results.yawAfterHold === -30 && results.yawAfterBack === 0 && results.turnsOpposite && results.exited && errors.length === 0
-  && results.driftWithStaleFlatInput < 0.2 && results.driftAfterHands < 0.2 && results.driftWhileHidden < 0.2
+  && results.alturaPieOk && results.driftWithStaleFlatInput < 0.2 && results.driftAfterHands < 0.2 && results.driftWhileHidden < 0.2
   && results.axesAfterHands?.every((v) => v === 0) && results.exitButtonShown && results.exitAsks && results.exitByButton;
 console.log(JSON.stringify(results, null, 1));
 console.log(ok ? "E2E VR OK" : "E2E VR FALLA");

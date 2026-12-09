@@ -10,13 +10,12 @@
 //      happens at my fishing rod (the cast and the splash). They are not sent over the network: they belong to each person and sit at the head
 //      or at my feet. Also the VOICE of an NPC when MY conversation with it opens and closes (`pnj-voz.ts`): the chat is
 //      mine, so only I hear it, but it comes from the person, placed in 3D.
-//  - SHARED (sent by the SERVER, with its seed, from `features/sonido/server.ts`): the door, the dice, the
-//      dart (thrown and impact), the caught fish and the teleport — both mine and another person's. This page
+//  - SHARED (sent by the SERVER, with its seed, from `features/sonido/server.ts`): the door (also when it closes
+//      alone), the lock, the machine (a movedor arriving), the dice, the dart (thrown, and the impact at the board's
+//      own spot), the caught fish and the teleport — both mine and another person's. This page
 //      does NOT trigger them: if it did, each person would hear their own variant, and whoever stood beside them would hear something else.
 //      `COMPARTIDOS` is that list, and `sonarLocal` refuses to play any of them (if someday someone tries,
 //      it shows up in the log once and does not sound).
-//  - Waiting on a server event (they stay LOCAL, noted in docs/BACKLOG.md): the LOCK (its event
-//      `cerradura.abierta` does not say where it is) and the MACHINE (`movedores.llegada` neither).
 import { audio, type Nucleo } from "../../packages/render/src/audio/nucleo.ts";
 import { crearPuerta, materialDeSuelo, MATERIAL_DEF, type Material, type Opciones, type Puerta } from "../../packages/render/src/audio/sonar.ts";
 import { puente } from "./sonar.ts";
@@ -35,7 +34,7 @@ export const UMBRAL_CORRE = 2.5;
 export const AIRE_MIN_S = 0.25;
 
 /** The sounds ONLY the server sends: this page refuses to play them by itself (D-048). */
-export const COMPARTIDOS: readonly string[] = ["puerta", "dados", "dardo-lanzar", "dardo-impacto", "pesca-cobrar", "teleport"];
+export const COMPARTIDOS: readonly string[] = ["puerta", "cerradura", "maquina", "dados", "dardo-lanzar", "dardo-impacto", "pesca-cobrar", "teleport"];
 
 /** Footstep machine: given the body and the time that passed, returns the sounds due. No DOM, no audio. */
 export function crearPasos() {
@@ -62,7 +61,6 @@ export function crearPasos() {
 
 export type Pagina = {
   session: { entity: number; selfPosition(alpha: number): Cuerpo };
-  cerraduras: { alCambiar(fn: (q: string) => void): unknown };
   pesca: { estado(): { fase: string }; alCambiar(fn: (q: string) => void): unknown };
   /** The ground type of the zone where I am (`entorno@1`), if the world says. Without it, steps sound like stone. */
   suelo?: () => string | null;
@@ -101,7 +99,7 @@ export function montarSonidos(p: Pagina, puerta: Puerta = crearPuerta({ nucleo: 
   puente.sonar = sonarLocal;
   quitar.push(() => { if (puente.sonar === sonarLocal) puente.sonar = null; });
 
-  // Buttons do NOT sound (Pablo, 2026-10-19): what would make noise in the world sounds, not the interface. A click is already seen and
+  // Buttons do NOT sound (2026-10-19): what would make noise in the world sounds, not the interface. A click is already seen and
   // felt; a tick on top of each one saturates the mix and covers what does inform.
 
   // The material underfoot. Today the engine only knows the ground type of the ZONE (`entorno@1`: grass, earth, sand,
@@ -134,9 +132,8 @@ export function montarSonidos(p: Pagina, puerta: Puerta = crearPuerta({ nucleo: 
   (reloj as unknown as { unref?: () => void })?.unref?.();
   quitar.push(() => clearInterval(reloj));
 
-  // the lock: LOCAL for now. Its server event (`cerradura.abierta`) does not say where the lock is, so
-  // it cannot be sent to «whoever is near» without inventing a place. Noted in docs/BACKLOG.md.
-  p.cerraduras.alCambiar((q) => { if (q === "abierta") sonarLocal("cerradura", { gain: 0.8 }, 300); });
+  // the lock and the machine are SHARED now (S6f-1, S6f-2): their server events carry where they are (x/z), so
+  // `features/sonido/server.ts` plays them to whoever is near, not only to whoever opened the lock.
 
   // fishing: the cast and the splash are MINE (my rod, my hand). The caught fish is sent by the server, because
   // those around hear it: it is no longer touched here.

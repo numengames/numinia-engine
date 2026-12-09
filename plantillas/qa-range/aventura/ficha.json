@@ -1,0 +1,9 @@
+{
+  "formato": "ficha@1",
+  "nombre": "QA Range",
+  "version": "1.0.0",
+  "creador": "Numen Games",
+  "dueno": "pending",
+  "descripcion": "A test range to check how the engine looks and moves on every device: a movement course, a parkour circuit, a colour wall, materials, contrast floors and distance posts. Change the hour of the day to see it at night.",
+  "notas": "Template qa-range of the engine (MOTOR_PLANTILLA=qa-range), written by tools/plantilla-qa-range.mjs (own work, CC0). Nothing here is a game: it is a ruler."
+}

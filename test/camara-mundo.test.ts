@@ -109,7 +109,7 @@ test("P1 collision: barridoMalla stops the sphere r before a mesh wall (head-on 
   const b = pared(3);
   // straight at it, +z: the centre ray hits at 3, the sphere stops at 3 − r
   near(barridoMalla(b, 0, 1.7, 0, 0, 0, 1, 9, 0.2, 1, 0, 0, 0, 1, 0), 2.8, 0.01);
-  // 30° up and back (the default view): still the sphere's face, not the centre's
+  // 30° up and back: still the sphere's face, not the centre's
   const d = [0, 0.5, Math.sqrt(3) / 2];
   const t = barridoMalla(b, 0, 1.7, 0, d[0], d[1], d[2], 9, 0.2, 1, 0, 0, 0, d[2], -d[1]);
   near(t * d[2], 2.8, 0.02);
@@ -161,7 +161,7 @@ test("P1 arrival: «primera» starts level in first person, «tercera» with a g
   assert.equal(p.dentro, true); near(p.y, CAMARA.ojo, 1e-6); near(p.fx, 1, 1e-9);
   const b = crearOrbita(); b.mundo({ inicio: "tercera", max: 0, giro: 180 }); b.llegar();
   const q = b.pose(pies, pose());
-  near(Math.hypot(q.x, q.z), CAMARA.inicio.dist * Math.sqrt(3) / 2, 0.01); near(q.y, CAMARA.ojo + CAMARA.inicio.dist / 2, 1e-3);
+  near(Math.hypot(q.x, q.z), CAMARA.inicio.dist * Math.cos(CAMARA.inicio.pitch), 0.01); near(q.y, CAMARA.ojo + CAMARA.inicio.dist * Math.sin(CAMARA.inicio.pitch), 1e-3);
   assert.ok(q.fz < -0.8 && Math.abs(q.fx) < 1e-9, "looks to −z");
   const c = crearOrbita(), antes = JSON.stringify(c.pose(pies, pose()));
   c.llegar(); c.mundo(null); c.llegar();

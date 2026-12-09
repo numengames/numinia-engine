@@ -8,6 +8,7 @@
 import type { Contador } from "../../features/contadores/client.ts";
 import { formato } from "../../features/contadores/client.ts";
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 type Contadores = {
   lista(): Contador[];
@@ -67,7 +68,7 @@ export function montarContadores(o: { contadores: Contadores; yo: () => { x: num
     }
   };
   contadores.alCambiar((q) => { if (q === "lista") pintar(); });
-  window.setInterval(pintar, 500); // you walk up to a counter: the buttons appear
+  cadaVisible(pintar, 500); // you walk up to a counter: the buttons appear
   pintar();
   return { visibles };
 }

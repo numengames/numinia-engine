@@ -10,6 +10,7 @@ import { VOZ_OPUS, VOZ_MULAW, aMulaw, deMulaw } from "../../packages/net/src/ind
 import { decaerBoca } from "../../packages/render/src/avatares-politica.ts";
 import { audio } from "../../packages/render/src/audio/nucleo.ts"; // S1: the engine's one audio graph and its buses
 import { icono } from "./iconos.ts";
+import { vozMotorDuck } from "./voz-motor.ts";
 import { tx, ligar, alCambiarIdioma } from "../../packages/feature/src/idioma.ts";
 
 type Sesion = {
@@ -163,7 +164,7 @@ export function montarVoz(o: { session: Sesion; view: Vista; escribiendo(e: Keyb
       if (v.nivelBoca > HABLANDO) hablando = true;
     }
     // S1: someone is talking nearby, so music, ambience and effects step back (never the interface or the voices)
-    nucleo.duck(hablando);
+    nucleo.duck(hablando || vozMotorDuck()); // V3: the engine's own voice also holds the rest down
   }, 100);
 
   // ---- speaking ----

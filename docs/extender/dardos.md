@@ -103,6 +103,16 @@ comporta exactamente como en v1. Es una pieza del motor: cualquier mundo la acti
   entra en la diana elegida). En el panel 3D de la pared, si no estás en ninguna partida y hay una diana libre,
   aparece «Unirme a la partida». Funciona con ratón y con el dedo (el chip mide ≥ 48 px). Un mundo lo activa solo
   con `"remoto": true` en su `dardos.json`; el servidor sigue decidiendo quién entra.
+- **Diana remota de un jugador** (`remoto` sin `duelo`): la pared también entra en ella (`elegirSitioAR` la toma
+  después de las dianas de duelo). Se juega como v1, sin panel de turnos: tres dardos cierran la tirada y el cuarto
+  pide una nueva desde la pared; salir de la AR suelta la diana. Prueba: `tools/e2e-piernas/dardos-ar-solo.mjs`.
+- **Tiro con el brazo en la pared (gafas).** Con mando o mano en unas gafas, la pared no usa barra de fuerza: al colgar la
+  diana aparece una mesita blanca a tu derecha con tres dardos; el gatillo (o el pellizco) coge uno y lo ves en la mano,
+  y al soltarlo en pleno movimiento sale con la velocidad y la dirección de tu mano (las mismas cuentas que en VR,
+  `features/dardos/lanzamiento.ts` + `gesto.ts`, leídas por `apps/plaza/dardos-ar-tiro.ts`) y vuela en un arco con
+  gravedad. Si la mano está quieta o va hacia atrás, el dardo cae al suelo y vuelve a la mesa; cuando se acaban los
+  tres, vuelven solos. El móvil sigue con la barra; el servidor sigue decidiendo dónde se clava. Prueba:
+  `test/dardos-ar-tiro.test.ts` y la misma pierna `dardos-ar-solo.mjs` (cuatro tiros con el brazo, uno flojo que cae).
 - **Partida.** El primer `jugar` es el anfitrión y la diana queda en `espera`; el segundo `jugar` de otra
   persona empieza la partida (la diana pasa a `ocupado`); un tercero recibe «Ya hay un duelo en marcha». Los turnos
   alternan anfitrión, invitado, anfitrión… (un turno = 3 dardos, mismo código y puntuación que v1). `lanzar`

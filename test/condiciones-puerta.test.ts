@@ -92,7 +92,7 @@ const ver = (_M: M, p: M["gente"][number]) => p.chat.lineas.map((l) => l.texto);
 
 // ---------- the wire ----------
 test("wire: CONDICIONES (13) and ACEPTAR (14) are additive types — the wire format number stays; garbage is refused without throwing", () => {
-  assert.equal(MSG.CONDICIONES, 13); assert.equal(MSG.ACEPTAR, 14); assert.equal(WIRE_FORMAT, 2);
+  assert.equal(MSG.CONDICIONES, 13); assert.equal(MSG.ACEPTAR, 14); assert.equal(WIRE_FORMAT, 4);
   assert.deepEqual([...encodePedirCondiciones()], [13]);
   const a = encodeAceptar({ versiones: { casa: "1" }, datos: ["informe"] })!;
   assert.equal(a[0], 14); assert.deepEqual(decodeAceptar(a), { versiones: { casa: "1" }, datos: ["informe"] });

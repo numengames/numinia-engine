@@ -1,6 +1,6 @@
 // server: one instance process. HTTP + WebSocket on one port, the Instance (authority) behind, 20 Hz loop.
 //   WebSocket upgrade on any path (Caddy passes /ws) · GET /health · GET /metrics (JSON, see metrics.ts)
-//   GET /sesiones (T1: how each connected player entered; like /metrics, never published by Caddy)
+//   GET /sesiones (T1: how each connected player entered; like /metrics, never published by Caddy; `carpeta` is the folder's NAME, never its disk path: SEC2)
 //   /mundo (download the world as a zip, upload one: mundo-zip.ts; only with the administration code)
 import { createServer } from "node:http";
 import { origenAdmitido } from "./embed-espejo.ts";
@@ -10,21 +10,22 @@ import { execFileSync } from "node:child_process";
 import { signer } from "./secret.ts";
 import { crearRecibos } from "./recibos.ts"; // N10: digital goods' ownership receipts
 import { randomBytes, randomInt } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 import { hex } from "../../core/src/index.ts";
-import { REFERENCE, referenceRecording, replayFingerprint, TICK_HZ } from "../../sim/src/index.ts";
+import { REFERENCE, referenceRecording, replayFingerprint, SOLIDS_MAX, TICK_HZ } from "../../sim/src/index.ts";
 import type { SpawnArea } from "../../sim/src/index.ts";
 import { FASES_TICK, Instance } from "../../instance/src/index.ts";
 import type { Suelo } from "../../instance/src/index.ts";
 import { construirMalla } from "./colision-mundo.ts";
-import { CIERRE_LLENO, CIERRE_SILENCIO, FUNCIONES_DE_ENLACE, MSG, PASE_MAX, WS_FRAME_MAX, esVisitaDeEnlace } from "../../net/src/index.ts";
+import { CIERRE_LENTO, CIERRE_LLENO, CIERRE_REEMPLAZO, CIERRE_ROLES, CIERRE_SILENCIO, CIERRE_TOPE_IP, FUNCIONES_DE_ENLACE, MSG, PASE_MAX, WS_FRAME_MAX, esReanudar, esVisitaDeEnlace } from "../../net/src/index.ts";
 import type { Transport } from "../../net/src/index.ts";
 import type { HttpReply, ServerPart } from "../../feature/src/index.ts";
 import type { Libro } from "./eventos.ts";
 import { buildMetrics, ByteWindow, CosteTick, cierresVacios, motivoDeCierre, OPENMETRICS, PROM_TEXT, quiereOpenMetrics, TickWindow, toPrometheus } from "./metrics.ts";
 import { entorno, Runtime } from "./runtime.ts";
+import { crearAvisoSolidos } from "./solidos-aviso.ts";
 import { KEEP_DAYS, Sesiones } from "./sesiones.ts";
 import { FileStorage } from "./datos.ts";
 import { Activos, BIBLIOTECA } from "./activos.ts";
@@ -62,12 +63,17 @@ import { MODELO_POR_DEFECTO } from "../../agent/src/cerebro.ts";
 import { crearPuerta } from "./puerta.ts";
 import { ColaOptimizar } from "./optimizar-cola.ts";
 import type { Metrics } from "./metrics.ts";
+import { CONEXIONES_POR_IP_DEFECTO, crearTopeIp, ipDeConexion, motivoTopeIp } from "./tope-ip.ts"; // O4a: per-address connection cap
 
 export type ServerOptions = {
   port: number;          // 0 = any free port (tests)
   host: string;
   maxPlayers?: number;   // default 1000
   statsMs?: number;      // console summary period; default 30000
+  bufferMax?: number;    // BP1: bytes waiting in one socket's send buffer above which its snapshot is skipped; default SNAPSHOT_BUFFER_MAX (64 KiB)
+  atascoMs?: number;     // BP1: how long a socket may stay over that before it is cut with CIERRE_LENTO; default SNAPSHOT_STALL_MS (10 s)
+  maxConexionesIp?: number; // O4a: connections one network address may hold at once; default CONEXIONES_POR_IP_DEFECTO (20), 0 = no cap (MOTOR_MAX_CONN_IP); a local socket with no forwarded address is never capped
+  proxyConfiable?: boolean; // O4a: every connection comes through the operator's reverse proxy: trust the last X-Forwarded-For entry (MOTOR_PROXY_CONFIABLE=si); else it is only believed from a local socket
   silencioMs?: number;   // t_9cb3f636: how long a page that sends heartbeats may say nothing before it is dropped; default SILENCIO_MS (15 s: a frozen page is not a dead one)
   sampleMs?: number;     // byte-rate sample period (kbit/s window = 10 samples); default 1000
   version?: string;      // default: ENGINE_BUILD env, then ../VERSION (written by the installer), then "dev"
@@ -103,6 +109,7 @@ export type ServerOptions = {
   suelo?: Suelo | null;          // D-045: entorno.json `sueloMinimo` + `vuelta` (read by the composition root); none = no void
   /** M7 embed mode: the `POST /espejo/embed` route (embed-espejo.ts) and whether the world turned the mode on (the page's files then carry CORS `*`, an opaque-origin page needs it). */
   embed?: { atender(method: string, path: string, req: IncomingMessage, res: ServerResponse): boolean; activo(): boolean };
+  qa?: boolean; // QA1 (D-130): the server allows QA mode (MOTOR_QA=1, or started in QA mode locally). /status says `qa: true|false`; only then does a page offer the switch and a report keep its `qa` mark. Default off.
   espejo?: () => unknown; // mundo-hermes: what the page may know of the espejo (zones, which functions are on: features/espejo `vistaPublica`), told in /status; asked on each request because the features read their file when the instance starts, after these options are made; absent or null = no mirror
   enlaceDardos?: { servidor: string; diana: string } | null; // dardos enlazados (E1): the darts link this world's AR uses (dardos.json `enlace`, read by the composition root), told to the page in /status; null = off; undefined = not said (the page uses the house link)
   dondeCodigo?: string;          // where the administration code can be read (the /mundo page says it; never the code)
@@ -112,12 +119,16 @@ export type ServerOptions = {
 };
 
 /** WebSocket close code when the world's roles take someone out (taken out, banned, members only): don't reconnect. */
-export const CIERRE_ROLES = 4003;
+export { CIERRE_ROLES, CIERRE_REEMPLAZO };
 /** H7: WebSocket close code when the world is full (its ficha `aforo`, or the engine's capacity): wait and try again. The
  * reason («lleno <inside>/<aforo>») is what the page turns into its message. Defined in net (the page reads it too). */
-export { CIERRE_LLENO, CIERRE_SILENCIO };
+export { CIERRE_LENTO, CIERRE_LLENO, CIERRE_SILENCIO, CIERRE_TOPE_IP };
 /** Largest POST body a feature route accepts. */
 export const MAX_BODY = 4096;
+/** One snapshot every this many ticks (limits.json snapshot_rate = TICK_HZ / this). */
+export const SNAPSHOT_EVERY = 2;
+/** The sampler's period: features' saved changes are flushed to disk this often (limits.json feature_saved_loss_on_crash). */
+export const SAMPLE_MS = 1000;
 
 export type RunningServer = {
   port: number;
@@ -142,6 +153,7 @@ export function wsTransport(ws: WebSocket): Transport {
   const t = {
     sentBytes: 0,
     send(bytes: Uint8Array) { if (ws.readyState === 1) { ws.send(bytes); t.sentBytes += bytes.length; bytesOut += bytes.length; } },
+    buffered: () => ws.bufferedAmount, // BP1: what the `ws` library still holds for this socket (the instance skips snapshots over a cap)
     onMessage(f: (b: Uint8Array) => void) { cb = f; },
   };
   ws.on("message", (data, isBinary) => {
@@ -292,7 +304,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const recibos = crearRecibos(secret, dominios[0]?.trim() || "local");
   if (recibos) log(`[bienes] los recibos de este mundo los firma ${recibos.emisor}`); else log("[bienes] sin MOTOR_SECRET este mundo no da bienes digitales (no tiene con qué firmar sus recibos)");
   const leerActivo = (h: string, ext: string): Uint8Array | null => { const ruta = activos.buscar(h, ext); if (!ruta) return null; try { return readFileSync(ruta); } catch { return null; } }; // M6 h8: /a/<sha256>.<ext>'s own bytes, for the world's collision mesh
-  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: 2, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => sesiones.informe(e, r), storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, activo: (h, ext) => activos.buscar(h, ext) !== null, medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); M6 h8: malla things build the world's mesh
+  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: SNAPSHOT_EVERY, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => { if (o.qa !== true && "qa" in r) { const { qa: _marca, ...sinMarca } = r; r = sinMarca; } sesiones.informe(e, r); }, storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, reemplazar: (e) => { const ws = sockets.get(e); if (!ws) return; try { ws.close(CIERRE_REEMPLAZO, "reemplazada"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, bufferMax: o.bufferMax, atascoMs: o.atascoMs, lento: (e) => { const ws = sockets.get(e); if (!ws) return; cortadosPorLento.add(e); try { ws.close(CIERRE_LENTO, "lento"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, activo: (h, ext) => activos.buscar(h, ext) !== null, medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); BP1: `lento` ends a socket that never drains (its close frame cannot leave either: terminated after a second, counted as «lento»); M6 h8: malla things build the world's mesh
   // QA LOCAL (symposium-2026, no PR): MOTOR_QA_TRAZA=<fichero.jsonl> apunta cada segundo dónde está cada persona y qué función usa
   if (process.env.MOTOR_QA_TRAZA) {
     const qa = process.env.MOTOR_QA_TRAZA, ult = new Map<number, number[]>();
@@ -341,17 +353,19 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const ticks = new TickWindow(200), lags = new TickWindow(200), responses = new TickWindow(200), bytes = new ByteWindow(11);
   const runtime = new Runtime(), env = entorno();
   const coste = new CosteTick(FASES_TICK, 200); // B2: where each tick's time goes (phases, features)
-  const counts = { aceptadas: 0, cerradas: 0, rechazadasLlenas: 0 };
-  const cierres = cierresVacios(), cortadosPorSilencio = new Set<number>(); // MIS-233: how each connection ended (a page we cut for silence never answers our close frame: it ends as 1006, so it is remembered here)
+  const counts = { aceptadas: 0, cerradas: 0, rechazadasLlenas: 0, rechazadasIp: 0 };
+  const topeIp = crearTopeIp(o.maxConexionesIp ?? CONEXIONES_POR_IP_DEFECTO);
+  const cierres = cierresVacios(), cortadosPorSilencio = new Set<number>(), cortadosPorLento = new Set<number>(); // MIS-233: how each connection ended (a page we cut for silence never answers our close frame: it ends as 1006, so it is remembered here)
   const tickMs = 1000 / TICK_HZ;
   let n = 0, lagMs = 0, start = 0, stopped = false, tickSumMs = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-
+  const avisoSolidos = crearAvisoSolidos(log); // SOL1
   const metrics = () => buildMetrics({
     version, uptimeMs: performance.now() - born, tick: inst.sim.tick, tickHz: TICK_HZ, people: inst.conns.length,
     capacity: aforo(), ticks, bytes, lagMs, mem: process.memoryUsage(),
     lags, responses, runtime: runtime.window(), entorno: env, counts, cierres, bytesTotal: bytesOut, tickSumMs,
-    coste, erroresDe: inst.features.erroresDe, piezasStats: inst.features.stats,
+    coste, erroresDe: inst.features.erroresDe, piezasStats: inst.features.stats, snapshotsSaltados: inst.snapshotsSaltados,
+    solidos: { total: inst.solidosTotales, perdidos: inst.solidosPerdidos, tope: SOLIDS_MAX },
   });
 
   const json = (res: ServerResponse, code: number, body: unknown) => {
@@ -377,7 +391,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     }
     // C4: what the Worlds room of numinia.com reads (no people's names, no positions); people only, not the AI inhabitants;
     // with a ficha (ADR-074) also the world's own name, description and cover (/a/<sha256>.<ext>)
-    // STD personas/agentes (Pablo, 17-10): `conectados` stays people-only (numinia.com's room reads it as the room's
+    // STD personas/agentes (17-10): `conectados` stays people-only (numinia.com's room reads it as the room's
     // size); `agentes` and `total` are new. `agentesDe` says whose each agent is: a world inhabitant (habitante, P4,
     // never anyone's but the world's own) or one of numinia.com's organizations (ADR-080, a signed pass), by org id.
     if (method === "GET" && path === "/status") {
@@ -392,8 +406,9 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
       }
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...(o.embed?.activo() && !origenAdmitido(req.headers.origin, req.headers.host) ? {} : { "access-control-allow-origin": "*" }) }); // M9: embed on = no CORS for a foreign page (same-origin reads need none)
       return void res.end(JSON.stringify({
-        uptime: Math.floor((performance.now() - born) / 1000), conectados: personas, agentes: agentesConectados.length,
+        uptime: Math.floor((performance.now() - born) / 1000), qa: o.qa === true, conectados: personas, agentes: agentesConectados.length,
         total: inst.conns.length, agentesDe, commitHash: motor.commit ?? undefined, version, ...(semver ? { semver } : {}), cerebro: cerebroEstado,
+        solidos: inst.solidosTotales, solidosPerdidos: inst.solidosPerdidos, // SOL1: a builder's tool can tell «these walls are not honoured» without /metrics
         ...(cfgPase.pase ? { mundoPase: cfgPase.pase.mundo, pases: roles.pases() } : {}), ...fichaPublica(),
         // H4: the loading screen draws the line mesh only for a world whose espacio base is on (its state is public anyway)
         ...(espacioBaseActivo() ? { espacioBase: true } : {}),
@@ -421,7 +436,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
       return void res.end(textoLlms({ nombre: f?.nombre, descripcion: f?.descripcion, leemeIA: l.texto, problemaLeemeIA: l.problema }));
     }
     if (method === "GET" && path === "/metrics") return json(res, 200, metrics());
-    if (method === "GET" && path === "/sesiones") return json(res, 200, { schema: "numinia-engine/sesiones@1", carpeta: sesiones.dir, resumen: sesiones.resumen(), ahora: sesiones.ahora() });
+    if (method === "GET" && path === "/sesiones") return json(res, 200, { schema: "numinia-engine/sesiones@1", carpeta: sesiones.dir ? basename(sesiones.dir) : null, resumen: sesiones.resumen(), ahora: sesiones.ahora() });
     if (method === "GET" && path === "/metrics.prom") { // B2: OpenMetrics 1.0 when the scraper asks for it, Prometheus text 0.0.4 otherwise
       const om = quiereOpenMetrics(req.headers.accept);
       res.writeHead(200, { "content-type": om ? OPENMETRICS : PROM_TEXT, "cache-control": "no-store", vary: "Accept" });
@@ -476,12 +491,19 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   wss.on("connection", (ws, req) => {
     // H7: full = the world's aforo (or the engine's capacity): refused at the door with the reason the page shows
     if (inst.conns.length >= aforo()) { counts.rechazadasLlenas++; ws.close(CIERRE_LLENO, `lleno ${inst.conns.length}/${aforo()}`); return; }
+    // O4a: one address may not take the whole world: past its cap the door closes with the reason that says how to fix it
+    const claveIp = ipDeConexion(req.socket.remoteAddress, req.headers["x-forwarded-for"], o.proxyConfiable === true);
+    if (!topeIp.entrar(claveIp)) { counts.rechazadasIp++; ws.close(CIERRE_TOPE_IP, motivoTopeIp(topeIp.max)); return; }
     counts.aceptadas++;
     // dardos enlazados: `?enlace=dardos` = a page of another world that only plays the darts here (no avatar for anybody, darts only)
-    const entity = inst.connect(wsTransport(ws), undefined, req.headers.host, esVisitaDeEnlace(req.url) ? FUNCIONES_DE_ENLACE : undefined); // ADR-080: the host an outside agent signs
+    const entity = inst.connect(wsTransport(ws), undefined, req.headers.host, esVisitaDeEnlace(req.url) ? FUNCIONES_DE_ENLACE : undefined, esReanudar(req.url)); // ADR-080: the host an outside agent signs; U1R: `?reanudar=1` = the same person coming back after a drop
     sockets.set(entity, ws);
     sesiones.abrir(entity);
-    ws.on("close", (code) => { counts.cerradas++; cierres[cortadosPorSilencio.delete(entity) ? "silencio" : motivoDeCierre(code)]++; sockets.delete(entity); sesiones.cerrar(entity, { cierre: code }); inst.disconnect(entity); });
+    ws.on("close", (code) => {
+      topeIp.salir(claveIp); counts.cerradas++; cierres[cortadosPorSilencio.delete(entity) ? "silencio" : cortadosPorLento.delete(entity) ? "lento" : motivoDeCierre(code)]++;
+      if (sockets.get(entity) !== ws) return; // U1R: this entity number is someone else's by now (a slow close of a replaced socket): never let go of theirs
+      sockets.delete(entity); sesiones.cerrar(entity, { cierre: code }); inst.disconnect(entity);
+    });
     ws.on("error", () => ws.terminate());
   });
 
@@ -497,12 +519,13 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     lagMs = a - (start + n * tickMs);
     inst.tick();
     const took = performance.now() - a;
+    avisoSolidos(inst.solidosPerdidos); // SOL1: one log line when the solids beyond the simulation's cap change (after `took`: never counted in the tick)
     ticks.record(took); lags.record(Math.max(0, lagMs)); responses.record(Math.max(0, lagMs) + took); tickSumMs += took;
     coste.record(took, inst.fasesMs, inst.features.costes);
     n++;
     timer = setTimeout(loop, Math.max(0, start + n * tickMs - performance.now()));
   };
-  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? 1000);
+  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? SAMPLE_MS);
   sampler.unref();
   const stats = setInterval(() => {
     const m = metrics();

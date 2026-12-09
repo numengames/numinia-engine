@@ -1,0 +1,7 @@
+---
+"numinia-engine": minor
+---
+
+## 2026-12-05 20:24 · lucha · Muñeco de entrenamiento: recibe, cuenta el daño y no devuelve el golpe · hecho
+- Qué: dos fichas nuevas del bestiario, `muneco-entrenamiento` (sin armadura) y `muneco-armadura` (40 %). Un muñeco solo recibe: su armadura quita una parte de cada golpe y habilidad (al menos 1 pasa), no devuelve el golpe, no camina y no se disuelve (a 0 se recompone). Cuenta el daño desde su primer golpe (total, golpes, segundos); tras 6 s sin golpes vuelve entero y el golpe siguiente empieza otra cuenta. Cada golpe se ve como un número que sube y se apaga (el tuyo blanco, el de otros gris, el crítico dorado; con «Reducir movimiento» no sube); bajo el nombre, la vida, la armadura y el total con el daño por segundo; el marco Objetivo enseña lo mismo. Una habilidad sin objetivo (teclas 1-3) va ya a la criatura más cercana, no a la primera de la lista (antes podía irse a un muñeco lejano y dar «aire»). La plantilla del campo de pruebas trae los dos muñecos al nordeste de la entrada.
+- Cómo: `trasArmadura` y campos nuevos al final del estado de `lucha` (`entrena`, `armadura`, `total`, `golpes`, `decimas`) y `absorbe` al final de los eventos `golpe` y `habilidad` (cambios aditivos); pieza nueva de dibujo `packages/render/src/numeros.ts` (`view.numero`, como mucho 12 vivos, nada corre sin números). Sin tocar la simulación ni la huella. Test: `test/lucha-muneco.test.ts`.

@@ -20,6 +20,9 @@ export type Ficha = {
   fuente: string;
   /** How it walks and strikes (MIS-245). Absent = it stands still and only strikes back at who hits it. */
   conducta?: Conducta;
+  /** A training dummy: it only receives. Its armour (0-90 %) takes that share off every blow (at least 1 gets through), it never
+   *  strikes back, never walks, never dissolves (at 0 it is whole again) and it counts the damage (total, blows, seconds). */
+  entrenamiento?: { armadura: number };
 };
 
 export const BESTIARIO: Record<string, Ficha> = {
@@ -59,5 +62,24 @@ export const BESTIARIO: Record<string, Ficha> = {
     color: "#a8844a", // oxidised brass
     fuente: "Glosario del manual de Numinia, «Residuos»: «tecnologías antiguas que han quedado fuera de uso»; como criatura es del motor: la unidad pequeña para aprender a pelear.",
     conducta: { velocidad: 3, vision: 6, correa: 10, alcance: 1.4, enfriamiento: 10, dano: 1, variacion: 2 },
+  },
+  // Training dummies (engine pieces, not canon creatures): to rehearse blows and abilities and read what each one does.
+  "muneco-entrenamiento": {
+    nombre: "Muñeco de entrenamiento",
+    coherenciaMax: 200,
+    caja: { ancho: 0.7, alto: 1.8, largo: 0.7 },
+    radio: 1.4,
+    color: "#c9a86a", // straw
+    fuente: "Pieza del motor: un muñeco para ensayar la pelea; recibe, cuenta el daño y no devuelve el golpe.",
+    entrenamiento: { armadura: 0 },
+  },
+  "muneco-armadura": {
+    nombre: "Muñeco con armadura",
+    coherenciaMax: 200,
+    caja: { ancho: 0.8, alto: 1.9, largo: 0.8 },
+    radio: 1.5,
+    color: "#8f9aa5", // iron
+    fuente: "Pieza del motor: el mismo muñeco con armadura (40 %), para ver cuánto quita a cada golpe.",
+    entrenamiento: { armadura: 40 },
   },
 };

@@ -16,17 +16,21 @@ type SitioV = { id: string; nombre?: string; ocupado?: boolean; duelo?: boolean;
 /** The part of the controller (features/dardos/client.ts) this glue uses. */
 export type Ctl = {
   sitios(): SitioV[]; duelo(): DueloV | null; jugar(sitio?: string, desde?: "sitio" | "pared"): Res;
+  /** A turn of mine is running (a remote board for one player: a new turn is asked from the wall before the next dart). */
+  tirando?(): boolean;
   lanzar(x: number, y: number, fuerza: number, sitio?: string, via?: "ar"): Res; salir(): Res; clavados(sitio?: string): unknown[];
   /** v3 (teams): the buttons «Cambiar turno» and «Empezar». */
   cambiar?(): Res; empezar?(): Res;
   alCambiar?(fn: (que: string) => void): () => void;
 };
 
-/** The board an AR wall joins: the one the player picked (the lobby's) if it still takes remote players in a duel; else the first
- *  one that does, one with somebody waiting first. */
+/** The board an AR wall joins: the one the player picked (the lobby's) if it still takes remote players; else the first remote duel
+ *  board (one with somebody waiting first); else the first remote board for one player (a free one first). */
 export function elegirSitioAR(sitios: SitioV[], preferido?: string | null): SitioV | null {
-  const v = sitios.filter((s) => s.duelo && s.remoto);
-  return (preferido ? v.find((s) => s.id === preferido) : undefined) ?? v.find((s) => s.espera) ?? v.find((s) => !s.ocupado) ?? v[0] ?? null;
+  const remotos = sitios.filter((s) => s.remoto);
+  const v = remotos.filter((s) => s.duelo), solos = remotos.filter((s) => !s.duelo);
+  return (preferido ? remotos.find((s) => s.id === preferido) : undefined) ?? v.find((s) => s.espera) ?? v.find((s) => !s.ocupado) ?? v[0]
+    ?? solos.find((s) => !s.ocupado) ?? solos[0] ?? null;
 }
 
 /** The HUD line for a flat-screen player: «Ana 12 – Luis 9 · Ronda 2/3 · Tu turno». Empty without a match. */
@@ -55,7 +59,7 @@ export function montarDuelo(o: { dardos: Ctl; plaza?: Partial<PlazaDianas>; enti
   const bEmpezar = crear("empezar", TEXTO_BOTON.empezar, () => dardos.empezar?.());
   const bCambiar = crear("cambiar", TEXTO_BOTON.cambiar, () => dardos.cambiar?.());
   linea.after(botones);
-  let activo = false, sitio = "", elegido: string | null = null, ar: ReturnType<typeof envolverDuelo> | null = null, rondas = 3;
+  let activo = false, sitio = "", solo = false, elegido: string | null = null, ar: ReturnType<typeof envolverDuelo> | null = null, rondas = 3;
   // AR-D4: in the plaza, the 3D board of the duel gets a scoreboard sign (any bystander sees it) and its remote darts fly in
   const letrero = o.plaza?.grupo && o.plaza.malla && o.plaza.alFotograma ? crearLetreroPlaza(o.plaza as PlazaDianas) : null;
   const sign = (): void => {
@@ -76,8 +80,8 @@ export function montarDuelo(o: { dardos: Ctl; plaza?: Partial<PlazaDianas>; enti
     if (hayPartida()) return;
     const s = elegirSitioAR(dardos.sitios(), elegido);
     if (!s) { activo = false; return; }
-    sitio = s.id; rondas = s.rondas ?? 3; o.fijarSitio(s.id);
-    const r = dardos.jugar(s.id, "pared");
+    sitio = s.id; rondas = s.rondas ?? 3; solo = !s.duelo; o.fijarSitio(s.id);
+    const r = solo && dardos.tirando?.() ? { ok: true as const } : dardos.jugar(s.id, "pared");
     if (r.ok) activo = true; else { activo = false; o.avisar(r.why); }
     ar?.refrescar();
   };
@@ -87,16 +91,23 @@ export function montarDuelo(o: { dardos: Ctl; plaza?: Partial<PlazaDianas>; enti
       return {
         alLanzar: (x: number, y: number, f: number) => {
           if (!activo) { base.alLanzar(x, y, f); return; }
-          if (!puedeLanzar(dardos.duelo(), true)) return; // out of turn: not even sent
+          if (solo) { // a remote board for one player: after three darts the turn is over; the next dart asks for a new one from the wall
+            if (!dardos.tirando?.()) { const j = dardos.jugar(sitio, "pared"); if (!j.ok) { o.avisar(j.why); return; } }
+          } else if (!puedeLanzar(dardos.duelo(), true)) return; // out of turn: not even sent
           const r = dardos.lanzar(x, y, f, sitio, "ar"); if (!r.ok) o.avisar(r.why);
         },
         alColocar: (pared: boolean) => { base.alColocar?.(pared); entrar(); },
-        envolver: (j: DianaAR): DianaAR => (ar = envolverDuelo(j, {
-          duelo: () => dardos.duelo(), yo: o.entity, activo: () => activo, rondas: () => rondas,
-          salir: () => { dardos.salir(); activo = false; },
-          boton: (que) => { if (que === "unirse") { entrar(); return; } const r = que === "cambiar" ? dardos.cambiar?.() : dardos.empezar?.(); if (r && !r.ok) o.avisar(r.why); },
-          unirse: () => { if (hayPartida()) return null; const s = elegirSitioAR(dardos.sitios(), elegido); return s && estadoEntrada({ ...s, ocupado: !!s.ocupado }).libre ? s.nombre || tx("the target", "la diana") : null; },
-        })),
+        envolver: (j: DianaAR): DianaAR => {
+          // the duel layer sees only a DUEL board as «active»: a remote board for one player plays like v1 on the wall (no panel,
+          // no turn gate), and leaving AR hands its board back
+          const w = (ar = envolverDuelo(j, {
+            duelo: () => dardos.duelo(), yo: o.entity, activo: () => activo && !solo, rondas: () => rondas,
+            salir: () => { dardos.salir(); activo = false; },
+            boton: (que) => { if (que === "unirse") { entrar(); return; } const r = que === "cambiar" ? dardos.cambiar?.() : dardos.empezar?.(); if (r && !r.ok) o.avisar(r.why); },
+            unirse: () => { if (hayPartida() || (solo && activo)) return null; const s = elegirSitioAR(dardos.sitios(), elegido); return s && estadoEntrada({ ...s, ocupado: !!s.ocupado }).libre ? s.nombre || tx("the target", "la diana") : null; },
+          }));
+          return { ...w, fin() { w.fin(); if (solo && activo) { dardos.salir(); activo = false; } } };
+        },
       };
     },
     /** The controller said `duelo` changed: repaint the 3D panel and the text line. */

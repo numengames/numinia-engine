@@ -1,0 +1,24 @@
+{
+  "schema": "numinia-engine/espacios@1",
+  "activa": false,
+  "espacios": [
+    {
+      "id": "corner-north",
+      "nombre": "North corner",
+      "x": 0,
+      "z": -7,
+      "y": 0,
+      "radio": 2.5,
+      "tope": 12
+    },
+    {
+      "id": "corner-south",
+      "nombre": "South corner",
+      "x": 0,
+      "z": 7,
+      "y": 0,
+      "radio": 2.5,
+      "tope": 12
+    }
+  ]
+}

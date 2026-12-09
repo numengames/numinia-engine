@@ -3,7 +3,7 @@
 // moves `diaU` with the world's clock (features/entorno, hora.valor + hora.mueveElSol); this only says what colours each end has. A world that brings no
 // entorno.json is given a night clock by the server (features/mundo.ts), so it is born at night.
 import type { Atmosfera } from "../entorno.ts";
-import { cieloAnalitico } from "../cielo-analitico.ts";
+import { cieloAnalitico, LUNA_BASE } from "../cielo-analitico.ts";
 import { CIELO_E04, ESPACIO_BASE } from "../naturaleza/paleta.ts";
 
 /** Fog distances (m): clear to 25 m, the horizon colour at 200 m (= the world's edge: the border is never seen). */
@@ -15,5 +15,5 @@ const CIELO_BASE: NonNullable<Atmosfera["cielo"]> = (u) => cieloAnalitico(u as n
 export const atmosferaEspacioBase = (): Atmosfera => ({
   dia: { ...ESPACIO_BASE.dia }, noche: { ...ESPACIO_BASE.noche },
   velo: ESPACIO_BASE.dia.horizonte, bruma: { color: ESPACIO_BASE.dia.suelo, altura: -100, densidad: 0 },
-  ocaso: CIELO_E04.ocaso, sol: CIELO_E04.sol, niebla: { ...NIEBLA_BASE }, tono: "neutro", cielo: CIELO_BASE,
+  ocaso: CIELO_E04.ocaso, sol: CIELO_E04.sol, niebla: { ...NIEBLA_BASE }, tono: "neutro", cielo: CIELO_BASE, luna: LUNA_BASE,
 });

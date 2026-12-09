@@ -2,13 +2,15 @@
 // Own avatar: predicted with the SAME sim step the server runs, reconciled exactly on each snapshot.
 // Others: drawn slightly in the past, interpolated between snapshots.
 import { fxToFloat } from "../../core/src/index.ts";
-import { createSim, setMovimiento, spawnAvatar, step, getBody, setBody, sameBody, groundHeight, setSolids, solidsFrom, setMesh, combinarMallas, barridoMalla, PISO_SIN_SUELO, sinSueloDelEstado, discoDelEstado, setDisco, TICK_HZ } from "../../sim/src/index.ts";
+import { createSim, setMovimiento, spawnAvatar, step, getBody, setBody, sameBody, groundHeight, setSolids, solidsFrom, setMesh, combinarMallas, barridoMalla, PISO_SIN_SUELO, sinSueloDelEstado, pideTerrenoElEstado, discoDelEstado, setDisco, TICK_HZ } from "../../sim/src/index.ts";
 import type { TerrenoMalla } from "../../sim/src/terreno-malla.ts";
 import { crearSueloTerreno } from "./suelo-terreno.ts";
 import type { ConstruirMallaCliente } from "./malla-glb.ts"; // type only: the .glb reader (and its decoder) is the PAGE's chunk, never the AI bridge's
 import type { Bvh } from "../../sim/src/index.ts";
 import type { Body, SimState } from "../../sim/src/index.ts";
 import { MSG, decodeSnapshot, decodeWelcome, decodeTime, encodeInput, encodePing, encodeLatido, encodeReport, encodeIdentityRequest, encodePase, decodeIdentity, decodeCondiciones, decodeLeyendo, encodePedirCondiciones, encodeAceptar, seqNewer, codificarVozSubida, leerVozBajada, leerPantallaEstado, leerPantallaTramaBajada, leerPantallaPideClave, codificarPantallaEmpezar, codificarPantallaParar, trocearPantalla } from "../../net/src/index.ts";
+import { formatoDistinto } from "./formato-distinto.ts";
+import type { FormatoDistinto } from "./formato-distinto.ts";
 import type { CondicionesMensaje, PantallaEstado, PantallaTrama, Transport, Welcome } from "../../net/src/index.ts";
 import { ClientRuntime } from "../../feature/src/index.ts";
 import type { ClientPart, ViewHooks } from "../../feature/src/index.ts";
@@ -59,6 +61,10 @@ export class ClientSession {
   readonly t: Transport;
   entity = -1;
   welcome: Welcome | null = null;
+  /** J2b: set when the server's WELCOME carries another wire format than this page speaks. The session then never joins (`entity` stays -1,
+   * nothing is sent, nothing else is read): the page shows «the world was updated: reload» (apps/plaza/formato-distinto.ts). */
+  formatoDistinto: FormatoDistinto | null = null;
+  onFormatoDistinto: ((f: FormatoDistinto) => void) | null = null;
   private seq = 0;
   private pending: { seq: number; mx: number; mz: number; buttons: number }[] = [];
   private readonly local: SimState;         // a one-avatar sim used only for prediction
@@ -112,8 +118,7 @@ export class ClientSession {
     setDisco(this.local, discoDelEstado(this.features.allState())); // entorno `suelo.forma: "disco"`: the same round floor as the server's
   }
   private sincronizarTerreno(): void {
-    let pide = false;
-    for (const [k, v] of this.features.allState()) if (k === "naturaleza:mundo" || k === "espacio-base:mundo") { pide = (v as { activa?: boolean }).activa !== false; break; }
+    const pide = pideTerrenoElEstado(this.features.allState() as Iterable<[string, Record<string, unknown>]>);
     if (!pide && !this.terreno) return;
     if (!this.terrenoMod) { void import("../../sim/src/terreno-malla.ts").then((m) => { this.terrenoMod = m; this.sincronizarTerreno(); }, () => {}); return; }
     const M = this.terrenoMod, m = M.terrenoDelEstado(this.features.allState());
@@ -130,7 +135,7 @@ export class ClientSession {
   /** I1: who the server says you are (guest id + name); null until it answers, or when no keeper was given. */
   who: { id: string; nombre: string } | null = null;
   private readonly keeper?: GuestKeeper;
-  private pase: string | null; // H3b: numinia.com's world pass, sent once (before IDENTITY) and then forgotten
+  private readonly pase: string | null; // H3b: numinia.com's world pass, sent before IDENTITY on each join (U1R: a reconnection brings it again, so the person comes back as themselves)
 
   constructor(t: Transport, opts: { features?: readonly ClientPart[]; view?: ViewHooks; identity?: GuestKeeper; pase?: string | null; construirGlb?: ConstruirMallaCliente } = {}) {
     this.t = t;
@@ -141,6 +146,18 @@ export class ClientSession {
     spawnAvatar(this.local, 0);
     this.features = new ClientRuntime(opts.features ?? [], { send: (b) => this.t.send(b, true), self: () => this.entity, view: opts.view });
     t.onMessage((bytes) => { const now = nowMs(); this.oidoEn = now; this.handle(bytes, now); });
+  }
+
+  /** U1R: the socket is gone and the page is trying to make another: stop predicting and sending (the world stays drawn as it was). The next WELCOME starts over. */
+  desconectar(): void { this.entity = -1; this.pending = []; }
+
+  /** U1R: a WELCOME arrived on a session that had joined before. The new connection has a new entity, a new input sequence and its own full state coming:
+   * forget the old world's bookkeeping (others, unacked inputs, who was reading the norms, the mirrored shared state). `who` and the clock are kept/re-read. */
+  private volverAUnirse(): void {
+    this.remotes.clear(); this.pending = []; this.seq = 0; this.solidsVersion = -1;
+    for (const e of [...this.leyendo]) { this.leyendo.delete(e); this.onLeyendo?.(e, false); }
+    this.condiciones = null;
+    this.features.reiniciar();
   }
 
   /** One client tick (20 Hz): send the input and predict its effect immediately. `buttons`: BTN_JUMP (a press since
@@ -236,6 +253,7 @@ export class ClientSession {
 
   handle(bytes: Uint8Array, now: number): void {
     const type = bytes[0];
+    if (this.formatoDistinto) return; // J2b: a world in another format: what it says cannot be read
     if (type === MSG.VOICE) { const v = leerVozBajada(bytes); if (v) this.onVoice?.(v); return; }
     if (type === MSG.PANTALLA) {
       if (bytes[1] === 5) { const t = leerPantallaTramaBajada(bytes); if (t) this.onPantallaTrama?.(t); }
@@ -259,11 +277,14 @@ export class ClientSession {
     }
     if (type === MSG.WELCOME) {
       const w = decodeWelcome(bytes);
+      const otro = formatoDistinto(w.format ?? 0); // J2b: before anything else is believed, check both speak the same format
+      if (otro) { this.welcome = w; this.formatoDistinto = otro; this.onFormatoDistinto?.(otro); return; }
+      if (this.welcome) this.volverAUnirse(); // U1R: a second WELCOME on the same session = the connection was lost and made again
       this.welcome = w; this.entity = w.entity;
       this.setLocal({ x: w.x, y: groundHeight(w.x, w.z), z: w.z, vy: 0, air: 0, buf: 0 }); this.prev = this.cur; // spawned standing
       this.syncClock(w.tick, now, true);
       if (this.keeper) {
-        const pase = this.pase && encodePase(this.pase); this.pase = null; // the pass goes first, once; a server that does not know PASE just counts it
+        const pase = this.pase && encodePase(this.pase); // the pass goes first; a server that does not know PASE just counts it
         if (pase) this.t.send(pase, true);
         let kept: string | null = null; try { kept = this.keeper.load(); } catch { /* private mode */ } this.t.send(encodeIdentityRequest(kept ?? ""), true);
       }

@@ -8,6 +8,8 @@ import type { Efectos } from "./calidad.ts";
 import { CALIDAD_POR_NIVEL, SOMBRA_PX, CIELO_LUZ_PX, nivelDe, capacidades, acotarCalidad, ficheroGrandePermitido, acotarEfectos, efectosPermitidos, EFECTOS_APAGADOS, RADIO_SOMBRA } from "./calidad.ts";
 import type { Calidad, Nivel } from "./calidad.ts";
 import { horizonteAtmosfera } from "./cielo-horizonte.ts";
+import { direccionLuna, LUNA_CRECIENTE } from "./cielo-analitico.ts";
+import type { PosicionLuna } from "./cielo-analitico.ts";
 import { ocultarSuelo } from "./suelo-compartido.ts";
 
 /** The environment as features/entorno sends it (flat fields) plus the ground's files resolved by its client part. */
@@ -20,6 +22,9 @@ export type EntornoHooks = {
   fichero: (nombre: string) => string;
   /** Where the player is (the shadow box follows it). */
   foco: () => { x: number; z: number } | null;
+  /** H12c: called when an apply, a bake or a file that arrived finished changing the scene: the page checks whether a key three
+   * keys every material by changed (claves-escena.ts) and links the world for the new state before drawing it. */
+  alCambiarClaves?: () => void;
 };
 
 const TONOS: Record<string, THREE.ToneMapping> = { agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, neutro: THREE.NeutralToneMapping, ninguno: THREE.NoToneMapping };
@@ -51,6 +56,8 @@ export type Atmosfera = {
   niebla: { cerca: number; lejos: number };
   /** Tone mapping while on (a TONOS key: "neutro" = Khronos PBR Neutral). */
   tono: string;
+  /** Where its moon hangs (cielo-analitico.ts): the night light comes from THERE, the moon the sky draws. Absent = the crescent's place. */
+  luna?: PosicionLuna;
   /**
    * E04 (cielo-analitico.ts): another sky function in place of the 4-stop one. It gets the stops above (lerped by the hour here), the sun's
    * colour, the day amount and the sun's direction, and gives the dome's colour, the fog's far-stop colour and the dome's far-plane vertex.
@@ -85,6 +92,8 @@ export function crearEntorno(h: EntornoHooks) {
   let pedido: Partial<Calidad> = {};
   let calidad: Calidad = { ...CALIDAD_POR_NIVEL[nivel] };
   const avisar = () => { hastaMs = performance.now() + 500; };
+  /** `avisar` + H12c: the state is final (not half-applied): let the page look at the scene-wide keys. */
+  const terminado = () => { avisar(); try { h.alCambiarClaves?.(); } catch (e) { console.warn("[entorno] claves:", e); } };
   /** H4b: the world's HDR light / sky picture as THIS tier may use it ("" = not on this tier: the baked sky lights and draws instead). */
   const hdrDe = (v: EntornoDatos | null): string => { const f = String(v?.hdr ?? ""); return ficheroGrandePermitido(nivel, f) ? f : ""; };
   const imagenDe = (v: EntornoDatos | null): string => { const f = String(v?.imagen ?? ""); return ficheroGrandePermitido(nivel, f) ? f : ""; };
@@ -227,7 +236,7 @@ export function crearEntorno(h: EntornoHooks) {
     if (sky && fuente === sky) sky.showSunDisc.value = 1;
     cieloEscena.remove(fuente);
     if (antes) antes.add(fuente);
-    avisar();
+    terminado();
   }
 
   // ---- files: HDR light, equirect background, ground textures (lazy, cached by name) ----
@@ -259,7 +268,7 @@ export function crearEntorno(h: EntornoHooks) {
       t.dispose();
       if (d && calidad.hdr && hdrDe(d) === nombre) scene.environment = hdrTex.rt.texture;
     }).catch((e) => { console.warn(`[entorno] no se pudo cargar ${nombre}: ${(e as Error)?.message ?? e}`); })
-      .finally(() => { hdrTex.cargando = false; cargando--; avisar(); });
+      .finally(() => { hdrTex.cargando = false; cargando--; terminado(); });
   }
 
   // ---- ground: a texture set tiled over the plane, or a flat colour ----
@@ -355,7 +364,7 @@ export function crearEntorno(h: EntornoHooks) {
     const alt = n(v.solAltura, 45), rumbo = n(v.solRumbo, 30);
     direccion(alt, rumbo, solDir);
     aguaLuz.solDir.value.copy(solDir);
-    if (alt > -1) direccion(Math.max(alt, 3), rumbo, luzDir); else direccion(40, rumbo + 180, luzDir);
+    if (alt > -1) direccion(Math.max(alt, 3), rumbo, luzDir); else { const l = atm?.luna ?? LUNA_CRECIENTE; direccionLuna(solDir, luzDir, l.grados, l.mismoRumbo); } // night: the light comes from the moon the sky draws
     sun.color.setHex(n(v.solColor, 0xffffff)); solColorU.value.copy(sun.color);
     // F4b: when the clock drives the sun (hora.mueveElSol) the light also follows it: a dim bluish moon and ambient at night, no jump at the horizon. Free: two scalars here, every lit material (nature, avatars, props) follows. A hand-set sun (presets: «noche») is the world's own and is left alone.
     const hSol = v.solHora === true, tD = Math.min(1, Math.max(0, (alt + 6) / 18)), dia = hSol ? tD * tD * (3 - 2 * tD) : 1, kSol = hSol ? 0.1 + 0.9 * dia : 1, kAmb = hSol ? 0.28 + 0.72 * dia : 1;
@@ -403,7 +412,7 @@ export function crearEntorno(h: EntornoHooks) {
         const carga = imagen.endsWith(".hdr") ? import("three/addons/loaders/HDRLoader.js").then((m) => new m.HDRLoader().loadAsync(h.fichero(imagen))) : new THREE.TextureLoader().loadAsync(h.fichero(imagen));
         cargando++;
         carga.then((t: THREE.Texture) => { t.mapping = THREE.EquirectangularReflectionMapping; if (!imagen.endsWith(".hdr")) t.colorSpace = THREE.SRGBColorSpace; fondoTex.tex = t; if (d && imagenDe(d) === imagen && world.visible) scene.background = t; })
-          .catch((e: unknown) => console.warn(`[entorno] fondo sin imagen: ${(e as Error)?.message ?? e}`)).finally(() => { cargando--; avisar(); });
+          .catch((e: unknown) => console.warn(`[entorno] fondo sin imagen: ${(e as Error)?.message ?? e}`)).finally(() => { cargando--; terminado(); });
       } else if (fondoTex.tex) scene.background = fondoTex.tex;
     } else if (atm) { // R7.1: the nature's 4-stop dome, live on A (it takes the place of the live SkyMesh: same one draw); baked into the cube on B–D, as today
       modoCielo = nivel === "A" || atm.cielo ? "degradado" : "horneado"; // E04: a sky function is drawn live (last) on every tier
@@ -424,7 +433,7 @@ export function crearEntorno(h: EntornoHooks) {
     hornearEn = performance.now() + (horneados ? 200 : 0);
     sombras();
     for (const f of alAplicar) f(v);
-    avisar();
+    terminado();
   }
   const alAplicar: ((v: EntornoDatos) => void)[] = [];
 
@@ -435,7 +444,7 @@ export function crearEntorno(h: EntornoHooks) {
     const antes = JSON.stringify(efectos);
     efectos = acotarEfectos(nivel, { ...EFECTOS_APAGADOS }, pedidoEf);
     if (JSON.stringify(efectos) === antes) return;
-    sombras(); avisar();
+    sombras(); terminado();
     for (const f of alEfectos) f({ ...efectos });
   }
   function cambiarCalidad(): void {

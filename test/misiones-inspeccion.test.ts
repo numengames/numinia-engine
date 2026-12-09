@@ -113,9 +113,9 @@ test("the machine: a usa step on a thing with a conversation is done only by its
 test("the machine: pistas:false leaves no marks of its own, and the other quests none the worse", () => {
   const A = cargar(), p = nuevoProgreso();
   aceptar(p, A.misiones.get("caso")!, A);
-  assert.deepEqual(marcas(p, A), { tiene: ["jefe"], hecho: [], cosas: [] }, "only the giver of «otra», offered; «caso» points at nothing");
+  assert.deepEqual(marcas(p, A), { tiene: ["jefe"], hecho: [], cosas: [], entrega: [] }, "only the giver of «otra», offered; «caso» points at nothing");
   aceptar(p, A.misiones.get("otra")!, A);
-  assert.deepEqual(marcas(p, A), { tiene: ["ana"], hecho: ["jefe"], cosas: [] }, "«otra» still points");
+  assert.deepEqual(marcas(p, A), { tiene: ["ana"], hecho: ["jefe"], cosas: [], entrega: [] }, "«otra» still points");
   // the same quest with pistas on (default): the cuaderno is marked
   const B = cargar([{ ...CASO, pistas: undefined }, OTRA]), q = nuevoProgreso();
   aceptar(q, B.misiones.get("caso")!, B);

@@ -20,11 +20,12 @@ export const GRUPOS_MOTOR: readonly { id: string; nombre: string }[] = [
   { id: "accesibilidad", nombre: "Accessibility" },
   { id: "interfaz", nombre: "Interface" },
   { id: "privacidad", nombre: "Privacy" },
+  { id: "qa", nombre: "QA" }, // QA1: listed only where the server allows QA mode (its one setting needs `qaPermitida`)
 ];
 
 /** Spanish names of the engine's groups, by group id. */
 export const ES_GRUPOS: Readonly<Record<string, string>> = {
-  graficos: "Gráficos", sonido: "Sonido", controles: "Controles", accesibilidad: "Accesibilidad", interfaz: "Interfaz", privacidad: "Privacidad",
+  graficos: "Gráficos", sonido: "Sonido", controles: "Controles", accesibilidad: "Accesibilidad", interfaz: "Interfaz", privacidad: "Privacidad", qa: "QA",
 };
 
 /** Spanish names of the options of the engine's «eleccion» settings: by `grupo.id`, then by option value. The English is in the declaration. */
@@ -37,21 +38,19 @@ export const ES_OPCIONES: Readonly<Record<string, Readonly<Record<string, string
   "graficos.sombras": { no: "Sin sombras", baja: "Baja", media: "Media", alta: "Alta" },
   "graficos.agua": { simple: "Sencilla", reflejos: "Con destellos" },
   "graficos.particulas": { pocas: "Pocas", normal: "Normal", muchas: "Muchas" },
-  "controles.ritmo": { pasear: "Pasear", normal: "Normal (ágil)", trotar: "Trotar", correr: "Correr" },
+  "controles.ritmo": { pasear: "Pasear (andar despacio)", normal: "Andar; correr al pedirlo (por defecto)", trotar: "Trotar", correr: "Correr siempre" },
   "controles.modoMovimientoVR": { mirada: "Según la mirada", mando: "Según el mando", cuerpo: "De lado (según el cuerpo)" },
   "controles.gestoAndarVR": { apuntar: "Apuntar (como hasta ahora)", remar: "Remar (atrás acelera, adelante frena)" },
   "controles.vrManoMenu": { izq: "Izquierda", der: "Derecha" },
   "interfaz.densidad": { minimo: "Mínimo", normal: "Normal", completo: "Completo" },
+  "interfaz.escala": { auto: "Automático", normal: "Normal", grande: "Grande", "muy-grande": "Muy grande" },
   "interfaz.hora": { local: "Local", utc: "UTC" },
   "interfaz.aparato": { auto: "Automático", escritorio: "Escritorio", "movil-vertical": "Móvil vertical", "movil-horizontal": "Móvil horizontal", vr: "Visor VR" },
 };
 
 /** Spanish notes (the short line under a setting), by `grupo.id`. */
 export const ES_NOTAS: Readonly<Record<string, string>> = {
-  "sonido.general": "Llega con H5: todavía no suena nada en el mundo.",
-  "sonido.musica": "Llega con H5: todavía no suena nada en el mundo.",
-  "sonido.efectos": "Llega con H5: todavía no suena nada en el mundo.",
-  "sonido.voz": "Llega con H5 y la voz por cercanía (M17).",
+  "controles.ritmo": "En la casa: pasear 1, andar 2, trotar 4, correr 6 m/s. Cada mundo pone los suyos.",
   "interfaz.aparato": "Recarga la página al cambiarlo. Solo en desarrollo o con ?\u2060debug.",
 };
 
@@ -128,7 +127,6 @@ export function enlazarIdioma(a: { alAplicar(id: string, fn: (valor: string | nu
 const T = (en: string, es: string): { en: string; es: string } => ({ en, es });
 
 const ENTORNO = { "graficos.sombras": null, "graficos.agua": null, "graficos.particulas": null, "graficos.hdr": null };
-const H5 = "Arrives with H5: nothing sounds in the world yet."; // Spanish: ES_NOTAS
 
 export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
   // ---- Graphics (H12 parity: resolution, shadows, post-processing; power.ts does the drawing side) ----
@@ -276,9 +274,9 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
     defecto: false,
   },
   // ---- Sound: the sliders are the VCAs of the audio graph (packages/render/src/audio/nucleo.ts); «Notices» and «mono» are V6 ----
-  { grupo: "sonido", id: "general", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Master volume", "Volumen general"), describe: T("The volume of everything that sounds in the world.", "El volumen de todo lo que suena en el mundo."), defecto: 80, nota: H5 },
-  { grupo: "sonido", id: "musica", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Music", "Música"), describe: T("The volume of the world's music.", "El volumen de la música del mundo."), defecto: 60, nota: H5 },
-  { grupo: "sonido", id: "efectos", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Effects", "Efectos"), describe: T("The volume of effects: steps, doors, world sounds.", "El volumen de los efectos: pasos, puertas, sonidos del mundo."), defecto: 80, nota: H5 },
+  { grupo: "sonido", id: "general", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Master volume", "Volumen general"), describe: T("The volume of everything that sounds in the world.", "El volumen de todo lo que suena en el mundo."), defecto: 80 },
+  { grupo: "sonido", id: "musica", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Music", "Música"), describe: T("The volume of the world's music.", "El volumen de la música del mundo."), defecto: 60 },
+  { grupo: "sonido", id: "efectos", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Effects", "Efectos"), describe: T("The volume of effects: steps, doors, world sounds.", "El volumen de los efectos: pasos, puertas, sonidos del mundo."), defecto: 80 },
   {
     grupo: "sonido", id: "avisos", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("Notices", "Avisos"),
     describe: T(
@@ -302,7 +300,7 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
   },
   {
     grupo: "sonido", id: "voz", tipo: "numero", min: 0, max: 100, paso: 5, unidad: "%", nombre: T("People's voices", "Voz de las personas"),
-    describe: T("The volume of the people who speak near you.", "El volumen de la gente que habla cerca de ti."), defecto: 100, nota: "Arrives with H5 and proximity voice (M17).",
+    describe: T("The volume of the people who speak near you.", "El volumen de la gente que habla cerca de ti."), defecto: 100,
   },
   // ---- Controls: the camera applies them through view.cam.ajustar (N1); shown only where it can ----
   {
@@ -327,12 +325,13 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
     ), defecto: 15, requiere: ["camara", "mando"],
   },
   {
-    grupo: "controles", id: "ritmo", tipo: "eleccion", nombre: T("Pace", "Ritmo al moverte"),
+    grupo: "controles", id: "ritmo", tipo: "eleccion", nombre: T("Walking and running", "Andar y correr"),
     describe: T(
-      "How fast the full stick or the keys take you on a screen: half the world's walk, its walk, half way to its run, or its run.",
-      "Lo deprisa que te llevan la palanca a tope o las teclas en pantalla: medio andar del mundo, su andar, medio camino a correr o correr.",
+      "You walk by default. Hold Shift, push the touch stick to its edge or click the gamepad stick to run. «Always run» turns Shift round: it walks.",
+      "Andas por defecto. Mantén Mayús, lleva la palanca táctil al borde o pulsa la del mando para correr. «Correr siempre» invierte Mayús: andas.",
     ),
-    opciones: [{ valor: "pasear", nombre: "Stroll" }, { valor: "normal", nombre: "Normal (agile)" }, { valor: "trotar", nombre: "Jog" }, { valor: "correr", nombre: "Run" }],
+    nota: "House world: stroll 1, walk 2, jog 4, run 6 m/s. Each world sets its own.",
+    opciones: [{ valor: "pasear", nombre: "Stroll (slow walk)" }, { valor: "normal", nombre: "Walk; run when I ask (default)" }, { valor: "trotar", nombre: "Jog" }, { valor: "correr", nombre: "Always run" }],
     defecto: "normal",
   },
   {
@@ -407,6 +406,20 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
       "Sube o baja tu vista en el visor; súbela si juegas sentado.",
     ), defecto: 0, requiere: ["xrVr"],
   },
+  {
+    grupo: "controles", id: "alturaPieVR", tipo: "numero", min: -60, max: 60, paso: 1, unidad: "cm", nombre: T("Floor height in VR", "Altura del suelo en VR"),
+    describe: T(
+      "Corrects the floor your headset reports, eyes and hands together. Standing view too low: raise it; too high: lower it. 0: as the headset says.",
+      "Corrige el suelo que da tu visor, ojos y manos a la vez. De pie, vista muy baja: súbelo; muy alta: bájalo. 0: como dice el visor.",
+    ), defecto: 0, requiere: ["xrVr"],
+  },
+  {
+    grupo: "controles", id: "sentadoVR", tipo: "bool", nombre: T("Seated mode in VR", "Modo sentado en VR"),
+    describe: T(
+      "For playing seated: lifts your view by how much lower your head is than standing eyes, softly. Height in VR adds on top.",
+      "Para jugar sentado: sube tu vista lo que tu cabeza está por debajo de unos ojos de pie, con suavidad. La altura en VR se suma.",
+    ), defecto: false, requiere: ["xrVr"],
+  },
   { grupo: "controles", id: "teclaAjustes", tipo: "tecla", soloVer: true, nombre: T("Open and close the settings", "Abrir y cerrar los ajustes"), describe: T("The key that opens this menu. Escape also closes it.", "La tecla que abre este menú. Escape también lo cierra."), defecto: "KeyO" },
   { grupo: "controles", id: "teclaDensidad", tipo: "tecla", soloVer: true, nombre: T("Change the interface density", "Cambiar la densidad de interfaz"), describe: T("The key that goes from Minimum to Normal, to Full and back.", "La tecla que pasa de Mínimo a Normal, a Completo y vuelta."), defecto: "KeyU" },
   { grupo: "controles", id: "microfonoModo", tipo: "eleccion", nombre: T("Microphone key", "Tecla del micrófono"), describe: T("Hold the microphone key to talk (default), or press it once to open the microphone and again to close it. It never opens by itself.", "Mantén pulsada la tecla del micrófono para hablar (por defecto), o púlsala una vez para abrirlo y otra para cerrarlo. Nunca se abre solo."), opciones: [{ valor: "mantener", nombre: "Hold to talk" }, { valor: "alternar", nombre: "Press to open and close" }], defecto: "mantener" },
@@ -434,6 +447,13 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
     ), defecto: false,
   },
   {
+    grupo: "accesibilidad", id: "vozMotor", tipo: "bool", nombre: T("Spoken notices", "Avisos hablados"), requiere: ["voz"],
+    describe: T(
+      "Reads notices aloud with the device voice, urgent first; other sounds step back. Control cuts it. With a screen reader, leave it off.",
+      "Lee los avisos en voz alta con la voz del aparato, lo urgente primero; el resto baja. Control la corta. Con lector de pantalla, déjalo apagado.",
+    ), defecto: false,
+  },
+  {
     grupo: "accesibilidad", id: "altoContraste", tipo: "bool", nombre: T("High contrast", "Alto contraste"),
     describe: T(
       "Black panels with white letters and marked borders. Starts as your system has it.",
@@ -450,10 +470,22 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
   },
   // ---- Interface ----
   {
-    grupo: "interfaz", id: "tamano", tipo: "numero", min: 75, max: 200, paso: 25, unidad: "%", nombre: T("Interface size", "Tamaño de la interfaz"),
+    // Lane H: the size of the whole HUD in four steps. «Automatic» is decided by the window's size in CSS pixels (apps/plaza/index.html:
+    // a window ≥ 2200 px wide grows it 1.25×, ≥ 3200 px 1.5×), never by browser or device name. One CSS variable (--ui-modo) carries it.
+    grupo: "interfaz", id: "escala", tipo: "eleccion", nombre: T("Interface size", "Tamaño de la interfaz"),
     describe: T(
-      "Scale of the buttons, panels and texts on the screen (not the world's).",
-      "Escala de botones, paneles y textos de la pantalla (no la del mundo).",
+      "Size of the buttons, panels and texts (not the world's). Automatic: bigger on large screens (2200 px wide and up), as is on the rest.",
+      "Tamaño de botones, paneles y textos (no el del mundo). Automático: más grande en pantallas grandes (desde 2200 px de ancho), igual en el resto.",
+    ),
+    opciones: [{ valor: "auto", nombre: "Automatic" }, { valor: "normal", nombre: "Normal" }, { valor: "grande", nombre: "Large" }, { valor: "muy-grande", nombre: "Very large" }],
+    defecto: "auto",
+  },
+  {
+    // the old slider (kept so what people already chose is not lost): it multiplies the step above
+    grupo: "interfaz", id: "tamano", tipo: "numero", min: 75, max: 200, paso: 25, unidad: "%", nombre: T("Fine size adjustment", "Ajuste fino del tamaño"),
+    describe: T(
+      "A fine adjustment on top of the interface size above: 100 % leaves it as chosen, 125 % makes it a quarter bigger still.",
+      "Un ajuste fino sobre el tamaño de la interfaz de arriba: 100 % lo deja como está elegido, 125 % lo hace un cuarto más grande aún.",
     ), defecto: 100,
   },
   {
@@ -494,6 +526,16 @@ export const AJUSTES_MOTOR: AjusteDeclI18n[] = [
     ),
     opciones: [{ valor: "auto", nombre: "Automatic" }, { valor: "escritorio", nombre: "Desktop" }, { valor: "movil-vertical", nombre: "Phone, portrait" }, { valor: "movil-horizontal", nombre: "Phone, landscape" }, { valor: "vr", nombre: "VR headset" }],
     defecto: "auto", nota: "Reloads the page when changed. Only in development or with ?\u2060debug.",
+  },
+  // QA1 (D-130): the one switch of QA mode. The server allows it (`qaPermitida` is its /status `qa: true`); without that, nothing is listed.
+  // On: the session is marked `qa` in the telemetry with the lenses of ?qa= (all of them when the address names none). Off by default, zero cost off.
+  {
+    grupo: "qa", id: "activa", tipo: "bool", nombre: T("QA mode", "Modo QA"), requiere: ["qaPermitida"],
+    describe: T(
+      "Marks this session as a QA session in the telemetry, with the lenses named in ?qa= (all of them when none). Nothing is recorded that was not already.",
+      "Marca esta sesión como de QA en la telemetría, con las lentes de ?qa= (todas si no hay ninguna). No se guarda nada que no se guardara ya.",
+    ),
+    defecto: false,
   },
   // ---- Privacy (T1: Pablo records sessions to learn from real devices; the person can say no) ----
   {

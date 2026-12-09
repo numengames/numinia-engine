@@ -37,3 +37,11 @@ export function crearLimitadorDestellos(reloj: () => number = Date.now, max: num
     enVentana: () => { purgar(reloj()); return inicios.length; },
   };
 }
+
+let deLaPantalla: LimitadorDestellos | null = null;
+/** THE limiter of this screen (one per page, made on first use): every effect that flashes the picture asks it, so a blow, a photo and a
+ * light column together never go over DESTELLOS_POR_S_MAX. Tests that need their own clock use `crearLimitadorDestellos` instead. */
+export function destellosDePantalla(): LimitadorDestellos {
+  deLaPantalla ??= crearLimitadorDestellos();
+  return deLaPantalla;
+}

@@ -113,6 +113,11 @@ reordena. Estados: `pendiente` · `en curso` · `hecho` · `bloqueada` (con moti
 | U7 | Addons de datos (sin código) + vistas de solo lectura + gestor de addons + rangos medidos + modo seguro + lista de bloqueo | espera a U5 | sí |
 | U8 | Paquetes de recursos y temas (`paquete.json`, huella y tamaño declarados, licencia obligatoria); el aspecto de Numinia como tema; el mundo declara sus paquetes y se pide permiso una vez | espera a U3, M16 | sí |
 | U9 | Addons con código encerrado: QuickJS en un Worker de otro origen, plazo 4 ms, 8 MB, se apaga tras 3 fallos en 10 s; medir antes en un móvil | para Opus | no |
+| U16 | Barras de acciones (pedido del 05-12, plan en el detalle), trozo 1: el fichero de ajustes del jugador, por partes (voz, teclas, barras, colocación por clase de aparato); exportar y cargar eligiendo partes; la cuenta guarda una copia | pendiente | sí |
+| U17 | Barras de acciones, trozo 2: el libro de acciones — lo que el mundo tiene encendido y tu permiso deja, por familias, con explicación corta; aviso y marca «nuevo» cuando un mundo enciende algo | pendiente | sí |
+| U18 | Barras de acciones, trozo 3: cuatro barras de 12 huecos, del jugador y no del mundo; lo que el mundo no tiene, en gris y sin borrarse; poner una acción arrastrando o tocando el hueco y eligiendo en una lista | espera a U16, U17 | sí |
+| U19 | Barras de acciones, trozo 4: una tecla por hueco; la tecla se mueve a la acción nueva con aviso y «Deshacer»; las del sistema no se cogen | espera a U18, N4 | sí |
+| U20 | Barras de acciones, trozo 5: colocar las barras dentro de «Editar interfaz» (cuadrícula con imán, forma, tamaño, visible, transparencia); en el móvil una barra de 6 que se desliza; en VR, el panel de la muñeca | espera a U18 | sí |
 | V3 | Voz propia del motor: cola con prioridades, se puede cortar, baja lo demás (la región `aria-live` ya existe, V1) | pendiente | sí |
 | V4 | Lista HTML de lo cercano (escritorio y móvil) que leen NVDA, VoiceOver y TalkBack, navegable con teclado | pendiente | sí |
 | V5 | «¿Dónde estoy / qué hay cerca / dónde está X / quién hay?» contestado desde los datos, sin modelo | espera a V3 | sí |
@@ -229,6 +234,18 @@ reordena. Estados: `pendiente` · `en curso` · `hecho` · `bloqueada` (con moti
 | Y48b | Sucesos: «Sucesos» switch in Entorno (`features/interruptor.ts`, like `dados`/`baculo`: intent `encender`, event `permiso`, entry in `piezas`) and a template world with an example `sucesos.json`; an event card/sign in the plaza (`apps/plaza/`) showing progress and who helps | pendiente | sí |
 | Y48c | Sucesos: make `inventario` and `bienes` hear `otorga` and hand out the reward for real (`cosa`, `cuanto`); let the cable (`disparadores`) launch an event by name | espera a Y48b | sí |
 | Y48d | Sucesos: persist phase and progress across restarts (`state.persist` + RNG in `store`), periodic repetition declared in the file (`cadaSegundos`), and the cap of simultaneous active events in `limits.json` / the spec sheet | espera a Y48b | sí |
+| QP1 | QA Pico 4 (01-12) · P1: `GL_INVALID_OPERATION: No Texture is bound` en cada fotograma dentro de VR (solo Pico, Chrome 105, capa de proyección sin `baseLayer`); probar `XRWebGLLayer` decidido por capacidad (el error en la primera sesión), nunca por el nombre del navegador | en barbecho | no |
+| QP2 | QA Pico 4 · P2: 63 fps de mediana con la pantalla a 90 (peor 10 % ≤ 49); medir `plantillas/blank-world` frente a «Learn to Build» con el mismo código, antes y después de QP1, para separar motor y mundo | en barbecho | no |
+| QP3 | QA Pico 4 · P3: negro al salir y volver a entrar en VR (sesión `hidden` y el motor sin dibujar); cruzar cada negro con la hora que diga Pablo (`vigilar-negro.sh`) | en barbecho | no |
+| QP4 | QA Pico 4 · P4: la foto en VR cuelga las gafas y falla (`foto-xr.ts` compila el mundo entero con 20 s de plazo); en equipos lentos, foto más pequeña, plazo corto, sin compilar todo de golpe | en barbecho | no |
+| QP5 | QA Pico 4 · P5: el reloj de muñeca se abre y se cierra solo con mandos (`muneca-gesto.ts` `CERRAR`, pensado para manos); con mando aguanta más, y abrirlo también con un botón (decide Pablo) | en barbecho | no |
+| QP6 | QA Pico 4 · P7: la pestaña se congela en «Loading 55 %» o «100 %» (ni rAF ni `setTimeout`, motor con 0 conectados) incluso con las gafas puestas; recargar no la despierta, abrir la URL de nuevo sí. Que la carga no dependa solo de los fotogramas y que «Entrar en VR» diga por qué no entra | en barbecho | no |
+| QP7 | QA Pico 4 · al subir una cuesta del espacio base te metías en la montaña: dos causas arregladas (el suelo dibujado más grueso que el de colisión; la página sin malla de colisión si `naturaleza.json` está apagado). Falta probarlo en gafas, en VR y en plano | hecho (sin probar en gafas) | no |
+| QP8 | QA Pico 4 · «las luces están al revés», la luna: precisar con Pablo qué ve (¿sol o luna al lado contrario de la luz y las sombras?) antes de tocar nada | en barbecho | no |
+| QP9 | QA Pico 4 · un mapa dentro del mundo en VR (Pablo: «falta un mapa»); hoy el minimapa es solo texto en plano | en barbecho | no |
+| QP10 | QA Pico 4 · plantilla taller: el logo Khepri (z −8) tapa la diana de dardos (z −10), y la «Moñoni mayor» sobra; en el mundo de pruebas se quitaron a mano, la plantilla sigue igual (decide Pablo) | en barbecho | no |
+| QP11 | QA Pico 4 · la IA del mundo no está: el habitante es un proceso aparte (`packages/agent/src/main.ts`, cerebro con `CEREBRO_URL`) que el arranque de pruebas no lanza (`/health` da `agentes: 0`); que el arranque de pruebas lo levante, o que la página diga que no hay IA | en barbecho | no |
+| QP12 | QA Pico 4 · otros apuntes: maqueta AR con el muñeco cogible y la maqueta tocable; botón «Ir a AR / Ir a VR» en el reloj y aspecto Numinia; icono ≥ 144 px en el manifiesto; publicar en `limits.json` + ficha técnica que el navegador de la Pico 4 no da manos a WebXR (Pico OS 5) | en barbecho | no |
 
 **Punto de parada «accesible» (como los PP de `CONSTRUIR.md`):** con V1, V3, V4, V5, V6 y V7 hechas, una
 persona ciega entra en la plaza desde el ordenador con su lector de pantalla, pregunta qué hay cerca, sigue
@@ -1523,6 +1540,34 @@ invitado, mismas insignias.
 
 ### U5–U9
 Ver `INTERFAZ-Y-MODS.md` §6–§9 y la tabla de límites §10 (todos `estimated` en `limits.json` hasta medirlos).
+
+### U16–U20 — Barras de acciones, libro de acciones y teclas (pedido del 05-12)
+Plan decidido en conversación (05-12); todo se afina en la QA de cada trozo, sobre todo las teclas y el editor.
+- **Quién manda.** Las barras son del jugador, nunca del mundo. El mundo solo decide qué acciones existen (enciende o
+  apaga piezas del motor, como hoy); no monta barras. Un hueco con una acción que este mundo no tiene sale en gris,
+  no se borra y al pulsarlo dice «Aquí no se puede …»; al volver a un mundo que sí la tiene, funciona otra vez.
+- **U16, el fichero.** Hoy los ajustes viven solo en el navegador (`packages/client/src/ajustes.ts`, `Guardado`,
+  texto con versión). Pasan a un fichero del jugador, con formato versionado y errores que dicen dónde, con partes:
+  voz, teclas, barras y colocación (una colocación por clase de aparato: el móvil no tiene teclas ni la misma
+  pantalla). Descargar y cargar; al cargar se ven las partes ya marcadas y un botón «Cargar»: quien desmarca trae
+  solo una parte (p. ej. las barras de otra persona sin tocar su voz). El motor solo lee y escribe el fichero; la
+  copia en la cuenta la guarda quien pone la cuenta (gancho, no cuentas en el motor). Nunca lleva claves.
+- **U17, el libro.** Lista de los verbos que el mundo tiene encendidos y que tu permiso deja (sin permiso de
+  construir no salen los de construir), por familias (moverse, hablar, construir, pelea…). Cada acción trae su
+  nombre hablado (ya obligatorio) y una explicación corta (campo nuevo de `defineFeature`). Lo apagado no se ve. Al
+  entrar en un mundo que enciende algo que no tienes en tus barras: aviso pequeño («Aquí puedes pescar: está en tu
+  libro de acciones») y marca «nuevo» en el libro; nunca se mete solo en una barra. Los agentes leen la misma lista.
+- **U18, las barras.** Cuatro barras de 12 huecos. Poner una acción: arrastrar desde el libro o, sin gesto (móvil,
+  teclado, lector de pantalla), tocar el hueco y elegir en una lista.
+- **U19, las teclas** (necesita N4). Se pulsa la tecla para asignarla. Si ya hacía otra cosa, pasa a la acción nueva
+  y la vieja se queda sin tecla, con aviso y «Deshacer» («El 3 ya no es Saltar; Saltar se ha quedado sin tecla»).
+  Las teclas del sistema (Esc, abrir el menú) no se pueden coger.
+- **U20, colocar.** Dentro del «Editar interfaz» que ya existe (`apps/plaza/edicion.ts`), no en un editor aparte:
+  cuadrícula de fondo con imán a la cuadrícula y a las otras barras; al tocar una barra, forma (1×12, 2×6, 3×4,
+  columna), tamaño, visible y transparencia; sin arrastrar, flechas y números (U5). Móvil: una barra de 6 botones
+  grandes y se desliza para pasar a las otras. VR: el panel de la muñeca, mismas acciones. Cuando exista U3, las
+  barras son marcos. Comprobar con `node tools/hud-solapes.mjs` en todos los tamaños.
+- **Para después:** modo sencillo / avanzado en todos los ajustes, para que tanta opción no abrume.
 
 ### FM1–FM6 — Física del mundo (estándar, plantillas, ajustes, zonas y materiales)
 Pedido de Pablo (20-10): gravedad y físicas por mundo, lo más ligero para móvil y gafas. Estudio en

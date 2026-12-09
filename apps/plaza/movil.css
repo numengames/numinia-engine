@@ -25,7 +25,7 @@ html[data-aparato^="movil"] #barra-arriba > :not(#menu-abrir):not(.menu-barra) {
 html[data-aparato^="movil"] .cristal-movil, html[data-aparato^="movil"] #barra-arriba > #menu-abrir, html[data-aparato^="movil"] #mision-seguida, html[data-aparato^="movil"] #minimapa, html[data-aparato^="movil"] #mas, html[data-aparato^="movil"] #mas-menu, html[data-aparato^="movil"] #chat-pill, html[data-aparato^="movil"] #hoja-msg, html[data-aparato^="movil"] #dialogo, html[data-aparato^="movil"] #chat[data-estado="completo"] {
   background: var(--cr) !important; -webkit-backdrop-filter: var(--cr-blur); backdrop-filter: var(--cr-blur); border: 1px solid var(--cr-borde) !important; color: var(--n-texto);
 }
-@media (prefers-reduced-transparency: reduce) { M #barra-arriba > #menu-abrir, html[data-aparato^="movil"] #mision-seguida, html[data-aparato^="movil"] #minimapa, html[data-aparato^="movil"] #mas, html[data-aparato^="movil"] #mas-menu, html[data-aparato^="movil"] #chat-pill, html[data-aparato^="movil"] #hoja-msg, html[data-aparato^="movil"] #dialogo, html[data-aparato^="movil"] #chat[data-estado="completo"] { background: var(--cr-fuerte) !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { html[data-aparato^="movil"] #barra-arriba > #menu-abrir, html[data-aparato^="movil"] #mision-seguida, html[data-aparato^="movil"] #minimapa, html[data-aparato^="movil"] #mas, html[data-aparato^="movil"] #mas-menu, html[data-aparato^="movil"] #chat-pill, html[data-aparato^="movil"] #hoja-msg, html[data-aparato^="movil"] #dialogo, html[data-aparato^="movil"] #chat[data-estado="completo"] { background: var(--cr-fuerte) !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* ---- visible pressed state on EVERY HUD button (U26) ---- */
 html[data-aparato^="movil"] .tocable { transition: transform .08s ease-out, background-color .08s, border-color .08s; }
@@ -48,7 +48,8 @@ html[data-aparato^="movil"] #barra-arriba > #menu-abrir { width: 44px; height: 4
 html[data-aparato^="movil"] body #minimapa { top: calc(var(--st) + 8px) !important; right: calc(var(--sr) + var(--m)) !important; bottom: auto !important; left: auto !important; width: 62px; height: 62px; padding: 0; border-radius: 50%; overflow: hidden; z-index: 6; gap: 0; align-items: center; justify-content: center; }
 html[data-aparato^="movil"] #minimapa canvas { width: 62px !important; height: 62px !important; border: 0 !important; box-shadow: none !important; }
 html[data-aparato^="movil"] #minimapa .botones { display: none !important; }
-html[data-aparato^="movil"] #minimapa .norte { display: none !important; }
+html[data-aparato^="movil"] #minimapa .norte { width: 20px !important; height: 20px !important; border-width: 1.5px !important; } /* the N stays on the folded minimap, smaller (the owner could not find north on a phone) */
+html[data-aparato^="movil"] #minimapa .norte .letra { font-size: 11px; }
 html[data-aparato^="movil"] #minimapa .filtro-boton { display: none !important; } /* Map v2.2: the filter is reached from the big map on a phone */ /* MIS-257: the folded phone minimap is one touch target: it opens the big view */
 
 /* ---- bottom right: ONE big contextual action + «…» ---- */
@@ -59,7 +60,12 @@ html[data-aparato^="movil"] #accion {
 html[data-aparato^="movil"] #accion .lbl { font-size: 12px; font-weight: 650; line-height: 1.1; max-width: 76px; color: #fff; }
 html[data-aparato^="movil"] #accion svg { width: 32px; height: 32px; }
 html[data-aparato^="movil"] #accion[data-tipo="saltar"] { background: rgba(42, 36, 32, .72); border-color: var(--n-linea); } /* nothing near: jump; turquoise is for when there is something to do */
-html[data-aparato^="movil"] #mas { position: fixed; right: calc(var(--sr) + 16px + 88px - 34px); bottom: calc(var(--sb) + 16px + 88px + 14px); z-index: 6; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--n-texto); }
+/* the dash: a 56 px round button above «Saltar»; «…» sits to its left, nothing touches */
+html[data-aparato^="movil"] #impulso-toque { position: fixed; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px + 88px + 14px); z-index: 6; width: 56px; height: 56px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: var(--n-texto); background: rgba(42, 36, 32, .72); border: 1px solid var(--n-linea); }
+html[data-aparato^="movil"] #impulso-toque[hidden] { display: none; }
+html[data-aparato^="movil"] #impulso-toque svg { width: 24px; height: 24px; }
+html[data-aparato^="movil"] #impulso-toque .lbl { font-size: 10px; font-weight: 650; line-height: 1; color: #fff; }
+html[data-aparato^="movil"] #mas { position: fixed; right: calc(var(--sr) + 16px + 56px + 10px); bottom: calc(var(--sb) + 16px + 88px + 14px); z-index: 6; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--n-texto); }
 html[data-aparato^="movil"] #mas-menu { position: fixed; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px + 88px + 14px + 48px + 10px); z-index: 7; border-radius: 8px; padding: 8px; display: grid; grid-template-columns: repeat(3, 80px); gap: 6px; transform-origin: 100% 100%; } /* 80 px: «Movimientos» measures 75 px at 12 px type and at 64 px it overflowed the button */
 html[data-aparato^="movil"] #mas-menu button { height: 64px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; font: 12px "Geist", system-ui, sans-serif; color: var(--n-texto); background: rgba(42, 36, 32, .6); border: 1px solid var(--cr-borde); }
 html[data-aparato^="movil"] #mas-menu .extra { display: none; }
@@ -138,18 +144,18 @@ html[data-aparato^="movil"] #dados-torre { bottom: calc(var(--sb) + 16px + 88px 
 html[data-aparato^="movil"] body #mision-nota { top: calc(var(--st) + 84px); }
 
 /* ---- what hides depending on the state ---- */
-html[data-aparato^="movil"] body.con-panel :is(#mision-seguida, #barra-arriba, #minimapa, #accion, #mas, #mas-menu, #chat, #joy-fantasma, #pista-mirar, #dialogo) { visibility: hidden; }
-html[data-aparato^="movil"] body.chat-abierto :is(#accion, #mas, #mas-menu, #pista-mirar) { visibility: hidden; }
+html[data-aparato^="movil"] body.con-panel :is(#mision-seguida, #barra-arriba, #minimapa, #accion, #impulso-toque, #mas, #mas-menu, #chat, #joy-fantasma, #pista-mirar, #dialogo) { visibility: hidden; }
+html[data-aparato^="movil"] body.chat-abierto :is(#accion, #impulso-toque, #mas, #mas-menu, #pista-mirar) { visibility: hidden; }
 html[data-aparato^="movil"]:not([data-aparato="movil-horizontal"]) body.chat-abierto #joy-fantasma { visibility: hidden; }
-html[data-aparato^="movil"] body.hablando :is(#accion, #mas, #mas-menu, #joy-fantasma, #pista-mirar) { visibility: hidden; }
-html[data-aparato^="movil"] body.pescando :is(#accion, #mas, #mas-menu, #joy-fantasma, #pista-mirar) { visibility: hidden; }
-html[data-aparato^="movil"] body.construyendo :is(#accion, #mas, #mas-menu, #joy-fantasma, #pista-mirar, #mision-seguida) { visibility: hidden; }
+html[data-aparato^="movil"] body.hablando :is(#accion, #impulso-toque, #mas, #mas-menu, #joy-fantasma, #pista-mirar) { visibility: hidden; }
+html[data-aparato^="movil"] body.pescando :is(#accion, #impulso-toque, #mas, #mas-menu, #joy-fantasma, #pista-mirar) { visibility: hidden; }
+html[data-aparato^="movil"] body.construyendo :is(#accion, #impulso-toque, #mas, #mas-menu, #joy-fantasma, #pista-mirar, #mision-seguida) { visibility: hidden; }
 
 /* ---- landscape ---- */
 html[data-aparato="movil-horizontal"] body #mision-seguida { width: 260px; min-height: 44px; padding: 5px 10px 6px; font-size: 13px; line-height: 1.25; }
 html[data-aparato="movil-horizontal"] body #minimapa, html[data-aparato="movil-horizontal"] #minimapa canvas { width: 58px !important; height: 58px !important; }
 html[data-aparato="movil-horizontal"] #barra-arriba { top: calc(var(--st) + 8px); right: calc(var(--sr) + var(--m) + 58px + 8px); }
-html[data-aparato="movil-horizontal"] body #chat { left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + 10px); width: 300px; }
+html[data-aparato="movil-horizontal"] body #chat { left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + 10px); width: min(300px, calc(100vw - 2 * (var(--sl) + 34px + 120px + 8px))); } /* Lane H: never wider than the room between the stick's ghost and its mirror (568 × 320 phones: 244 px, no overlap) */
 html[data-aparato="movil-horizontal"] #chat-pill { height: 46px; border-radius: 23px; }
 html[data-aparato="movil-horizontal"] #chat.tocable.pulsado, html[data-aparato="movil-horizontal"] #chat-pill.pulsado { transform: scale(.95); }
 html[data-aparato="movil-horizontal"] body #chat[data-estado="oculto"] { width: 46px; }
@@ -159,8 +165,9 @@ html[data-aparato="movil-horizontal"] #chat-cab { padding: 4px 6px 4px 12px; }
 html[data-aparato="movil-horizontal"] #chat-form { padding: 6px; }
 html[data-aparato="movil-horizontal"] #joy-fantasma { bottom: calc(var(--sb) + 34px); left: calc(var(--sl) + 34px); width: 120px; height: 120px; }
 html[data-aparato="movil-horizontal"] #accion { width: 84px; height: 84px; bottom: calc(var(--sb) + 22px); right: calc(var(--sr) + 22px); }
+html[data-aparato="movil-horizontal"] #impulso-toque { width: 52px; height: 52px; right: calc(var(--sr) + 22px + 16px); bottom: calc(var(--sb) + 22px + 84px + 10px); }
 html[data-aparato="movil-horizontal"] #mas { width: 44px; height: 44px; right: calc(var(--sr) + 22px + 84px + 14px); bottom: calc(var(--sb) + 22px + 84px - 44px); }
-html[data-aparato="movil-horizontal"] #mas-menu { bottom: calc(var(--sb) + 22px + 84px + 12px); right: calc(var(--sr) + 22px); grid-template-columns: repeat(5, 80px); }
+html[data-aparato="movil-horizontal"] #mas-menu { bottom: calc(var(--sb) + 22px + 84px + 10px + 52px + 10px); right: calc(var(--sr) + 22px); grid-template-columns: repeat(5, 80px); }
 html[data-aparato="movil-horizontal"] #mas-menu button { height: 58px; }
 html[data-aparato="movil-horizontal"] #hoja-msg { left: auto; right: calc(var(--sr) + var(--m)); width: 300px; }
 html[data-aparato="movil-horizontal"] body #dialogo { left: auto !important; right: calc(var(--sr) + var(--m)) !important; width: 330px !important; bottom: calc(var(--sb) + 10px) !important; max-height: calc(100dvh - var(--st) - var(--sb) - 20px); }
@@ -169,7 +176,7 @@ html[data-aparato="movil-horizontal"] #dialogo .opciones button, html[data-apara
 html[data-aparato="movil-horizontal"] #dados-torre { bottom: calc(var(--sb) + 22px + 84px + 12px) !important; }
 html[data-aparato="movil-horizontal"] #pesca-hud { bottom: calc(var(--sb) + 10px + 46px + 10px); }
 @media (prefers-reduced-motion: reduce) { html[data-aparato^="movil"] * { transition: none !important; animation: none !important; } }
-/* Galatea, mobile «paseo» (Pablo, 2026-10-22): a phone walks and talks. The skill slots come up only while a creature is
+/* Galatea, mobile «paseo» (2026-10-22): a phone walks and talks. The skill slots come up only while a creature is
    in reach (#objetivo shown), as the one action button does; the rest of the time the top of the screen is the world. */
 html[data-aparato^="movil"] body:not(:has(#objetivo:not([hidden]))) #habilidades { display: none !important; }
 

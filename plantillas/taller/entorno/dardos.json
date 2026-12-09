@@ -1,6 +1,17 @@
 {
   "schema": "numinia-engine/dardos@1",
-  "sitios": [],
-  "notas": "Sin dianas ni enlace de dardos de AR a la Torre: un mundo nuevo no trae dardos. Sin este fichero el motor pone la diana de la casa.",
+  "sitios": [
+    {
+      "id": "diana",
+      "nombre": "Diana",
+      "x": 0,
+      "y": 0,
+      "z": -10,
+      "radio": 4.5,
+      "rumbo": 0,
+      "remoto": true
+    }
+  ],
+  "notas": "Una diana de un jugador, APAGADA al nacer (funciones.json «dardos»: false): quien construye la enciende en Ajustes → Este mundo → Dardos (VR) o Construir → Entorno → Funciones. Encendida, en VR se tira con la mano desde su línea y con gafas de AR se cuelga en tu pared (remoto). Sin enlace de AR a la Torre. 01-12: «no es que nazcan con una diana, es que lo puedes activar».",
   "enlace": false
 }

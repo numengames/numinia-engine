@@ -12,7 +12,7 @@ import { perfil } from "./perfil-aparato.ts";
 import { accionesVisibles, rotuloMas } from "./interfaz-mundo.ts"; // P7: a world may hide the gestures (P15: and Recoger / Soltar)
 import type { Ocultable } from "./interfaz-mundo.ts";
 import { anunciar } from "./paneles.ts";
-import { PULSACION_LARGA_MS, PULSACION_LARGA_TOLERANCIA, ZONA_SEGURA_SIMULADA, elegirAccion, promptVisible, entradasDelMenu, esPulsacionLarga, siguienteChat, ultimaLinea } from "../../packages/client/src/movil.ts";
+import { ICONO_IMPULSO, PULSACION_LARGA_MS, PULSACION_LARGA_TOLERANCIA, ZONA_SEGURA_SIMULADA, elegirAccion, promptVisible, entradasDelMenu, esPulsacionLarga, siguienteChat, tocarPastilla, ultimaLinea } from "../../packages/client/src/movil.ts";
 import type { Contexto, EstadoChat, Entrada } from "../../packages/client/src/movil.ts";
 
 type Accion = { id: string; label: string; describe?: string; feature?: string; run(): void };
@@ -60,7 +60,7 @@ export function montarMovil(o: Opciones): void {
 
   // ---- U26 (for the HUD only): a visible and a short buzzing response to every press ----
   const pulsado = (e: Event, on: boolean) => { const t = (e.target as Element | null)?.closest?.(".tocable, #accion, #mas, #chat-pill, #menu-abrir, #minimapa-abrir"); if (t) t.classList.toggle("pulsado", on); };
-  addEventListener("pointerdown", (e) => { pulsado(e, true); const t = (e.target as Element | null)?.closest?.("#accion, #mas, #mas-menu button"); if (t) vibrar(); }, true);
+  addEventListener("pointerdown", (e) => { pulsado(e, true); const t = (e.target as Element | null)?.closest?.("#accion, #impulso-toque, #mas, #mas-menu button"); if (t) vibrar(); }, true);
   for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => document.querySelectorAll(".pulsado").forEach((x) => x.classList.remove("pulsado")), true);
   const noJoystick = (e: Element) => e.addEventListener("pointerdown", (ev) => ev.stopPropagation()); // a tap on a control is not a joystick touch
 
@@ -99,6 +99,17 @@ export function montarMovil(o: Opciones): void {
   // ---- 2 · «…» : Saltar, Saludar, Bailar and, behind «más», the rest of what the icon bar held ----
   const mas = el<HTMLButtonElement>("button", { id: "mas", clase: "tocable", html: icono("dots-three", 26), etiqueta: rotuloMas(o.ocultos?.() ?? SIN_OCULTOS) });
   mas.setAttribute("aria-expanded", "false"); mas.setAttribute("aria-haspopup", "menu");
+  // The dash, one tap from the thumb (above «Saltar»): a world that has the action shows it, one that hides it or lacks it does not. Same
+  // rule as «Saltar»: it fires on pointerdown, because with a finger on the stick the click may never come.
+  const impulso = el<HTMLButtonElement>("button", { id: "impulso-toque", clase: "tocable", html: icono(ICONO_IMPULSO, 26) }); // its own glyph: «lightning» is the wiring's
+  const impulsoTxt = el("span", { clase: "lbl" }); impulso.append(impulsoTxt); impulso.hidden = true;
+  body.appendChild(impulso); noJoystick(impulso);
+  const accionImpulso = () => accionesVisibles(o.acciones, o.ocultos?.() ?? SIN_OCULTOS).find((a) => a.id === "impulso");
+  let porToqueImpulso = false;
+  const pintarImpulso = () => { const a = accionImpulso(); impulso.hidden = !a; if (a && impulsoTxt.textContent !== a.label) { impulsoTxt.textContent = a.label; impulso.setAttribute("aria-label", a.label); } };
+  impulso.addEventListener("pointerdown", () => { const a = accionImpulso(); if (!a) return; porToqueImpulso = true; a.run(); });
+  impulso.addEventListener("click", () => { if (!porToqueImpulso) accionImpulso()?.run(); porToqueImpulso = false; impulso.blur(); }); // no touch before it: a screen reader or the keyboard
+  setInterval(pintarImpulso, 500); pintarImpulso();
   const menu = el("div", { id: "mas-menu" }); menu.setAttribute("role", "menu"); menu.hidden = true;
   body.append(mas, menu); noJoystick(mas); noJoystick(menu);
   let ampliado = false, tMenu = 0;
@@ -106,7 +117,7 @@ export function montarMovil(o: Opciones): void {
   const extras = (): (Entrada & { clic: () => void })[] => {
     const f: (Entrada & { clic: () => void })[] = [];
     // [the page's button, its section in the one list (packages/render/src/menu-secciones.ts)]
-    // no «Construir» here: a phone walks and talks; building lives on a desktop and in VR (Pablo, 2026-10-22)
+    // no «Construir» here: a phone walks and talks; building lives on a desktop and in VR (2026-10-22)
     for (const [id, sec] of [["microfono", "micro"], ["gente-abrir", "gente"], ["inventario-abrir", "bolsa"], ["foto-abrir", "foto"], ["pantalla", "pantalla"], ["ar", "ar"], ["vr", "vr"]] as const) {
       const b = botonDe(id); if (b) f.push({ id, etiqueta: nombreDe(sec), icono: iconoDe(sec), clic: () => b.click() });
     }
@@ -185,7 +196,7 @@ export function montarMovil(o: Opciones): void {
     pill.setAttribute("aria-expanded", String(estado === "completo"));
   };
   const irA = (e: EstadoChat) => { estado = e; pintarChat(); };
-  pill.addEventListener("click", () => irA(siguienteChat(estado, "tocar")));
+  pill.addEventListener("click", () => { tocarPastilla(estado, irA, () => texto.focus()); }); // one tap: the box opens AND the keyboard comes up
   plegar.addEventListener("click", () => irA(siguienteChat(estado, "plegar")));
   ocultar.addEventListener("click", () => irA(siguienteChat(estado, "ocultar")));
   enviar.addEventListener("click", () => { texto.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });

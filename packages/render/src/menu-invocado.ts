@@ -1,6 +1,6 @@
 // Rediseño v2 (story E, maqueta p7): the VR menu. ONE flat panel 1.0 × 0.611 m, 1.2 m in front of the eyes and a
 // little below them (so it leans towards you), STILL: placed once when it opens («Menú» on the watch, or Y), closed by
-// «Menú» again, B, its X, or walking 2 m away. Header «Menú» with «Salir de VR» and X; on the left the same sections
+// «Menú» again, B, its X, or walking 2 m away. Header «Menú» with «Salir de VR» (in AR: «Salir de AR»), «Ir a AR» (in AR: «Ir a VR») and X; on the left the same sections
 // as the computer — Tú · Gente · Bolsa · Misiones · Mapa · Construir · Ajustes — and Chat (v7); on the right the section, filled by
 // the page with the SAME data the HTML panels read (apps/plaza/xr-menu.ts). In VR the HTML panels are not drawn, so
 // this is a canvas on a plane. You point with the ray of either hand and press with the trigger or a pinch (manos.ts
@@ -10,8 +10,8 @@
 import * as THREE from "three/webgpu";
 import type { Panel } from "./manos.ts";
 import {
-  MENU, LIENZO, SECCIONES, ETIQUETAS, ICONOS, CABECERA, CONTENIDO, LISTA, ID_CERRAR, ID_SALIR, cajaCerrar, cajaSalir, cajasLista,
-  zonaDe, idBoton, seccionDeId, colocarMenu, demasiadoLejos, filasCaben, rectFila, botonesFila, cajasPaginas, paginar, anguloGrados,
+  MENU, LIENZO, SECCIONES, ETIQUETAS, ICONOS, CABECERA, CONTENIDO, LISTA, ID_CERRAR, ID_SALIR, ID_CAMBIAR, cajaCerrar, cajaSalir, cajaCambiar, cajasLista, otroModo, textoSalir, textoCambiar, type ModoXR,
+  zonaDe, idBoton, seccionDeId, colocarMenu, TOQUE_MENU, demasiadoLejos, filasCaben, rectFila, botonesFila, cajasPaginas, paginar, anguloGrados,
   VISTAS_SUELTAS, type Seccion, type Vista, type Rect,
 } from "./menu-vr.ts";
 import { disposicionPaleta, TEXTO_PALETA, pxGrosor } from "./menu-paleta.ts";
@@ -50,7 +50,13 @@ export type Proveedor = { contenido(v: Vista): Contenido; desactivadas(): Readon
 const TITULO_H = 64; // the title line over a list's rows
 const NOTA_FUENTE = `400 26px ${FUENTE}`, NOTA_LINEA = 32, NOTA_LINEAS = 2; // the footer note: its font, line height and most lines
 
-export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void; iconos?: PathsIcono; ahora?: () => number; alCerrar?: () => void; alPulsar?: () => void }) {
+export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void; iconos?: PathsIcono; ahora?: () => number; alCerrar?: () => void; alPulsar?: () => void;
+  /** Which immersive session the menu is in (default VR): names the two header verbs. */
+  modo?: () => ModoXR;
+  /** Whether the other mode can be entered from here (default no: «Ir a …» is not drawn and cannot be pressed). */
+  otro?: () => boolean;
+  /** «Ir a AR/VR» was pressed: the view ends this session and starts the other. */
+  cambiar?: (a: ModoXR) => void }) {
   const ahora = h.ahora ?? (() => performance.now());
   const c = document.createElement("canvas"); c.width = LIENZO.w; c.height = LIENZO.h;
   const g = c.getContext("2d")!;
@@ -79,6 +85,9 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     return null;
   }
 
+  const modoAhora = (): ModoXR => { try { return h.modo?.() ?? "vr"; } catch { return "vr"; } };
+  const hayOtro = (): boolean => { try { return !!h.otro?.(); } catch { return false; } };
+
   // ── painting ──
   function pintar(forzar = false): void {
     if (!abierto && !forzar) return;
@@ -88,7 +97,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     try { ct = proveedor.contenido(vista); } catch (e) { ct = { tipo: "lista", vacio: `No se pudo leer: ${String((e as Error)?.message ?? e).slice(0, 80)}`, filas: [] }; }
     const desact = proveedor.desactivadas();
     let hora = ""; try { hora = proveedor.hora?.() ?? ""; } catch { /* the clock must not break the menu */ }
-    const f = JSON.stringify([vista, encima, ct, [...desact], t < salirPideHasta, paginas.get(vista) ?? 0, hora], (_, v) => (typeof v === "function" ? 1 : v));
+    const f = JSON.stringify([vista, encima, ct, [...desact], t < salirPideHasta, paginas.get(vista) ?? 0, hora, modoAhora(), hayOtro()], (_, v) => (typeof v === "function" ? 1 : v));
     pintadoEn = t;
     if (!forzar && f === firma) return;
     firma = f; pinturas++; ultimoContenido = ct;
@@ -98,8 +107,9 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     g.fillStyle = COLOR.texto; g.font = `600 44px ${FUENTE}`; g.textAlign = "left"; g.textBaseline = "middle";
     g.fillText("Menú", 40, CABECERA.h / 2);
     if (hora) { const w = g.measureText("Menú").width; g.font = `500 34px ${FUENTE}`; g.fillStyle = COLOR.suave; g.fillText(hora, 40 + w + 28, CABECERA.h / 2 + 2); g.fillStyle = COLOR.texto; }
-    const pide = t < salirPideHasta;
-    boton(g, cajaSalir(), pide ? "¿Salir? Otra vez" : "Salir de VR", { estilo: "normal", encima: encima === ID_SALIR, icono: "desktop", paths: h.iconos, tam: 30 });
+    const pide = t < salirPideHasta, modo = modoAhora(), conCambiar = hayOtro();
+    if (conCambiar) boton(g, cajaCambiar(), textoCambiar(modo), { estilo: "accion", encima: encima === ID_CAMBIAR, icono: "arrows-clockwise", paths: h.iconos, tam: 30 });
+    boton(g, cajaSalir(), pide ? "¿Salir? Otra vez" : textoSalir(modo), { estilo: "normal", encima: encima === ID_SALIR, icono: "desktop", paths: h.iconos, tam: 30 });
     boton(g, cajaCerrar(), "", { encima: encima === ID_CERRAR, icono: "x", paths: h.iconos });
     g.strokeStyle = COLOR.linea; g.lineWidth = 2; g.beginPath(); g.moveTo(0, CABECERA.h); g.lineTo(LIENZO.w, CABECERA.h); g.stroke();
     g.beginPath(); g.moveTo(LISTA.x + LISTA.w + 16, CABECERA.h); g.lineTo(LISTA.x + LISTA.w + 16, LIENZO.h); g.stroke();
@@ -337,7 +347,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
   // ── pointing and pressing ──
   const panel: Panel = {
     malla,
-    fila(uv) { return zonaDe(uv.x, uv.y, botones.map((b) => b.rect), proveedor.desactivadas()); },
+    fila(uv) { return zonaDe(uv.x, uv.y, botones.map((b) => b.rect), proveedor.desactivadas(), hayOtro()); },
     encima(n) { encimaEn = ahora(); if (n !== encima) { encima = n; pintar(true); } },
     pulsar(n) { pulsarZona(n); },
   };
@@ -345,6 +355,12 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     if (!abierto || !n) return;
     try { h.alPulsar?.(); } catch { /* a page's click sound must not break the menu */ }
     if (n === ID_CERRAR) { cerrar(); return; }
+    if (n === ID_CAMBIAR) { // one press (no «¿seguro?»): the view ends this session and starts the other one, in this very press
+      if (!hayOtro()) return;
+      const a = otroModo(modoAhora()); cerrar();
+      try { h.cambiar?.(a); } catch (e) { console.warn("[menu-vr]", e); }
+      return;
+    }
     if (n === ID_SALIR) {
       if (ahora() < salirPideHasta) { salirPideHasta = 0; cerrar(); h.salir(); return; }
       salirPideHasta = ahora() + SALIR_PIDE_MS; pintar(true); return;
@@ -360,6 +376,32 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     try { proveedor.alAbrir?.(v); } catch { /* the page's hook must not break the menu */ }
     if (abierto) pintar(true);
   }
+
+  // ── touching with a fingertip (each hand's index tip, world space): it presses the zone under it when it reaches the panel's face,
+  // once, and re-arms when it backs off; within a few cm it highlights like the ray ──
+  const toques: { armado: boolean; ultimo: number }[] = [];
+  const _loc = new THREE.Vector3(), _uv = new THREE.Vector2(), _esc = new THREE.Vector3();
+  function tocar(puntas: readonly (THREE.Vector3 | null)[]): void {
+    malla.updateMatrixWorld(); malla.getWorldScale(_esc);
+    const esc = _esc.x || 1;
+    for (let i = 0; i < puntas.length; i++) {
+      const t = (toques[i] ??= { armado: true, ultimo: -1e9 }), p = puntas[i];
+      if (!p) { t.armado = true; continue; }
+      malla.worldToLocal(_loc.copy(p));
+      const z = _loc.z * esc; // metres in front of the face (+) or behind it (−)
+      _uv.set(_loc.x / MENU.anchoM + 0.5, _loc.y / MENU.altoM + 0.5);
+      const fuera = _uv.x < 0 || _uv.x > 1 || _uv.y < 0 || _uv.y > 1;
+      if (fuera || z > TOQUE_MENU.sueltaM || z < -TOQUE_MENU.dentroM - 0.05) t.armado = true;
+      if (fuera) continue;
+      const n = panel.fila(_uv);
+      if (z < TOQUE_MENU.encimaM && z > -TOQUE_MENU.dentroM) panel.encima(n);
+      if (t.armado && n && z < TOQUE_MENU.cercaM && z > -TOQUE_MENU.dentroM && ahora() - t.ultimo >= TOQUE_MENU.ms) {
+        t.armado = false; t.ultimo = ahora(); pulsarZona(n); toquesHechos++;
+        if (!abierto) return;
+      }
+    }
+  }
+  let toquesHechos = 0;
 
   function abrir(ojoPos: THREE.Vector3, mira: THREE.Vector3, en?: Vista): boolean {
     const p = colocarMenu(ojoPos, mira);
@@ -390,9 +432,11 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
     /** «Menú» / Y: open in front of the eyes or close. Returns whether it is open now. */
     alternar(ojoPos: THREE.Vector3, mira: THREE.Vector3, en?: Vista): boolean { if (abierto) { cerrar(); return false; } return abrir(ojoPos, mira, en); },
     /** Each frame while presenting: the eyes' world position. Closes itself 2 m away; clears a stale highlight. */
-    update(ojoPos: THREE.Vector3): void {
-      if (!abierto) return;
+    update(ojoPos: THREE.Vector3, puntas: readonly (THREE.Vector3 | null)[] = []): void {
+      if (!abierto) { toques.length = 0; return; }
       if (demasiadoLejos(ojoPos, pos)) { cerrar(); return; }
+      tocar(puntas);
+      if (!abierto) return;
       if (encima && ahora() - encimaEn > 150) encima = 0;
       pintar();
     },
@@ -409,16 +453,16 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
       const s = new THREE.Vector3(); malla.getWorldScale(s);
       const d = abierto && ojo.lengthSq() ? pos.distanceTo(ojo) : 0;
       return {
-        abierto, vista, encima, secciones: SECCIONES.map((x) => ({ id: x, nombre: ETIQUETAS[x], activa: !proveedor.desactivadas().has(x) })),
+        abierto, vista, encima, toques: toquesHechos, modo: modoAhora(), cabecera: [textoSalir(modoAhora()), ...(hayOtro() ? [textoCambiar(modoAhora())] : [])], secciones: SECCIONES.map((x) => ({ id: x, nombre: ETIQUETAS[x], activa: !proveedor.desactivadas().has(x) })),
         contenido: ultimoContenido?.tipo ?? null, filas: ultimoContenido && "filas" in ultimoContenido ? ultimoContenido.filas.map((f) => f.texto) : ultimoContenido?.tipo === "chat" ? ultimoContenido.mensajes.map(textoDeMensaje) : ultimoContenido?.tipo === "paleta" ? ultimoContenido.colores.map((c) => c.nombre) : [],
         botones: botones.length, pinturas,
         diagnostico: { visible: malla.visible, distanciaM: +d.toFixed(2), escalaMundo: +s.x.toFixed(3), anchoVisualGrados: +anguloGrados(MENU.anchoM * s.x, d || MENU.distM).toFixed(1), pos: [pos.x, pos.y, pos.z].map((v) => +v.toFixed(2)) },
       };
     },
-    /** For checks: where zone `id` (header 1-2, list 10-16, content buttons 100+) sits in the world. */
+    /** For checks: where zone `id` (header 1-3, list 10-16, content buttons 100+) sits in the world. */
     zonaMundo(id: number): { x: number; y: number; z: number } | null {
       if (!abierto) return null;
-      const r: Rect | undefined = id === ID_CERRAR ? cajaCerrar() : id === ID_SALIR ? cajaSalir() : seccionDeId(id) ? cajasLista()[id - 10] : botones[id - idBoton(0)]?.rect;
+      const r: Rect | undefined = id === ID_CERRAR ? cajaCerrar() : id === ID_SALIR ? cajaSalir() : id === ID_CAMBIAR && hayOtro() ? cajaCambiar() : seccionDeId(id) ? cajasLista()[id - 10] : botones[id - idBoton(0)]?.rect;
       if (!r) return null;
       malla.updateMatrixWorld();
       const u = (r.x + r.w / 2) / LIENZO.w, v = (r.y + r.h / 2) / LIENZO.h;

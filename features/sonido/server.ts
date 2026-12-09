@@ -18,7 +18,7 @@ import catalogoCrudo from "./catalogo.json" with { type: "json" };
 
 export type Variante = { fichero: string; sha256: string; bytes: number; peso: number; respaldo: string; respaldo_sha256: string; respaldo_bytes: number };
 /** De dónde sale un id: de un FICHERO CC0 de la biblioteca, o de una RECETA de `packages/render/src/audio/sintesis.ts`
- *  (sin fichero: el motor lo sintetiza en el cliente). La regla de Pablo (19-10): cuando existe el fichero, **gana el
+ *  (sin fichero: el motor lo sintetiza en el cliente). La regla de (19-10): cuando existe el fichero, **gana el
  *  fichero** y la receta queda de respaldo. Una fila `receta` existe para que el catálogo siga siendo la ÚNICA lista de
  *  verdad: ahí declara su bus, su prioridad, su cooldown y su texto accesible, igual que los demás. */
 export type FuenteSonido = "fichero" | "receta";
@@ -289,27 +289,53 @@ export const crearSonido = (opts: {
     return api.position(Math.round(e));
   };
 
-  // la puerta: `quien` es quien la abrió o cerró, y está justo al lado, así que su sitio es el de la puerta. Cuando
-  // una puerta se cierra sola el evento no dice dónde está (no trae x/z): ese cierre se queda sin sonido, apuntado en
-  // docs/BACKLOG.md.
+  // un sitio que trae el propio evento (x/z en metros): la pieza que lo emite sabe dónde está su cosa, y así el sonido
+  // sale de ahí aunque nadie esté al lado (una puerta que se cierra sola, una máquina que llega). Sin x/z válidos: null.
+  const sitioDe = (x: unknown, z: unknown): { x: number; y: number; z: number } | null => {
+    if (x === null || x === undefined || z === null || z === undefined) return null;
+    const a = Number(x), b = Number(z);
+    return Number.isFinite(a) && Number.isFinite(b) ? { x: a, y: 0, z: b } : null;
+  };
+
+  // la puerta: el evento trae el sitio de la puerta (x/z), así que suena donde está ella, la use alguien o se cierre sola
+  // (`quien` = 0). Un evento sin x/z (una pieza más antigua) cae al sitio de quien la usó, como antes.
   api.listen("puertas", "cambio", (m) => {
-    const donde = dondeDe(m.quien);
+    const donde = sitioDe(m.x, m.z) ?? dondeDe(m.quien);
     if (!donde) return false;
     return suena("puerta", { donde });
+  });
+  // la cerradura: se abre en SU sitio (x/z del evento), y la oyen los de alrededor, no solo quien la abre
+  api.listen("cerradura", "abierta", (m) => {
+    const donde = sitioDe(m.x, m.z);
+    return donde ? suena("cerradura", { donde }) : false;
+  });
+  // la máquina (un movedor): suena donde se para (x/z del evento), la haya pedido quien sea o se mueva sola
+  api.listen("movedores", "llegada", (m) => {
+    const donde = sitioDe(m.x, m.z);
+    return donde ? suena("maquina", { donde }) : false;
   });
   // los dados: la tirada es de quien la tira, y la oyen los de alrededor
   api.listen("dados", "tirada", (m) => {
     const donde = dondeDe(m.quien);
     return donde ? suena("dados", { donde }) : false;
   });
-  // el dardo: al salir y al llegar. El evento trae la cara de la diana, no su sitio en el mundo, así que los dos
-  // suenan donde está quien tira (que es donde se oye el lanzamiento; el impacto queda un poco adelantado).
+  // el dardo: al salir y al llegar. El lanzamiento suena donde está quien tira; el impacto, donde está la diana (sx/sz
+  // del evento: x/y son la cara de la diana, no su sitio en el mundo). Una diana remota (tirar desde una pared lejos)
+  // ya no hace sonar el impacto junto a quien tira. Un evento sin sx/sz cae al sitio de quien tira, como antes.
+  // El mismo dardo llega aquí una vez por cada `emit` de la pieza (uno a los de la diana y otro a cada persona lejana que
+  // tira o juega un duelo): se suena UNA vez por dardo (tick, quien, diana, número).
+  let ultimoDardo = "";
   api.listen("dardos", "dardo", (m) => {
+    const clave = `${api.tick()}:${String(m.quien)}:${String(m.sitio)}:${String(m.numero)}`;
+    if (clave === ultimoDardo) return true;
+    ultimoDardo = clave;
     const donde = dondeDe(m.quien);
-    if (!donde) return false;
-    suena("dardo-lanzar", { donde });
+    const diana = sitioDe(m.sx, m.sz) ?? donde;
+    if (!donde && !diana) return false;
+    const salio = donde ? suena("dardo-lanzar", { donde }) : false;
     // «fuera» es un dardo que no se clavó: no hay impacto en la diana, solo el silbido de la tirada
-    return String(m.anillo) === "fuera" ? true : suena("dardo-impacto", { donde });
+    if (String(m.anillo) === "fuera") return salio;
+    return diana ? suena("dardo-impacto", { donde: diana }) || salio : salio;
   });
   // la pesca: el pez cobrado lo oyen los de alrededor (el lanzamiento y el chapuzón son tuyos, van en tu página)
   api.listen("pesca", "fin", (m) => {

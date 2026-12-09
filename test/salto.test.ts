@@ -39,8 +39,8 @@ test("J2 sim: one more jump in the air goes higher; a third press in the air doe
   const s = one();
   const ys = run(s, 50, (t) => (t === 0 || t === 6 || t === 14 ? BTN_JUMP : 0)); // ground jump, air jump near the top, a third press
   const double = Math.max(...ys);
-  assert.ok(fxToFloat(double) > fxToFloat(single) + 1.2, `double ${fxToFloat(double)} m vs single ${fxToFloat(single)} m`);
-  assert.ok(fxToFloat(double) < 3.01, "never more than two jumps' worth");
+  assert.ok(fxToFloat(double) > fxToFloat(single) + 0.7, `double ${fxToFloat(double)} m vs single ${fxToFloat(single)} m`);
+  assert.ok(fxToFloat(double) > 2.2 && fxToFloat(double) < 2.5, `sim 5: the air jump is 75 % of the ground jump, so two jumps reach about 2.3-2.5 m: ${fxToFloat(double)}`);
   assert.equal(ys[49], 0);
   // the third press must not have lifted it: from the air jump on, the height only goes up then down once
   const after = ys.slice(6);
@@ -77,21 +77,25 @@ test("J2 sim: holding jump on every input never gives more than two jumps per la
   assert.ok(takeoffs >= landings && takeoffs <= landings + 1);
 });
 
-test("J2 sim: running is RUN_SPEED/SPEED times walking (6 m/s against 3, the agile house pace of sim 4), in the air too", () => {
-  assert.ok(Math.abs(RUN_STEP / STEP - 6 / 3) < 0.01);
+test("J2 sim: running is RUN_SPEED/SPEED times walking (6 m/s against 2, the house pace of sim 8), in the air too", () => {
+  assert.ok(Math.abs(RUN_STEP / STEP - 6 / 2) < 0.01);
+  const UP = 12; // sim 5: ticks to get up to speed (ground acceleration: 0.15 s walking, 0.30 s running)
   const walk = one(), sprint = one();
+  run(walk, UP, () => 0, 0, -127); run(sprint, UP, () => BTN_RUN, 0, -127);
+  const w0 = walk.tf.cols.z[0], s0 = sprint.tf.cols.z[0];
   run(walk, TICK_HZ, () => 0, 0, -127);
   run(sprint, TICK_HZ, () => BTN_RUN, 0, -127);
-  const z0 = one().tf.cols.z[0];
-  assert.equal(walk.tf.cols.z[0] - z0, -TICK_HZ * STEP);   // 3 m in 1 s (the house walk, sim 4)
-  assert.equal(sprint.tf.cols.z[0] - z0, -TICK_HZ * RUN_STEP); // 6 m in 1 s
+  assert.equal(walk.tf.cols.z[0] - w0, -TICK_HZ * STEP);   // 2 m in 1 s (the house walk, sim 8), exactly: the speed is reached exactly
+  assert.equal(sprint.tf.cols.z[0] - s0, -TICK_HZ * RUN_STEP); // 6 m in 1 s
   const hop = one();
+  run(hop, UP, () => BTN_RUN, 0, -127);
+  const h0 = hop.tf.cols.z[0];
   run(hop, TICK_HZ, (t) => BTN_RUN | (t === 0 ? BTN_JUMP : 0), 0, -127);
-  assert.equal(hop.tf.cols.z[0], sprint.tf.cols.z[0]); // jumping does not change horizontal speed
+  assert.equal(hop.tf.cols.z[0] - h0, sprint.tf.cols.z[0] - s0); // jumping does not change horizontal speed
   // unknown bits are ignored, like an out-of-range stick
-  const odd = one();
-  run(odd, 5, () => 0xfc, 0, -127);
-  assert.equal(odd.tf.cols.z[0] - z0, -5 * STEP);
+  const odd = one(), plain = one();
+  run(odd, 5, () => 0xe0, 0, -127); run(plain, 5, () => 0, 0, -127);
+  assert.equal(odd.tf.cols.z[0], plain.tf.cols.z[0]);
   assert.equal(odd.tf.cols.y[0], 0);
 });
 
@@ -121,7 +125,7 @@ test("J2 net: own vertical state is exact; others carry height only when above t
   step(s, new Int32Array([0, 0, 0, BTN_JUMP])); // avatar 0 spends its air jump too
   const bytes = encodeSnapshot(s, 0, 77, [1, 2, 3, 4, 5]);
   assert.equal(bytes[0], MSG.SNAPSHOT);
-  assert.equal(bytes.length, 30 + 3 * 6 + 2 * 8);
+  assert.equal(bytes.length, 40 + 3 * 6 + 2 * 8);
   const d = decodeSnapshot(bytes)!;
   assert.deepEqual(d.self, { id: 0, ...getBody(s, 0) });
   assert.equal(d.self.air, 1);

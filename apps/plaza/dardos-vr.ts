@@ -13,9 +13,10 @@
 import { sonar } from "./sonar.ts";
 import { tx } from "../../packages/feature/src/idioma.ts";
 import { DARDOS_TURNO } from "../../features/dardos/client.ts";
-import { lanzamiento, velocidadDe, duracionVuelo, FIN_PELLIZCO_MS, V_MIN } from "../../features/dardos/lanzamiento.ts";
-import type { Cara, Muestra, V3 } from "../../features/dardos/lanzamiento.ts";
-import { valorarGesto, ayudaDe, consejo, VENTANA_GESTO_MS } from "../../features/dardos/gesto.ts";
+import { duracionVuelo, V_MIN } from "../../features/dardos/lanzamiento.ts";
+import type { Cara, Muestra, Tiro, V3 } from "../../features/dardos/lanzamiento.ts";
+import { consejo, VENTANA_GESTO_MS } from "../../features/dardos/gesto.ts";
+import { leerSuelta } from "../../features/dardos/suelta.ts"; // the release is read the same as on the AR wall
 import type { Gesto, Partes } from "../../features/dardos/gesto.ts";
 import { marcadorPara } from "../../packages/render/src/dardos-marcador.ts";
 import type { Boton, MarcadorV } from "../../packages/render/src/dardos-marcador.ts";
@@ -157,14 +158,12 @@ export async function montarDardosVR(o: { dardos: Controlador; view: Vista; yo: 
     const e = dardos.estado(), sitio = e.sitio, cara = sitio ? vrd.cara(sitio) : null;
     const pos = vrd.posicion(lado);
     const p: V3 = pos ?? [0, 0, 0];
-    const vl = velocidadDe(muestras[lado], ahora - (mando ? 0 : FIN_PELLIZCO_MS));
-    const v = vl ? vrd.aMundo(vl, lado) : null; // measured in the rig's frame (the avatar walking adds nothing), turned into the world's
-    // v14: how close the gesture is to a professional's throw decides how much help the aim gets (features/dardos/gesto.ts); the
-    // samples are in the rig's frame, so each is turned into the world's orientation (only differences are read)
-    const fin = ahora - (mando ? 0 : FIN_PELLIZCO_MS);
-    const gesto: Gesto | null = cara ? valorarGesto(cara, muestras[lado].map((s) => { const w = vrd.aMundo([s.x, s.y, s.z], lado); return { t: s.t, x: w[0], y: w[1], z: w[2] }; }), fin) : null;
-    const ayuda = gesto ? ayudaDe(gesto.puntos) : 0;
-    const tiro = cara && pos ? lanzamiento(cara, p, v, ayuda) : ({ tipo: "suelta", motivo: "sin-velocidad" } as const);
+    // the samples are in the rig's frame (the avatar walking adds nothing): each is turned into the world's orientation (only
+    // differences are read), then the release is read exactly as on the AR wall (features/dardos/suelta.ts): with a hand, the
+    // fastest of a few moments before the pinch opened; the gesture's score (v14) decides how much help the aim gets
+    const s = cara && pos ? leerSuelta(cara, p, muestras[lado].map((q) => { const w = vrd.aMundo([q.x, q.y, q.z], lado); return { t: q.t, x: w[0], y: w[1], z: w[2] }; }), ahora, !mando) : null;
+    const v = s?.v ?? null, gesto: Gesto | null = s?.gesto ?? null;
+    const tiro: Tiro = s?.tiro ?? { tipo: "suelta", motivo: "sin-velocidad" };
     ultimoTiro = { lado, t: Math.round(ahora), pos: p, gesto, n: muestras[lado].length, m: muestras[lado].slice(-8).map((q) => [Math.round(q.t - ahora), Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, Math.round(q.z * 100) / 100]), v: v && v.map((n) => Math.round(n * 100) / 100), tiro };
     rastro.push(ultimoTiro); if (rastro.length > 40) rastro.shift();
     sosteniendo = null; sinSoltar = null; // the dart leaves the hand either way

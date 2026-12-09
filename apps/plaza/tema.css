@@ -2,7 +2,7 @@
    Nocturno: background #14110F, surfaces #1E1A17 / #292420, text #F9EBDC / #C4B5A6, lines #3A332D; Turquesa #018EA1
    interactive (focus), action fill #017C8D (one per view), Ámbar #EFA517 emphasis, Verdemar #A6DAD5 labels, Grana
    #D33440 destructive. Two radii only: 6px controls, 8px frames. No shadows in Nocturno. Geist / Geist Mono.
-   Layout (Pablo, 16-10): top right a bar of icon buttons, the map under it, the quests under the map. */
+   Layout (16-10): top right a bar of icon buttons, the map under it, the quests under the map. */
 /* Geist and Geist Mono are declared in fuentes.ts and added after the first frame (t_45ef2f70: 115 kB less before playable). */
 /* a world's tema may pick it for its titles (tema-mundo.ts); a browser fetches a face only when something uses it */
 @font-face { font-family: "Bebas Neue"; src: url("/fuentes/BebasNeue-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
@@ -407,7 +407,13 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #habilidades button.hueco.lista { opacity: 1; color: var(--n-texto); border-color: var(--n-ambar); }
 #habilidades button.hueco:focus-visible { outline: 2px solid var(--n-ambar); outline-offset: 2px; }
 #habilidades .hueco .cos { position: absolute; top: 3px; right: 5px; font: 12px "Geist Mono", ui-monospace, monospace; color: var(--n-ambar); }
-#habilidades .hueco .nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding: 0 4px; } /* Galatea: 10 px could not be read (Pablo, 2026-10-22); 13 px is the floor for a label you act on */
+/* cooldown (combate.ts): a dark shade over the slot that drains top to bottom (one transform transition), the seconds left in big digits */
+#habilidades .hueco .enf { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
+#habilidades .hueco .enf[hidden] { display: none; }
+#habilidades .hueco .enf i { position: absolute; inset: 0; background: rgba(0, 0, 0, .62); transform-origin: bottom; will-change: transform; }
+#habilidades .hueco .enf b { position: relative; font: 600 22px "Geist Mono", ui-monospace, monospace; color: #fff; text-shadow: 0 1px 3px #000; }
+#habilidades button.hueco.enfriando { opacity: 1; border-color: var(--n-linea); } /* the shade does the dimming, so the digits stay crisp */
+#habilidades .hueco .nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding: 0 4px; } /* Galatea: 10 px could not be read (2026-10-22); 13 px is the floor for a label you act on */
 
 /* ux2-barra: one thing, one place, one key. The bar, left to right: Micrófono (Q) · Gente (L) · Bolsa (R) · Cámara (P) ·
    Construir (C) | Avisos (N) · Menú (O); the order lives here (modules add their buttons at different moments). Cámara and
@@ -442,11 +448,12 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 /* the minimap: the round picture IS the button of the big map (M); the wheel over it zooms */
 #minimapa #minimapa-abrir { display: block; padding: 0 !important; margin: 0; border: 0 !important; background: none !important; border-radius: 50% !important; cursor: pointer; line-height: 0; min-width: 0 !important; min-height: 0 !important; }
 #minimapa #minimapa-abrir:hover canvas { outline: 1px solid var(--n-texto2); outline-offset: 1px; }
-/* MIS-257: the north button rides the minimap's rim (mapa.ts sets its transform); a round Phosphor compass in the house palette */
+/* MIS-257: the north button rides the minimap's rim (mapa.ts sets its transform); a bold N on an amber disc (dark ring: it reads on the beige map) */
 #minimapa .caja { position: relative; }
-#minimapa #minimapa-norte { position: absolute; left: 0; top: 0; width: 26px; height: 26px; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50% !important; border: 1px solid var(--n-ambar) !important; background: var(--n-fondo) !important; color: var(--n-ambar) !important; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); cursor: pointer; line-height: 0; transition: background .15s, color .15s; }
-#minimapa #minimapa-norte:hover { background: var(--n-ambar) !important; color: var(--n-fondo) !important; border-color: var(--n-ambar) !important; }
+#minimapa #minimapa-norte { position: absolute; left: 0; top: 0; width: 24px; height: 24px; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50% !important; border: 2px solid var(--n-fondo) !important; background: var(--n-ambar) !important; color: var(--n-fondo) !important; box-shadow: 0 1px 5px rgba(0, 0, 0, .5); cursor: pointer; line-height: 1; transition: background .15s, color .15s; }
+#minimapa #minimapa-norte .letra { font: 800 13px/1 "Geist Mono", ui-monospace, monospace; pointer-events: none; }
+#minimapa #minimapa-norte:hover { background: var(--n-fondo) !important; color: var(--n-ambar) !important; border-color: var(--n-ambar) !important; }
 #minimapa #minimapa-norte:focus-visible { outline: 2px solid var(--n-verdemar); outline-offset: 2px; }
 #minimapa #minimapa-norte .icono { pointer-events: none; }
 /* Map v2.2: the filter's magnifying glass, on the minimap's lower-left rim (the north button's twin) */
@@ -455,6 +462,17 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #minimapa #minimapa-filtro:hover { background: var(--n-ambar) !important; color: var(--n-fondo) !important; }
 #minimapa #minimapa-filtro:focus-visible { outline: 2px solid var(--n-verdemar); outline-offset: 2px; }
 #minimapa #minimapa-filtro .icono { pointer-events: none; }
+/* Lane H: on a finger-driven screen the minimap's two small buttons (the compass and the magnifying glass) get a 44 × 44 box, the size of a thumb.
+   The round picture the person sees stays the same 28 px: the disc is painted by the box's own background and the extra is only touchable space, so
+   the map is not covered by anything new. The magnifying glass moves 8 px out into the square's empty corner so its box takes less of the map. */
+@media (pointer: coarse) {
+  #minimapa #minimapa-norte, #minimapa #minimapa-filtro { width: 44px; height: 44px; border: 0 !important; box-shadow: none !important; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45));
+    background: radial-gradient(circle closest-side, var(--n-fondo) 0 12.5px, var(--n-ambar) 13px 14px, transparent 14.5px) !important; }
+  /* the north keeps its own look (a bold dark N on an amber disc in a dark ring, MIS-257) inside the same 44 px box */
+  #minimapa #minimapa-norte { background: radial-gradient(circle closest-side, var(--n-ambar) 0 10px, var(--n-fondo) 10.5px 12px, transparent 12.5px) !important; }
+  #minimapa #minimapa-filtro { left: -8px; bottom: -8px; }
+  #minimapa #minimapa-norte:hover, #minimapa #minimapa-filtro:hover { background: radial-gradient(circle closest-side, var(--n-ambar) 0 14px, transparent 14.5px) !important; }
+}
 :root { --botones-alto: 0px !important; }
 @media (pointer: coarse) { :root { --botones-alto: 0px !important; } }
 /* your card, top left: a real button laid over it opens your sheet (I) */
@@ -898,7 +916,7 @@ html[data-aparato^="movil"] #mision-ahora { display: none !important; }
 #mision-ahora ol.pasos { margin: 0; }
 #mision-ahora li.paso { font-size: 14px; }
 
-/* QA Pablo 2026-11-11 (Galatea, playground only, not in a PR yet): on a computer, panels are glass (the same --cr glass
+/* QA 2026-11-11 (Galatea, playground only, not in a PR yet): on a computer, panels are glass (the same --cr glass
    móvil already uses, movil.css) instead of opaque Nocturno brown, and the dialogue sits beside your character
    (Pablo: the eye should not travel far from it), never over the gesture bar. Radii 8px, no shadows (STD-023). */
 html:not([data-aparato^="movil"]) {
@@ -908,12 +926,12 @@ html:not([data-aparato^="movil"]) :is(#dialogo, #libro, #mision-seguida, #minima
   background: var(--cr) !important; -webkit-backdrop-filter: var(--cr-blur); backdrop-filter: var(--cr-blur);
   border: 1px solid var(--cr-borde) !important;
 }
-html:not([data-aparato^="movil"]) body #dialogo { /* Pablo 11-11: next to your character, so the eye does not travel */
+html:not([data-aparato^="movil"]) body #dialogo { /* 11-11: next to your character, so the eye does not travel */
   right: calc(50% + 90px) !important; left: auto !important; top: 34% !important; bottom: auto !important; transform: none !important;
   width: 360px !important; max-height: 52% !important; border-radius: 8px !important; padding: 14px 16px !important;
 }
 html:not([data-aparato^="movil"]) #dialogo button:not(.adios) { background: rgba(1, 124, 141, .22) !important; border-color: rgba(166, 218, 213, .30) !important; }
 html:not([data-aparato^="movil"]) #dialogo button:not(.adios):hover { background: #017C8D !important; }
 
-/* Pablo 11-11: while a person talks to you, the box stays beside them (dialogo.ts sitioJunto sets --dlg-x / --dlg-y every frame) */
+/* 11-11: while a person talks to you, the box stays beside them (dialogo.ts sitioJunto sets --dlg-x / --dlg-y every frame) */
 html:not([data-aparato^="movil"]) body :is(#dialogo, #mision-ahora).anclado { left: var(--dlg-x) !important; top: var(--dlg-y) !important; right: auto !important; bottom: auto !important; transform: none !important; }

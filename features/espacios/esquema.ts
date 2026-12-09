@@ -29,13 +29,15 @@ export const TIPOS_DEFECTO: Readonly<Record<string, Tipo>> = Object.freeze({
   taza: { alto: 10, ancho: 20, sobre: ["mesa"] },
 });
 
-/** Read entorno/espacios.json. Each wrong line is left out WITH its reason (path + how to fix); the rest is used. */
-export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: Record<string, Tipo>; problemas: Problema[] } {
+/** Read entorno/espacios.json. Each wrong line is left out WITH its reason (path + how to fix); the rest is used.
+ * `activa`: the switch. No file (or a file that is not an object) = off; a file is on unless it says `"activa": false`. */
+export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: Record<string, Tipo>; problemas: Problema[]; activa: boolean } {
   const problemas: Problema[] = [], valor: EspacioFichero[] = [];
   let tipos: Record<string, Tipo> = { ...TIPOS_DEFECTO };
-  if (crudo === undefined || crudo === null) return { valor, tipos, problemas };
-  if (typeof crudo !== "object" || Array.isArray(crudo)) return { valor, tipos, problemas: [{ path: "espacios", message: `espacios.json es un objeto: ${PLANTILLA}` }] };
-  const o = crudo as { schema?: unknown; espacios?: unknown; cosas?: unknown };
+  if (crudo === undefined || crudo === null) return { valor, tipos, problemas, activa: false };
+  if (typeof crudo !== "object" || Array.isArray(crudo)) return { valor, tipos, problemas: [{ path: "espacios", message: `espacios.json es un objeto: ${PLANTILLA}` }], activa: false };
+  const o = crudo as { schema?: unknown; activa?: unknown; espacios?: unknown; cosas?: unknown };
+  if (o.activa !== undefined && typeof o.activa !== "boolean") problemas.push({ path: "espacios.activa", message: "activa: true o false (encendido si falta); el interruptor de Entorno lo escribe" });
   if (o.schema !== undefined && o.schema !== "numinia-engine/espacios@1") problemas.push({ path: "espacios.schema", message: "el esquema es \"numinia-engine/espacios@1\"" });
   if (o.cosas !== undefined) {
     if (typeof o.cosas !== "object" || o.cosas === null || Array.isArray(o.cosas)) problemas.push({ path: "espacios.cosas", message: "cosas: { \"caja\": { \"alto\": 1, \"ancho\": 1, \"sobre\": [\"suelo\", \"caja\"] } } (metros)" });
@@ -53,7 +55,7 @@ export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: 
       if (Object.keys(propios).length) tipos = propios;
     }
   }
-  if (o.espacios !== undefined && !Array.isArray(o.espacios)) { problemas.push({ path: "espacios.espacios", message: `una lista de espacios: ${PLANTILLA}` }); return { valor, tipos, problemas }; }
+  if (o.espacios !== undefined && !Array.isArray(o.espacios)) { problemas.push({ path: "espacios.espacios", message: `una lista de espacios: ${PLANTILLA}` }); return { valor, tipos, problemas, activa: o.activa !== false }; }
   const vistos = new Set<string>(), lista = Array.isArray(o.espacios) ? o.espacios : [];
   for (const [i, c] of lista.entries()) {
     const path = `espacios.espacios[${i}]`, e = c as Record<string, unknown>;
@@ -71,7 +73,7 @@ export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: 
     vistos.add(id);
     valor.push({ id, nombre, x: Number(e.x), z: Number(e.z), y: num("y") ? Number(e.y) : undefined, radio: num("radio") ? Number(e.radio) : 8, tope: e.tope === undefined ? ESPACIO_OBJETOS_MAX : (e.tope as number) });
   }
-  return { valor, tipos, problemas };
+  return { valor, tipos, problemas, activa: o.activa !== false };
 }
 
 /** The placement rules (Y51), pure and integer: may a `tipo` be put at (x, z) cm, resting on thing `sobre` (0 = the floor)? On success, the height (cm) the server gives it.

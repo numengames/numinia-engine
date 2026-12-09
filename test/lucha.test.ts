@@ -388,7 +388,7 @@ test("lucha h2: a page with no creature and no Carga yet does not claim there is
 });
 
 
-// ---- habilidad shares the creature's strike-back with `golpear` (Pablo 19-10, #145's life/fall) ----
+// ---- habilidad shares the creature's strike-back with `golpear` (19-10, #145's life/fall) ----
 
 test("lucha: an ability the creature survives is struck back like a blow — jugadorHerido, life down by the creature's roll (not the ability's damage)", () => {
   const W = mundo(1, 7);
@@ -468,4 +468,32 @@ test("lucha i18n: damage text and rejections speak the active language, English 
     assert.equal(textoDano(12, true), "  ¡CRÍTICO! −12");
     assert.equal(textoDano(12, true, "en"), "  CRITICAL! −12");
   } finally { fijarIdioma("en"); }
+});
+
+test("cooldown on the page: it starts only when the server confirms MY use, blocks the next ask with how long is left, and ends with the table's length", () => {
+  const W = mundo(2);
+  const [p, q] = W.pages;
+  W.pump(2); W.place(p.s.entity, 11, 0); W.place(q.s.entity, 9, 0); W.pump(12);
+  assert.deepEqual(p.l.enfriamiento("corte-breve"), { restanteMs: 0, totalMs: 1000 });
+  assert.equal(p.l.habilidad("corte-breve").ok, true);
+  assert.equal(p.l.enfriamiento("corte-breve").restanteMs, 0, "asking is not using: nothing cools before the server says so");
+  W.pump(2);
+  const tras = p.l.enfriamiento("corte-breve").restanteMs;
+  assert.ok(tras > 850 && tras <= 1000, `the server confirmed: about a second left (${tras})`);
+  assert.equal(q.l.enfriamiento("corte-breve").restanteMs, 0, "someone else's use never cools my slot");
+  assert.equal(p.l.enfriamiento("incision-semantica").restanteMs, 0, "each ability has its own cooldown");
+  const r = p.l.habilidad("corte-breve");
+  assert.ok(!r.ok && r.enfriando === true && /Corte Breve is recharging \(\d(\.\d)? s\)/.test(r.why), JSON.stringify(r));
+  W.pump(2);
+  assert.equal(W.evs(p, "habilidad").filter((m) => m.de === p.s.entity).length, 1, "the page sent nothing while cooling");
+  W.pump(18);
+  assert.equal(p.l.enfriamiento("corte-breve").restanteMs, 0, "after the table's 1 s it is ready");
+  assert.equal(p.l.habilidad("corte-breve").ok, true);
+  W.pump(2);
+  assert.equal(W.evs(p, "habilidad").filter((m) => m.de === p.s.entity).length, 2);
+  // out of reach = aire: the server started no cooldown, so neither does the page
+  W.place(p.s.entity, 40, 40); W.pump(22);
+  p.l.habilidad("corte-breve", KEY); W.pump(2);
+  assert.equal(W.evs(p, "aire").length, 1);
+  assert.equal(p.l.enfriamiento("corte-breve").restanteMs, 0);
 });

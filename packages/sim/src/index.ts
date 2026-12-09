@@ -11,11 +11,12 @@ export { buildBvh, combinarMallas, rayBvh, barridoMalla, bvhFingerprint, quantiz
 export type { Bvh, Hit } from "./bvh.ts";
 
 export const TICK_HZ = 20;
-// The house pace, for worlds whose file does not set one (entorno.json `movimiento`). Agile on a flat screen: the full
-// stick walks at 3 m/s and running doubles it (sim 4; was 1.5/4 in sim 3, 4/8 before). A slower walk is still there:
+// The house pace, for worlds whose file does not set one (entorno.json `movimiento`). The full stick walks at 1.6 m/s, a real
+// walk (sim 6; people walk at 1.5–2.2 m/s, and the house walk loop reads as a walk up to about this pace: a walk drawn faster is a
+// jog), and running is 6 m/s (sim 4, unchanged; was 3 and 6 in sim 4/5, 1.5/4 in sim 3, 4/8 before). A slower walk is still there:
 // part of the stick, the person's «Pace» setting (packages/client/src/ritmo.ts), and VR keeps a human 1.5 m/s
 // (packages/render/src/vr-paso.ts), all asked for as a shorter push, so the server never sees a new speed.
-export const SPEED = fx(3);                  // walking, metres per second, at full stick
+export const SPEED = fx(2.0);                // walking, metres per second, at full stick (a brisk real walk: sim 8; the brisk-walk clip draws it with one foot always down)
 export const STEP = fxDiv(SPEED, fx(TICK_HZ)); // metres per tick at full stick
 export const RUN_SPEED = fx(6);              // running (Shift; touch/VR stick at its edge)
 export const RUN_STEP = fxDiv(RUN_SPEED, fx(TICK_HZ)); // exactly RUN_SPEED/SPEED x STEP
@@ -28,13 +29,41 @@ export const STICK_MAX = 127;                // input axes are int8
 export const GRAVITY = fx(20 / (TICK_HZ * TICK_HZ));          // 20 m/s² = 0.05 m per tick per tick
 export const JUMP_HEIGHT = fx(1.5);
 export const JUMP_V = fxSqrt(fxMul(2 * GRAVITY, JUMP_HEIGHT)); // v = √(2·g·h) ≈ 0.387 m/tick (7.75 m/s)
+/** sim 5: the jump in the air is a share (75 %) of the ground jump's speed. Feel: a second jump at the top of the first reaches
+ * about 2.3 m in all (1.5 + 0.84), enough to cross a gap or climb a ledge but not to leave the scene. */
+export const AIR_JUMP_V = fxMul(JUMP_V, fx(0.75));
 export const FALL_MAX = fx(50 / TICK_HZ);                    // terminal fall speed 50 m/s (matters once M6 has heights)
-export const JUMP_BUFFER = 3;  // a press that cannot jump yet (air jump spent) waits up to 3 ticks (150 ms) for the ground
+export const JUMP_BUFFER = 3;  // jump buffer: a press that cannot jump yet (still in the air with the air jump spent) waits up to 3 ticks (150 ms) for the ground and fires on landing
+
+// ---- MOVEMENT FEEL (sim 5): every number that decides how the body feels lives in this block, each with the feel it
+// is for. All are integers or Q16.16 (ticks and metres per tick), never read from the clock. A world's own pace
+// (`setMovimiento`) changes the top speeds only; these rates stay the same, so a slower pace is reached sooner.
+/** Ground acceleration, metres per tick per tick: 20 m/s². Feel: the body leans into a walk instead of teleporting to
+ * speed: walking pace (1.6 m/s) in 0.08 s, running pace (6 m/s) in 0.30 s. */
+export const GROUND_ACCEL = fx(20 / (TICK_HZ * TICK_HZ));
+/** Ground braking, m/tick²: 40 m/s². Feel: a stop is quick but not instant: from a run in 0.15 s (0.3 m), from a walk in
+ * 0.10 s. Also used to turn round (the stick against the way you go, or sideways to it), so turning is snappier than starting. */
+export const GROUND_BRAKE = fx(40 / (TICK_HZ * TICK_HZ));
+/** In the air both rates are this share. Feel: you can steer a jump but not stop dead in mid-air (50 %). */
+export const AIR_CONTROL = fx(0.5);
+/** The horizontal speed (metres per tick) a body may carry in each axis: the wire sends it in 32 bits, the schema keeps it
+ * inside ±2 m/tick (40 m/s) so no dash or push can wrap it. */
+export const VEL_MAX = fx(2);
+/** Coyote time, ticks: after walking off an edge (not after jumping) the first jump still counts as a ground jump for this
+ * long. Feel: 150 ms of mercy; the jump you owe the ledge is still yours, and the jump in the air is kept for later. */
+export const COYOTE_TICKS = 3;
+/** Variable jump height: gravity multiple while rising with the jump control let go. Feel: a tap is a hop of about 0.5 m,
+ * holding it takes the full 1.5 m, and anything between is a height in between (cut at the moment you let go). */
+export const JUMP_CUT_GRAVITY = 3;
 /** Input buttons (one byte on the wire). JUMP = pressed since the previous input (the page latches taps); RUN = held;
  * BAJAR (H2 historia 4, bit 4 — the two between RUN and it stay free for now) only does something while VOLAR is on
  * (go down instead of gravity); on the ground it is simply ignored, like an unknown button always was. */
 export const BTN_JUMP = 1, BTN_RUN = 2, BTN_BAJAR = 8;
-const BTN_KNOWN = BTN_JUMP | BTN_RUN | BTN_BAJAR;
+/** sim 5 (additive): «the jump control is NOT held». A page that knows (key or button) sets it on every tick the control is up;
+ * while the body rises, gravity is JUMP_CUT_GRAVITY times stronger, so a tap hops and holding jumps full height. An input
+ * without the bit (bots, agents, VR, replays from before) never cuts a jump. */
+export const BTN_JUMP_RELEASED = 16;
+const BTN_KNOWN = BTN_JUMP | BTN_RUN | BTN_BAJAR | BTN_JUMP_RELEASED;
 /** Inputs are quadruples [entity, mx, mz, buttons]. */
 export const INPUT_STRIDE = 4;
 /** H2: orders are sextuples [entity, tipo, a, b, c, d] (Int32; positions are Q16.16): the server makes an avatar do
@@ -311,6 +340,13 @@ export function sinSueloDelEstado(objetos: Iterable<[string, Record<string, unkn
   for (const [k, v] of objetos) if (k === CLAVE_ENTORNO) return !!v && v.suelo === "ninguno";
   return false;
 }
+/** Does the shared state ask for hills at all: «naturaleza:mundo» or «espacio-base:mundo» on? Either one does, whatever order the entries come in
+ * (the espacio base can be on while nature is off, which is the Alchemist Towers plateau): the page loads the terrain code only when this is true.
+ * It used to stop at the FIRST of the two keys, so a world with nature off and the base on predicted a flat floor and corrected every snapshot uphill. */
+export function pideTerrenoElEstado(objetos: Iterable<[string, Record<string, unknown>]>): boolean {
+  for (const [k, v] of objetos) if ((k === "naturaleza:mundo" || k === "espacio-base:mundo") && !!v && v.activa !== false) return true;
+  return false;
+}
 /** Where the void starts (m) in a world with no ground that gives no `sueloMinimo` (D-045): 100 m under y = 0. Its own `sueloMinimo` wins. */
 export const SUELO_MINIMO_SIN_SUELO = -100;
 /** A world whose flat floor is a DISC (entorno `suelo.forma: "disco"` + `suelo.radio`, metres): centred on the origin, the flat floor at y = 0
@@ -329,9 +365,22 @@ export function discoDelEstado(objetos: Iterable<[string, Record<string, unknown
 }
 /** The void under a disc world that gives no `sueloMinimo` (m): 50 m down, a few seconds of fall. Its own `sueloMinimo` wins. */
 export const SUELO_MINIMO_DISCO = -50;
+/** Does this value count as a solid box? (`solido: true`, not `colision: "malla"` — its own triangles collide, so its box
+ * would only be an invisible wall around stairs, ramps and ledges — and a world box with some width and depth.) The one rule `solidsFrom` and the counters share. */
+const esSolido = (v: Record<string, unknown>): boolean => v.solido === true && v.colision !== "malla" && Number(v.bx1) > Number(v.bx0) && Number(v.bz1) > Number(v.bz0);
+/** How many solid things the shared state holds, however many the simulation honours (`solidsFrom` keeps at most SOLIDS_MAX). Pure; counts, never decides. */
+export function contarSolidos(values: Iterable<[string, Record<string, unknown>]>): number {
+  let n = 0;
+  for (const [, v] of values) if (esSolido(v)) n++;
+  return n;
+}
+/** How many solid things are beyond the SOLIDS_MAX the simulation honours (0 = all of them count): they are still drawn and saved, but people walk through them. */
+export function solidosFueraDeTope(values: Iterable<[string, Record<string, unknown>]>): number {
+  return Math.max(0, contarSolidos(values) - SOLIDS_MAX);
+}
 /** The boxes of every value with `solido: true` and its world box (bx0…bz1, metres), at most SOLIDS_MAX, in key order. */
 export function solidsFrom(values: Iterable<[string, Record<string, unknown>]>): Int32Array {
-  const list = [...values].filter(([, v]) => v.solido === true && Number(v.bx1) > Number(v.bx0) && Number(v.bz1) > Number(v.bz0))
+  const list = [...values].filter(([, v]) => esSolido(v))
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, SOLIDS_MAX);
   const out = new Int32Array(list.length * 6);
   list.forEach(([, v], i) => { ["bx0", "by0", "bz0", "bx1", "by1", "bz1"].forEach((k, j) => { out[i * 6 + j] = fx(Number(v[k])); }); });
@@ -349,7 +398,7 @@ export const Avatar = defineSchema("Avatar", 1, {
 /** J2: what decides the next vertical step besides the position. H2 (historias 2-4) adds `modo` (MODO_*), `cnt`
  * (ORDER_QUIETO's countdown, ticks left) and `ix`/`iz` (ORDER_EMPUJAR's impulse, metres per tick): all four are 0
  * with no order ever given, so an avatar that never receives one steps exactly as before. */
-export const Motion = defineSchema("Motion", 2, {
+export const Motion = defineSchema("Motion", 3, {
   vy: { kind: "fixed", min: -50, max: 50, step: 1 / 65536 }, // metres per tick (up is +)
   air: { kind: "int", min: 0, max: 1 },                      // 1 = the jump in the air is spent (back to 0 on landing)
   buf: { kind: "int", min: 0, max: JUMP_BUFFER },            // ticks a jump press may still wait for the ground
@@ -357,6 +406,9 @@ export const Motion = defineSchema("Motion", 2, {
   cnt: { kind: "int", min: 0, max: QUIETO_MAX },             // MODO_QUIETO: ticks left, decided by inputs applied
   ix: { kind: "fixed", min: -2, max: 2, step: 1 / 65536 },   // EMPUJAR's horizontal impulse, m/tick
   iz: { kind: "fixed", min: -2, max: 2, step: 1 / 65536 },
+  vx: { kind: "fixed", min: -2, max: 2, step: 1 / 65536 },   // sim 5: the body's own horizontal velocity, m/tick (acceleration and braking)
+  vz: { kind: "fixed", min: -2, max: 2, step: 1 / 65536 },
+  cy: { kind: "int", min: 0, max: COYOTE_TICKS },            // sim 5: coyote ticks left (refilled on the ground)
 });
 
 export type SimState = { world: World; tf: Store; av: Store; mo: Store; tick: number; rng: Uint32Array; solids: Int32Array; mesh: Bvh | null; piso: number;
@@ -396,28 +448,41 @@ export function spawnAvatar(s: SimState, owner: number, area?: SpawnArea | null)
 /** J2: everything that decides where an avatar goes next. The server sends it whole to the avatar's owner,
  * so the client's prediction restarts from exactly the server's state. H2's `modo`/`cnt`/`ix`/`iz` (historias 2-4)
  * are NOT here (except `vuela`, below): they ride the wire only once the net package carries them; until then they live in `Motion` only and `getMotionExtra` below reads them for tests/instance. */
-export type Body = { x: number; y: number; z: number; vy: number; air: number; buf: number; vuela?: number };
+export type Body = { x: number; y: number; z: number; vy: number; air: number; buf: number; vuela?: number;
+  /** sim 5: horizontal velocity, m/tick (Q16.16). Optional so a state written before it reads as standing still. */ vx?: number; vz?: number;
+  /** sim 5: coyote ticks left. */ cy?: number;
+  /** sim 7: the push still alive (m/tick, Q16.16), carried by the snapshot only while it is not 0: without it the owner's prediction could not follow a dash. */ ix?: number; iz?: number };
 /** `vuela` (H2 historia 4): 1 while the avatar's mode is MODO_VOLANDO. It rides the wire (SNAPSHOT flags bit 3) so the owner's
  * prediction flies when the server says so (no gravity, no rubber band); the other modes (frozen, seated) are not carried. */
 export function getBody(s: SimState, e: number): Body {
-  return { x: s.tf.cols.x[e], y: s.tf.cols.y[e], z: s.tf.cols.z[e], vy: s.mo.cols.vy[e], air: s.mo.cols.air[e], buf: s.mo.cols.buf[e], vuela: s.mo.cols.modo[e] === MODO_VOLANDO ? 1 : 0 };
+  return { x: s.tf.cols.x[e], y: s.tf.cols.y[e], z: s.tf.cols.z[e], vy: s.mo.cols.vy[e], air: s.mo.cols.air[e], buf: s.mo.cols.buf[e], vuela: s.mo.cols.modo[e] === MODO_VOLANDO ? 1 : 0, vx: s.mo.cols.vx[e], vz: s.mo.cols.vz[e], cy: s.mo.cols.cy[e], ix: s.mo.cols.ix[e], iz: s.mo.cols.iz[e] };
 }
 export function setBody(s: SimState, e: number, b: Body): void {
   s.tf.cols.x[e] = b.x; s.tf.cols.y[e] = b.y; s.tf.cols.z[e] = b.z;
   s.mo.cols.vy[e] = b.vy; s.mo.cols.air[e] = b.air; s.mo.cols.buf[e] = b.buf;
+  s.mo.cols.vx[e] = b.vx ?? 0; s.mo.cols.vz[e] = b.vz ?? 0; s.mo.cols.cy[e] = b.cy ?? 0; s.mo.cols.ix[e] = b.ix ?? 0; s.mo.cols.iz[e] = b.iz ?? 0;
   if (b.vuela !== undefined) { // only flying is carried: it never touches a frozen or seated mode
     const MODO = s.mo.cols.modo;
     if (b.vuela) MODO[e] = MODO_VOLANDO; else if (MODO[e] === MODO_VOLANDO) MODO[e] = MODO_PIE;
   }
 }
 export const sameBody = (a: Body, b: Body): boolean =>
-  a.x === b.x && a.y === b.y && a.z === b.z && a.vy === b.vy && a.air === b.air && a.buf === b.buf && (a.vuela ?? 0) === (b.vuela ?? 0);
+  a.x === b.x && a.y === b.y && a.z === b.z && a.vy === b.vy && a.air === b.air && a.buf === b.buf && (a.vuela ?? 0) === (b.vuela ?? 0)
+  && (a.vx ?? 0) === (b.vx ?? 0) && (a.vz ?? 0) === (b.vz ?? 0) && (a.cy ?? 0) === (b.cy ?? 0) && (a.ix ?? 0) === (b.ix ?? 0) && (a.iz ?? 0) === (b.iz ?? 0);
+/** sim 5: the own movement counters (coyote time, dash, jump chain: later steps of this branch add them) packed in 16 bits for the
+ * wire, and back. Nothing to carry yet. */
+export function packMov(s: SimState, e: number): number { return s.mo.cols.cy[e] & 3; }
+export function unpackMov(w: number): Partial<Body> { return { cy: w & 3 }; }
 /** H2 historias 2-4: the extra motion state an order can set, read for tests and the instance (not yet on the
  * wire; `modo` is one of MODO_*). */
 export type MotionExtra = { modo: number; cnt: number; ix: number; iz: number };
 export function getMotionExtra(s: SimState, e: number): MotionExtra {
   return { modo: s.mo.cols.modo[e], cnt: s.mo.cols.cnt[e], ix: s.mo.cols.ix[e], iz: s.mo.cols.iz[e] };
 }
+
+/** sim 7: one tick of the push's decay: the magnitude drops by an eighth, rounded UP, so it reaches exactly 0 from either sign
+ * (`v - (v >> 3)` rounds the eighth down, which left up to 7 units of a positive push alive for ever). */
+const decaer = (v: number): number => (v > 0 ? v - ((v + 7) >> 3) : v - (v >> 3));
 
 /**
  * Inputs: Int32Array of quadruples [entity, mx, mz, buttons], mx/mz in [-127, 127], buttons BTN_*.
@@ -429,7 +494,7 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
   const n = (inputs.length / INPUT_STRIDE) | 0;
   const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => inputs[a * INPUT_STRIDE] - inputs[b * INPUT_STRIDE]);
   const X = s.tf.cols.x, Y = s.tf.cols.y, Z = s.tf.cols.z, VY = s.mo.cols.vy, AIR = s.mo.cols.air, BUF = s.mo.cols.buf;
-  const MODO = s.mo.cols.modo, CNT = s.mo.cols.cnt, IX = s.mo.cols.ix, IZ = s.mo.cols.iz;
+  const MODO = s.mo.cols.modo, CNT = s.mo.cols.cnt, IX = s.mo.cols.ix, IZ = s.mo.cols.iz, VX = s.mo.cols.vx, VZ = s.mo.cols.vz, CY = s.mo.cols.cy;
   // D-045/H2: orders first (ascending entity, like inputs): the avatar is put there, still, frozen, pushed, seated
   // or flying, on whatever the order says.
   const no = (orders.length / ORDER_STRIDE) | 0;
@@ -439,7 +504,7 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
     if (!s.world.alive[e] || !s.tf.has[e]) continue;
     if (tipo === ORDER_PONER) {
       X[e] = fxClamp(orders[o + 2], -BOUND, BOUND); Y[e] = fxClamp(orders[o + 3], -Y_BOUND, Y_BOUND); Z[e] = fxClamp(orders[o + 4], -BOUND, BOUND);
-      VY[e] = 0; AIR[e] = 0; BUF[e] = 0; MODO[e] = MODO_PIE; CNT[e] = 0;
+      VY[e] = 0; AIR[e] = 0; BUF[e] = 0; MODO[e] = MODO_PIE; CNT[e] = 0; VX[e] = 0; VZ[e] = 0; CY[e] = 0;
     } else if (tipo === ORDER_QUIETO) {
       const a = orders[o + 2];
       if (a > 0) { MODO[e] = MODO_QUIETO; CNT[e] = a > QUIETO_MAX ? QUIETO_MAX : a; }
@@ -452,7 +517,7 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
       if (MODO[e] === MODO_SENTADO) { MODO[e] = MODO_PIE; } // a push gets you off a seat
     } else if (tipo === ORDER_SENTAR) {
       X[e] = fxClamp(orders[o + 2], -BOUND, BOUND); Y[e] = fxClamp(orders[o + 3], -Y_BOUND, Y_BOUND); Z[e] = fxClamp(orders[o + 4], -BOUND, BOUND);
-      VY[e] = 0; AIR[e] = 0; BUF[e] = 0; MODO[e] = MODO_SENTADO; CNT[e] = 0; IX[e] = 0; IZ[e] = 0;
+      VY[e] = 0; AIR[e] = 0; BUF[e] = 0; MODO[e] = MODO_SENTADO; CNT[e] = 0; IX[e] = 0; IZ[e] = 0; VX[e] = 0; VZ[e] = 0; CY[e] = 0;
     } else if (tipo === ORDER_VOLAR) {
       if (orders[o + 2] !== 0) MODO[e] = MODO_VOLANDO;
       else if (MODO[e] === MODO_VOLANDO) MODO[e] = MODO_PIE;
@@ -480,10 +545,28 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
     // N1b: standing on something before this step (only with geometry — solids or a mesh: the flat plaza never needs
     // it, so the reference fingerprint stands)
     const geo = hasGeometry(s);
-    const onGround = geo && VY[e] === 0 && Y[e] === groundHeight(X[e], Z[e], s, Y[e]);
-    // H2 historia 3: EMPUJAR's impulse adds to the stick's move and decays by 1/8 every tick it is applied
-    // (an exact integer shift: ~0.4 s to all but stop); it slides along the same walls the stick does.
-    const nx = fxClamp(X[e] + fxMul(mx, st) + IX[e], -BOUND, BOUND), nz = fxClamp(Z[e] + fxMul(mz, st) + IZ[e], -BOUND, BOUND);
+    const ground0 = geo ? groundHeight(X[e], Z[e], s, Y[e]) : 0;
+    const grounded = VY[e] === 0 && Y[e] === ground0;
+    const onGround = geo && grounded;
+    // sim 5: the stick sets the speed the body WANTS (tx, tz, m/tick); the body's own velocity goes toward it by at most
+    // `rate` per tick: GROUND_ACCEL when it speeds up the way it already goes (or starts from rest), GROUND_BRAKE when it
+    // slows down, stops or turns (more than ~27°, sim 9); AIR_CONTROL of either in the air (flying and a frozen body are not «in the air»).
+    // It reaches the wanted speed exactly (never a tiny leftover), and a stick at rest ends in exactly 0.
+    let vx = VX[e], vz = VZ[e];
+    const tx = fxMul(mx, st), tz = fxMul(mz, st);
+    const congelado = MODO[e] === MODO_QUIETO; // H2 historia 2: a frozen body does not move; its velocity is kept, so a one-tick freeze (the fight's slowing rungs) only skips a tick
+    if (!congelado) {
+      const dvx = tx - vx, dvz = tz - vz, dist = fxSqrt(fxMul(dvx, dvx) + fxMul(dvz, dvz));
+      const vv = fxMul(vx, vx) + fxMul(vz, vz), tt = fxMul(tx, tx) + fxMul(tz, tz), dot = fxMul(vx, tx) + fxMul(vz, tz);
+      // sim 9: the gentle rate is for a body speeding up roughly the way it already goes (within ~27°: cos² ≥ 0.8); a bigger turn is a turn, at the braking rate (a quarter turn at a run: 0.25 s, was 0.45 s)
+      let rate = vv === 0 || (dot > 0 && tt >= vv && fxMul(dot, dot) * 5 >= fxMul(vv, tt) * 4) ? GROUND_ACCEL : GROUND_BRAKE;
+      if (!grounded && MODO[e] !== MODO_VOLANDO) rate = fxMul(rate, AIR_CONTROL);
+      if (dist <= rate) { vx = tx; vz = tz; }
+      else { vx += fxDiv(fxMul(dvx, rate), dist); vz += fxDiv(fxMul(dvz, rate), dist); }
+    }
+    // H2 historia 3: EMPUJAR's impulse adds to the body's move and decays by 1/8 every tick it is applied
+    // (an exact integer step that ends in exactly 0: ~0.4 s to all but stop, about 4 s to nothing); it slides along the same walls the body does.
+    const nx = fxClamp(X[e] + (congelado ? 0 : vx) + IX[e], -BOUND, BOUND), nz = fxClamp(Z[e] + (congelado ? 0 : vz) + IZ[e], -BOUND, BOUND);
     if (!geo || !blocked(s, nx, Y[e], nz)) { X[e] = nx; Z[e] = nz; }
     else if (nx !== X[e] && !blocked(s, nx, Y[e], Z[e])) X[e] = nx;   // U10/M6 h6: slide along a wall or a too-steep triangle
     else if (nz !== Z[e] && !blocked(s, X[e], Y[e], nz)) Z[e] = nz;
@@ -496,7 +579,10 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
       }
       X[e] = x0 + fxMul(dx, libre); Z[e] = z0 + fxMul(dz, libre);
     }
-    IX[e] -= IX[e] >> 3; IZ[e] -= IZ[e] >> 3;
+    if (!congelado && X[e] !== nx) vx = 0; // a wall (or a too-steep triangle) takes the speed it stopped
+    if (!congelado && Z[e] !== nz) vz = 0;
+    VX[e] = vx; VZ[e] = vz;
+    IX[e] = decaer(IX[e]); IZ[e] = decaer(IZ[e]);
     // vertical: H2 historia 4 — flying has no gravity; SALTAR climbs, BAJAR (additive button) descends, both at
     // walk/run speed, Hyperfy-style; a ceiling stops the climb and the floor the descent. Otherwise J2 as before: jump
     // from the ground, or the one jump in the air, then gravity, then a ceiling stops the rise and the ground the fall
@@ -515,12 +601,18 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
     let y = Y[e], vy = VY[e], air = AIR[e];
     let buf = MODO[e] === MODO_QUIETO ? BUF[e] : (buttons & BTN_JUMP ? JUMP_BUFFER + 1 : BUF[e]);
     if (onGround && ground < y && y - ground <= SNAP_DOWN) y = ground; // N1b: down a step, still on the ground
+    // sim 5: standing refills the coyote ticks; they run down only while falling off an edge (a jump empties them)
+    let cy = CY[e];
+    if (y <= ground) cy = COYOTE_TICKS;
     if (buf > 0) {
       buf--;
-      if (y <= ground) { vy = JUMP_V; buf = 0; }
-      else if (air === 0) { vy = JUMP_V; air = 1; buf = 0; }
+      if (y <= ground) { vy = JUMP_V; buf = 0; cy = 0; }
+      else if (cy > 0 && air === 0) { vy = JUMP_V; buf = 0; cy = 0; }   // coyote: a ground jump a moment after the edge (the air jump stays)
+      else if (air === 0) { vy = AIR_JUMP_V; air = 1; buf = 0; }
     }
-    let vy1 = vy - GRAVITY < -FALL_MAX ? -FALL_MAX : vy - GRAVITY;
+    if (y > ground && cy > 0) cy--;
+    const grav = vy > 0 && buttons & BTN_JUMP_RELEASED ? GRAVITY * JUMP_CUT_GRAVITY : GRAVITY; // sim 5: let go of jump while rising: cut the rise
+    let vy1 = vy - grav < -FALL_MAX ? -FALL_MAX : vy - grav;
     const antes = y;
     y += (vy + vy1) >> 1; // the exact parabola for constant gravity: mean of the speeds before and after
     if (geo && y > antes) { // rising: the head stops at a ceiling and the fall starts there (never through it, onto its top)
@@ -529,7 +621,7 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
     }
     vy = vy1;
     if (y <= ground) { y = ground; vy = 0; air = 0; }
-    Y[e] = y; VY[e] = vy; AIR[e] = air; BUF[e] = buf;
+    Y[e] = y; VY[e] = vy; AIR[e] = air; BUF[e] = buf; CY[e] = y <= ground ? COYOTE_TICKS : cy;
     // H2 historia 2: the countdown is spent by applied INPUTS, not server ticks, so a client that predicts from
     // the same inputs decounts identically.
     if (MODO[e] === MODO_QUIETO) { CNT[e]--; if (CNT[e] <= 0) { CNT[e] = 0; MODO[e] = MODO_PIE; } }
@@ -538,15 +630,15 @@ export function step(s: SimState, inputs: Int32Array, orders: Int32Array = NO_OR
 }
 
 /** Canonical bytes of the whole state: tick, rng, every column of every live entity and, only for entities with
- * some H2 state (`modo` or an impulse — order-driven, always 0 until an order is given), a tail `[id, modo, cnt,
- * ix, iz]` per such entity: nobody with H2 state anywhere means the exact same bytes as before this story and the
- * reference fingerprint (sim 3) still pins to the same value; with state the run is still bit-for-bit repeatable. */
+ * some H2 or sim 5 state (`modo`, an impulse or a horizontal velocity: all 0 for a body standing still with no order ever
+ * given), a tail `[id, modo, cnt, ix, iz, vx, vz, cy]` per such entity: a world of avatars that never moved gives the same
+ * bytes as a plain record, and a run is bit-for-bit repeatable either way. */
 export function snapshot(s: SimState): Uint8Array {
   const ids = s.world.query();
-  const PER = 9;
-  const MODO = s.mo.cols.modo, CNT = s.mo.cols.cnt, IX = s.mo.cols.ix, IZ = s.mo.cols.iz;
-  const extra = ids.filter((id) => MODO[id] !== 0 || IX[id] !== 0 || IZ[id] !== 0);
-  const buf = new Int32Array(2 + ids.length * PER + extra.length * 5);
+  const PER = 9, PER_EXTRA = 8;
+  const MODO = s.mo.cols.modo, CNT = s.mo.cols.cnt, IX = s.mo.cols.ix, IZ = s.mo.cols.iz, VX = s.mo.cols.vx, VZ = s.mo.cols.vz, CY = s.mo.cols.cy;
+  const extra = ids.filter((id) => MODO[id] !== 0 || IX[id] !== 0 || IZ[id] !== 0 || VX[id] !== 0 || VZ[id] !== 0 || CY[id] !== 0);
+  const buf = new Int32Array(2 + ids.length * PER + extra.length * PER_EXTRA);
   buf[0] = s.tick; buf[1] = s.rng[0] | 0;
   let o = 2;
   for (const id of ids) {
@@ -561,7 +653,7 @@ export function snapshot(s: SimState): Uint8Array {
     buf[o++] = s.mo.cols.buf[id]; // J2
   }
   for (const id of extra) {
-    buf[o++] = id; buf[o++] = MODO[id]; buf[o++] = CNT[id]; buf[o++] = IX[id]; buf[o++] = IZ[id];
+    buf[o++] = id; buf[o++] = MODO[id]; buf[o++] = CNT[id]; buf[o++] = IX[id]; buf[o++] = IZ[id]; buf[o++] = VX[id]; buf[o++] = VZ[id]; buf[o++] = CY[id];
   }
   return new Uint8Array(buf.buffer);
 }

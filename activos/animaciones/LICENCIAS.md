@@ -1,6 +1,6 @@
 # Animaciones de la casa (.vrma) — licencias (J1)
 
-Todas salen de **Quaternius — Universal Animation Library (UAL1, «Standard»)**, CC0:
+Todas salen de **Quaternius — Universal Animation Library (UAL1, «Standard»)**, CC0, salvo `brioso.vrma` (abajo, CC BY 4.0 con crédito):
 - <https://quaternius.com/packs/universalanimationlibrary.html>: «License: CC0» y «Free to use in personal,
   educational and commercial projects (CC0 License)» (página leída el 2026-10-15; copia en
   `work/movimientos/raw/quaternius/ual1.html`).
@@ -69,3 +69,26 @@ huesos) en `conversion.json`.
 E3 (2026-10-18): `andar`, `quieto` y `saltar` van empaquetados con `EXT_meshopt_compression` sin pérdida
 (`node tools/aligerar-activos.ts` tras `tools/vrma/convertir.mjs`; cada valor decodifica igual). `correr` y `trotar`
 no ganaban y se quedan como salen del conversor. La licencia (CC0) no cambia.
+
+### El andar brioso (`brioso.vrma`) — la única que no es CC0
+
+El andar de la casa pasó de 1,6 a 2,0 m/s (formato 7 de la simulación) y el paseo de UAL1 (0,72 m/s) no lo dibuja sin que los pies patinen:
+UAL1 y UAL2 no traen un andar rápido. Este sale de una captura de movimiento real.
+
+- **Fuente:** *The 100STYLE Dataset*, Ian Mason (2022), <https://ianxmason.github.io/100style/> y <https://zenodo.org/records/8127870>.
+  Licencia **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>): la ficha de Zenodo dice `cc-by-4.0`, y la página del conjunto pide, para uso
+  creativo o comercial, citarlo de forma adecuada, «The 100STYLE Dataset - Ian Mason».
+- **Crédito que hay que mantener** (aquí y en cualquier lista de créditos del producto): *The 100STYLE Dataset — Ian Mason, CC BY 4.0*.
+- **Original usado:** `Rushed_FW.bvh` (andar hacia delante, estilo «Rushed»), 60 fps, esqueleto XSens de 28 huesos; fotogramas 1893–1941 (un ciclo de
+  0,8 s, dos pasos). sha256 del original: `c6fd20797c3d75afd99ea9c8588ac89d722912083703ef778012d0c7e1a91758` (también en `conversion.json`, `externo`). El
+  `.bvh` no está en el repositorio (≈ 2,5 MB): se baja de la página del conjunto.
+- **Cambios (CC BY 4.0 los pide por escrito):** `tools/vrma/bvh-a-vrma.mjs` quita el desplazamiento del cuerpo (el ciclo anda en el sitio), cierra el bucle
+  repartiendo la diferencia entre el último fotograma y el primero, lleva el esqueleto al humanoide VRM 1.0 (la captura va con la T como pose de reposo),
+  baja el ciclo para que el dedo del pie más bajo toque el suelo y remuestrea a 30 fps. Los dedos de la mano no vienen en la captura: llevan la mano relajada
+  de `andar.vrma`. Obra derivada, también CC BY 4.0.
+- **Rechazadas por la licencia** (mirado el 2026-12-05): LAFAN1 (CC BY-NC-ND 4.0: no comercial y sin derivadas). Sin mirar a fondo y no usadas: ACCAD
+  (CC BY 3.0, exige crédito igual) y CMU (sus términos no son CC0/CC BY).
+
+| Fichero | Clip | Para qué |
+|---|---|---|
+| `brioso.vrma` | `Rushed_FW` (100STYLE), 1893–1941 | andar a paso vivo, 2,0 m/s (paso natural 1,87 alturas de cadera por segundo) |

@@ -29,6 +29,8 @@ export const V_MIN = 0.9;
 export const COS_MIN = 0.25;
 /** The aim never leaves this radius (board radii): a wild throw lands on the rim, not on the wall behind the plaza. */
 export const TOPE_RADIOS = 1.25;
+/** On a real wall (AR) a wild throw sticks in the wall: up to this many board radii from the bull (the action's field allows ±6). */
+export const TOPE_PARED = 5;
 /** The velocity is read from the last VENTANA_MS before the release (a pinch opening jerks the joints: the hands end earlier). */
 export const VENTANA_MS = 120;
 export const FIN_PELLIZCO_MS = 45;
@@ -75,7 +77,7 @@ export function ayudar(x: number, y: number, fuerza: number, ayuda: number): { x
 }
 
 /** One release: the throw to send, or why the dart just falls. `ayuda` (0-1): the help the gesture earned (gesto.ts). Pure. */
-export function lanzamiento(cara: Cara, p: V3, v: V3 | null, ayuda = 0): Tiro {
+export function lanzamiento(cara: Cara, p: V3, v: V3 | null, ayuda = 0, tope = TOPE_RADIOS): Tiro {
   if (!v) return { tipo: "suelta", motivo: "sin-velocidad" };
   const vel = Math.hypot(v[0], v[1], v[2]);
   if (!(vel >= V_MIN)) return { tipo: "suelta", motivo: "lento" };
@@ -88,8 +90,8 @@ export function lanzamiento(cara: Cara, p: V3, v: V3 | null, ayuda = 0): Tiro {
   const hx = delante[0] + v[0] * t, hy = delante[1] + v[1] * t, hz = delante[2] + v[2] * t;
   let x = dot([hx, hy, hz], cara.r) / cara.m, y = hy / cara.m; // "up" is the world's: the face is vertical
   const rho = Math.hypot(x, y);
-  const recortado = rho > TOPE_RADIOS;
-  if (recortado) { x *= TOPE_RADIOS / rho; y *= TOPE_RADIOS / rho; }
+  const recortado = rho > tope; // `tope`: TOPE_RADIOS, or more on a real wall (AR: a wild dart sticks in the wall around the board)
+  if (recortado) { x *= tope / rho; y *= tope / rho; }
   const fuerza = fuerzaDeVelocidad(vel), a = clamp(Number.isFinite(ayuda) ? ayuda : 0, 0, 1), h = ayudar(x, y, fuerza, a);
   return { tipo: "tiro", x: r3(h.x), y: r3(h.y), fuerza: r3(h.fuerza), velocidad: r3(vel), recortado, distancia: r3(pn), ayuda: r3(a), crudo: { x: r3(x), y: r3(y), fuerza: r3(fuerza) } };
 }

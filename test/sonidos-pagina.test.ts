@@ -75,18 +75,16 @@ function puertaFalsa() {
   };
 }
 
-/** Una página de mentira: la sesión, las cerraduras y la pesca, cada una con su aviso a mano. */
+/** Una página de mentira: la sesión y la pesca, con su aviso a mano. */
 function paginaFalsa(suelo?: () => string | null) {
-  let cerr: ((q: string) => void) | null = null, pes: ((q: string) => void) | null = null;
+  let pes: ((q: string) => void) | null = null;
   let fase = "nada";
   return {
     p: {
       session: { entity: 1, selfPosition: () => ({ y: 0, speed: 0, grounded: true }) },
-      cerraduras: { alCambiar: (fn: (q: string) => void) => { cerr = fn; return null; } },
       pesca: { estado: () => ({ fase }), alCambiar: (fn: (q: string) => void) => { pes = fn; return null; } },
       suelo,
     },
-    abrirCerradura: () => cerr?.("abierta"),
     lanzarCaña: () => { fase = "espera"; pes?.("estado"); },
   };
 }
@@ -108,7 +106,7 @@ test("S6f: la página NO dispara lo compartido: eso lo manda el servidor con su 
   assert.equal(avisos.length, COMPARTIDOS.length, `${avisos.length} avisos para ${COMPARTIDOS.length} ids: debería ser uno por id`);
   assert.ok(avisos.every((a) => /lo manda el servidor/.test(a)));
   // la lista es exactamente la del reparto acordado
-  assert.deepEqual([...COMPARTIDOS].sort(), ["dados", "dardo-impacto", "dardo-lanzar", "pesca-cobrar", "puerta", "teleport"]);
+  assert.deepEqual([...COMPARTIDOS].sort(), ["cerradura", "dados", "dardo-impacto", "dardo-lanzar", "maquina", "pesca-cobrar", "puerta", "teleport"]);
   m.desmontar();
 });
 
@@ -120,11 +118,10 @@ test("S6f: lo LOCAL sí lo dispara la página, y todo por la puerta única", asy
   assert.equal(m.sonarLocal("ui-abrir"), true);
   assert.equal(m.paso(), true);
   assert.equal(m.paso("madera"), true);
-  // la cerradura y el lanzamiento de la caña siguen siendo locales (al primero le falta el sitio en el evento del
-  // servidor; el segundo es mi mano y solo lo oigo yo)
-  f.abrirCerradura();
+  // el lanzamiento de la caña sigue siendo local (es mi mano y solo lo oigo yo); la cerradura ya no (S6f-1): su evento
+  // trae el sitio y la manda el servidor a los de alrededor
   f.lanzarCaña();
-  assert.deepEqual(q.ids(), ["ui-abrir", "pasos-piedra", "pasos-madera", "cerradura", "pesca-lanzar"]);
+  assert.deepEqual(q.ids(), ["ui-abrir", "pasos-piedra", "pasos-madera", "pesca-lanzar"]);
   assert.ok(q.pedidos.every((p) => typeof p.o === "object"), "todo pasó por la puerta, con sus opciones");
   m.desmontar();
 });

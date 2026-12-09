@@ -146,11 +146,11 @@ test("menu sections: the computer's seven, in its order, then Chat (v7), each wi
   assert.ok(!SECCIONES.some((s) => /salir|mandos/i.test(ETIQUETAS[s])), "«Salir de VR» is a header button, not a section");
   assert.equal(seccionDeId(idSeccion(0)), "tu"); assert.equal(seccionDeId(idSeccion(6)), "ajustes"); assert.equal(seccionDeId(idSeccion(7)), "chat"); assert.equal(seccionDeId(idSeccion(8)), null);
 });
-test("menu geometry: 1.0 × 0.611 m at 1.2 m; header and list targets ≥ 2.5° and ≥ 5 mm apart; all inside the canvas", () => {
-  assert.equal(MENU.distM, 1.2);
+test("menu geometry: 0.8 × 0.489 m at 0.5 m (within reach); header and list targets ≥ 2.5° and ≥ 4 mm apart; all inside the canvas", () => {
+  assert.equal(MENU.distM, 0.5); // within reach: pressed with a fingertip
   assert.ok(Math.abs(MENU.altoM / MENU.anchoM - LIENZO.h / LIENZO.w) < 0.001, "the canvas has the plane's proportions");
   const { minGrados, minSeparacionMm } = medidas();
-  assert.ok(minGrados >= 2.5, `min ${minGrados}°`); assert.ok(minSeparacionMm >= 5, `sep ${minSeparacionMm} mm`);
+  assert.ok(minGrados >= 2.5, `min ${minGrados}°`); assert.ok(minSeparacionMm >= 4, `sep ${minSeparacionMm} mm`); // a fingertip presses the exact point under it: 4 mm between rows is enough at reach
   for (const c of [cajaCerrar(), cajaSalir(), ...cajasLista()]) {
     assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= LIENZO.w && c.y + c.h <= LIENZO.h);
     assert.ok(c.h >= 84, "52-56 px on the computer ≈ 84 px here (58 mm at 1.2 m)");
@@ -180,13 +180,13 @@ test("menu rows: rows stack under the title, buttons sit at the row's right end,
   const p = paginar([1, 2, 3, 4, 5, 6, 7], 3, 9);
   assert.deepEqual([p.pagina, p.paginas, p.filas], [2, 3, [7]]);
 });
-test("menu placement: colocarMenu puts it 1.2 m away, 12° under the eyes, along the flattened gaze; 2 m away closes", () => {
+test("menu placement: colocarMenu puts it MENU.distM away, MENU.bajoGrados under the eyes, along the flattened gaze; 2 m away closes", () => {
   const ojo = { x: 0, y: 1.6, z: 0 };
   const p = colocarMenu(ojo, { x: 0, z: -1 })!;
-  assert.ok(Math.abs(Math.hypot(p.x, p.y - 1.6, p.z) - 1.2) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(p.x, p.y - 1.6, p.z) - MENU.distM) < 1e-9);
   assert.ok(p.y < 1.6 && Math.abs((Math.atan2(1.6 - p.y, -p.z) * 180) / Math.PI - MENU.bajoGrados) < 1e-9);
   assert.equal(colocarMenu(ojo, { x: 0, z: 0 }), null);
-  assert.equal(demasiadoLejos(ojo, p), false); assert.equal(demasiadoLejos({ x: 0, y: 1.6, z: 1 }, p), true);
+  assert.equal(demasiadoLejos(ojo, p), false); assert.equal(demasiadoLejos({ x: 0, y: 1.6, z: 1.6 }, p), true);
 });
 test("settings rows: −/+ move a number within its limits, cycle an option list, flip a switch; the value in words", () => {
   const n = { tipo: "numero", valor: 90, min: 40, max: 100, paso: 10, unidad: "%" };
@@ -216,12 +216,12 @@ function menuDePrueba() {
 }
 const pulsa = (m: ReturnType<typeof createMenuInvocado>, id: number) => { const p = m.paneles()[0]; assert.ok(p, "the panel is open"); p.pulsar!(id); };
 
-test("menu: opens 1.2 m in front facing the eyes and stays still while the player moves; «Menú» again closes it", () => {
+test("menu: opens within reach in front facing the eyes and stays still while the player moves; «Menú» again closes it", () => {
   const { m, ojo, mira, hecho } = menuDePrueba();
   assert.equal(m.abierto, false); assert.deepEqual(m.paneles(), []);
   assert.equal(m.alternar(ojo, mira), true);
   const p0 = m.malla.position.clone(), q0 = m.malla.quaternion.clone();
-  assert.ok(Math.abs(p0.distanceTo(ojo) - 1.2) < 1e-9);
+  assert.ok(Math.abs(p0.distanceTo(ojo) - MENU.distM) < 1e-9);
   const n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.malla.quaternion), haciaOjo = ojo.clone().sub(p0).normalize();
   assert.ok(n.dot(haciaOjo) > 0.999, "the glass faces the eyes (so it leans back: it is under them)");
   m.update(new THREE.Vector3(0.5, 1.6, 0.3)); m.update(new THREE.Vector3(-0.4, 1.7, -0.2));
@@ -243,6 +243,20 @@ test("menu: the list changes section (asking the page), a disabled one does not,
   m.abrir(ojo, mira); m.update(new THREE.Vector3(0, 1.6, 0.7)); assert.equal(m.abierto, true);
   m.update(new THREE.Vector3(0, 1.6, 2.5)); assert.equal(m.abierto, false);
   m.abrir(ojo, mira, "avisos"); assert.equal(m.vista, "avisos", "the watch's notices open straight there");
+});
+test("menu: a fingertip presses like a screen — once when it reaches the glass, again only after backing off; near it highlights", () => {
+  const { m, ojo, mira, reloj } = menuDePrueba();
+  m.abrir(ojo, mira);
+  const c = m.zonaMundo(idSeccion(1))!, n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.malla.quaternion);
+  const en = (d: number) => new THREE.Vector3(c.x, c.y, c.z).addScaledVector(n, d);
+  m.update(ojo, [en(0.06)]); assert.equal(m.vista, "tu", "6 cm in front: only a highlight");
+  assert.equal(m.estado().encima, idSeccion(1));
+  m.update(ojo, [en(0.005)]); assert.equal(m.vista, "gente", "touching the glass presses «Gente»");
+  const c2 = m.zonaMundo(idSeccion(2))!, en2 = (d: number) => new THREE.Vector3(c2.x, c2.y, c2.z).addScaledVector(n, d);
+  reloj.t += 1000; m.update(ojo, [en2(-0.01)]); assert.equal(m.vista, "gente", "no new press without backing off first");
+  m.update(ojo, [en2(0.05)]); reloj.t += 1000; m.update(ojo, [en2(0.0)]); assert.notEqual(m.vista, "gente", "backed off and touched again: pressed");
+  assert.equal(m.estado().toques, 2);
+  m.update(ojo, [null, null]); // no hands: nothing breaks
 });
 test("menu: «Salir de VR» asks first and leaves on a second press within SALIR_PIDE_MS; a late one only asks again", () => {
   const { m, ojo, mira, hecho, reloj } = menuDePrueba();

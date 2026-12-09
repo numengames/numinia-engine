@@ -84,7 +84,7 @@ test("C1: the page — files under WWW_DIR only, right types, index.html revalid
   } finally { await srv.close(); }
 });
 
-test("C4 + personas/agentes: /status = {uptime, conectados, agentes, total, agentesDe, commitHash, version, semver, cerebro, aforo} — no names, no positions; open to the room", async () => {
+test("C4 + personas/agentes: /status = {uptime, conectados, agentes, total, agentesDe, commitHash, version, semver, cerebro, aforo, solidos, solidosPerdidos, qa} — no names, no positions; open to the room", async () => {
   const srv = await startServer({ port: 0, host: "127.0.0.1", log: () => {}, statsMs: 60_000, motor: MOTOR });
   try {
     const t = webSocketClient(`ws://127.0.0.1:${srv.port}/ws`), s = new ClientSession(t);
@@ -93,7 +93,9 @@ test("C4 + personas/agentes: /status = {uptime, conectados, agentes, total, agen
     const r = await fetch(`http://127.0.0.1:${srv.port}/status`);
     assert.equal(r.headers.get("access-control-allow-origin"), "*");
     const st = await r.json();
-    assert.deepEqual(Object.keys(st).sort(), ["aforo", "agentes", "agentesDe", "cerebro", "commitHash", "conectados", "semver", "total", "uptime", "version"]);
+    assert.deepEqual(Object.keys(st).sort(), ["aforo", "agentes", "agentesDe", "cerebro", "commitHash", "conectados", "qa", "semver", "solidos", "solidosPerdidos", "total", "uptime", "version"]);
+    assert.equal(st.solidos, 0); assert.equal(st.solidosPerdidos, 0); // SOL1: counts, never names or positions
+    assert.equal(st.qa, false, "QA1: QA mode is off unless the server was started in QA mode");
     assert.equal(st.conectados, 1); assert.equal(st.agentes, 0); assert.equal(st.total, 1); assert.equal(st.aforo, 1000, "H7: without a ficha, the engine's capacity");
     assert.deepEqual(st.agentesDe, { habitante: 0, organizacion: {} });
     assert.equal(st.commitHash, COMMIT); assert.equal(st.version, "c57dbb7 2026-10-16");

@@ -23,7 +23,7 @@ const NAT: NaturalezaMundo = { activa: true, semilla: 1234, tamano: 200, plaza: 
 const T1234 = terrenoMalla(MUNDO_1234);
 
 /** Walk a fresh avatar from `r0` m out along heading k/16 of a turn on the mesh; returns what a person would feel. */
-function caminar(T: ReturnType<typeof terrenoMalla>, semilla: number, k: number, ticks = 300, botones = 0) { // 300 ticks at 3 m/s: 45 m
+function caminar(T: ReturnType<typeof terrenoMalla>, semilla: number, k: number, ticks = 480, botones = 0) { // 480 ticks at 2 m/s (sim 8): 48 m
   const th = (k / 16) * Math.PI * 2, mx = Math.round(127 * Math.cos(th)), mz = Math.round(127 * Math.sin(th));
   const s = createSim(1, 0); setMesh(s, T.bvh, PISO_SIN_SUELO); const e = spawnAvatar(s, 0);
   setBody(s, e, { x: Math.round(8 * Math.cos(th) * U), y: 0, z: Math.round(8 * Math.sin(th) * U), vy: 0, air: 0, buf: 0 });
@@ -152,7 +152,7 @@ test("combining a GLB mesh with the terrain keeps both", () => {
 });
 
 test("the flat-plaza path is untouched: no naturaleza = no mesh, no piso, and the reference fingerprint is the pinned one", () => {
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce);
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x6b1ef57c);
   const s = createSim(1, 0);
   assert.equal(s.mesh, null); assert.equal(s.piso, 0);
   const inst = new Instance({ seed: 7, capacity: 4, k: 50, snapshotEvery: 2 });

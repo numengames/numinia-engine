@@ -7,12 +7,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AGENTES_CARPETA, leerAgentes, leerFicha, lectorAventura } from "../packages/server/src/aventura.ts";
 import { LEEME_IA, leerLeemeIA } from "../packages/server/src/leeme-ia.ts";
+import { ENTORNO_CARPETA } from "../packages/server/src/entorno-idioma.ts";
 import { IDIOMAS_CARPETA, IDIOMA_CODIGO, IDIOMA_DEFECTO, idiomaDelMundo, paridad } from "../packages/server/src/idiomas.ts";
 import { Activos, BIBLIOTECA } from "../packages/server/src/activos.ts";
+import { solidosDeDatos } from "../packages/server/src/solidos-mundo.ts";
+import { textoSolidosPerdidos } from "../packages/server/src/solidos-aviso.ts";
 import { cargarAventura } from "../features/misiones/formato.ts";
 import { leerHabitantes } from "../packages/agent/src/formato.ts";
 import { leerEscena } from "../features/director/escena.ts";
 import { leerCatalogo } from "../features/inventario/objeto.ts";
+import { leerEmisores, PARTICULAS_CARPETA } from "../packages/schema/src/particulas.ts";
 
 const dir = process.argv[2] ?? "aventuras/ejemplo";
 const leer = lectorAventura(dir, (l) => console.log(l));
@@ -28,6 +32,8 @@ console.log(`  ${h.habitantes.length} habitantes IA (${h.habitantes.map((x) => `
 const ag = leerAgentes(leer(AGENTES_CARPETA), new Set(h.habitantes.map((x) => x.id))); // ADR-080: outside AIs by public key
 console.log(`  ${ag.agentes.length} agentes de fuera (${ag.agentes.map((x) => `${x.id}${x.rol ? `, rol ${x.rol}` : ""}; responde ${x.responsable}`).join(" · ") || "-"})`);
 const escenas = leer("escenas").filter((f) => /\.json$/i.test(f.fichero)).map((f) => ({ f, r: leerEscena(f.fichero, f.texto) })); // N6: the director's scenes
+const em = leerEmisores(leer(PARTICULAS_CARPETA)); // H8b: the world's own particle emitters (particulas@1)
+if (em.emisores.size) console.log(`  ${em.emisores.size} emisores de partículas (${[...em.emisores.keys()].join(", ")})`);
 const malas = escenas.flatMap(({ f, r }) => (r.ok ? [] : r.issues.map((i) => `escenas/${f.fichero.replace(/^.*\//, "")}: ${i.path}: ${i.message}`)));
 if (escenas.length) console.log(`  ${escenas.length} escenas para quien dirige (${escenas.flatMap(({ r }) => (r.ok ? [r.value.id] : [])).join(", ") || "-"})`);
 const fi = leerFicha(dir); // ADR-074: what the world is called (aventura/ficha.json)
@@ -42,21 +48,26 @@ const traducidos = leer(IDIOMAS_CARPETA).flatMap(({ fichero, texto }) => {
 const malasTrad: string[] = [];
 for (const t of traducidos) {
   if (!t.lang) { malasTrad.push(`idiomas/${t.nombre}: a translation is called <lang>.<folder>.<file> (idiomas/es.pnj.lumen.json) or <lang>.<file> (idiomas/es.ficha.json)`); continue; }
-  const base = join(dir, t.ruta);
+  const base = t.ruta.startsWith(`${ENTORNO_CARPETA}/`) ? join(dirname(dir.replace(/\/+$/, "")), t.ruta) : join(dir, t.ruta); // entorno/ is the world folder's sibling of aventura/
   if (!existsSync(base)) { malasTrad.push(`idiomas/${t.nombre}: there is no ${t.ruta} to translate`); continue; }
   if (!t.ruta.endsWith(".json")) continue;
   try { for (const d of paridad(JSON.parse(readFileSync(base, "utf8")), JSON.parse(t.texto))) malasTrad.push(`idiomas/${t.nombre}${d}`); } catch (e) { malasTrad.push(`idiomas/${t.nombre}: ${(e as Error).message}`); }
 }
 const langs = [...new Set(traducidos.map((t) => t.lang).filter(Boolean))];
 console.log(`  idioma: ${idioma}${idioma === IDIOMA_DEFECTO ? " (default)" : ""}${langs.length ? `; translations: ${langs.map((l) => `${l} (${traducidos.filter((t) => t.lang === l).length} files)`).join(", ")}` : "; no translations"}`);
+const deEntorno = traducidos.filter((t) => t.lang === idioma && t.ruta.startsWith(`${ENTORNO_CARPETA}/`)).map((t) => t.ruta.slice(ENTORNO_CARPETA.length + 1));
+if (deEntorno.length) console.log(`  entorno translated: ${deEntorno.join(", ")} (the server reads them instead of entorno/<file> in this world's language)`);
 const li = leerLeemeIA(dir); // t_06071dee: the world's note for the AIs that come in (aventura/LEEME-IA.md)
 console.log(li.texto !== null ? `  ${LEEME_IA}: ${Buffer.byteLength(li.texto)} bytes (la IA que entra por el puente lo recibe con «leeme_ia»)` : li.problema ? "" : `  sin ${LEEME_IA} (una IA que entre no sabe qué puede construir aquí; el modelo: plantillas/taller/aventura/${LEEME_IA})`);
 if (objetos.objetos.size) console.log(`  ${objetos.objetos.size} objetos (${[...objetos.objetos.values()].map((o) => `${o.id}: ${o.tipo} de ${o.competencia}`).join(", ")})`);
 for (const a of objetos.avisos) console.log(`  aviso: objetos/${a.replace(/^.*\//, "")}`);
-const problemas = [...r.issues.map((i) => `${i.path}: ${i.message}`), ...h.problemas, ...ag.problemas, ...malas, ...fi.problemas, ...malasTrad, ...(li.problema ? [li.problema] : []), ...objetos.problemas.map((p) => `objetos/${p.replace(/^.*\//, "")}`)];
+const problemas = [...r.issues.map((i) => `${i.path}: ${i.message}`), ...h.problemas, ...ag.problemas, ...malas, ...em.problemas, ...fi.problemas, ...malasTrad, ...(li.problema ? [li.problema] : []), ...objetos.problemas.map((p) => `objetos/${p.replace(/^.*\//, "")}`)];
 for (const p of problemas) console.log(`  ✗ ${p}`);
 // Pedido de Pablo (motor-vr t_5eb6d923): un mundo sin ninguna misión se queda sin hilo conductor del que colgar lo
 // demás — un aviso, no un error (una aventura vacía de verdad sigue cargando: misiones/ ausente no rompe nada).
 if (a.misiones.size === 0) console.log("  ⚠ sin ninguna misión: este mundo no tiene hilo conductor (la plantilla trae «Primeros pasos»; aventuras/ejemplo/misiones/primeros-pasos.json)");
+// SOL1: a world whose saved state declares more solid things than the simulation honours has walls people walk through; a warning, not an error (it still loads).
+const sol = solidosDeDatos(join(dirname(dir.replace(/\/+$/, "")), "datos"));
+if (sol.perdidos > 0) console.log(`  ⚠ ${textoSolidosPerdidos(sol.perdidos, sol.tope)} (this world declares ${sol.total})`);
 console.log(problemas.length ? `${problemas.length} problema(s): lo que los tiene no se carga.` : "Todo en orden.");
 process.exit(problemas.length ? 1 : 0);

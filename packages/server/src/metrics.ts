@@ -114,10 +114,12 @@ export type Metrics = {
   /** Lateness + duration: when the tick's answer was ready, counted from when it was due. Must stay under one tick (50 ms). */
   respuestaTickMs: { p50: number; p99: number; peor: number };
   proceso: RuntimeWindow;
-  conexiones: { aceptadas: number; cerradas: number; rechazadasLlenas: number };
+  conexiones: { aceptadas: number; cerradas: number; rechazadasLlenas: number; rechazadasIp: number };
   /** MIS-233: HOW each closed connection ended (their sum is `conexiones.cerradas`); see `motivoDeCierre`. */
   cierres: Cierres;
   bytesEnviados: number;
+  /** BP1: snapshots not sent since start because a connection's socket held more than the send-buffer cap (a slow link: the newest wins, nothing queues in the server). */
+  snapshotsSaltados: number;
   tickSumaS: number;
   entorno: Entorno;
   /** B2: memoriaMB in exact bytes (what /metrics.prom says in bytes; memoriaMB is rounded). */
@@ -130,6 +132,8 @@ export type Metrics = {
   piezas: Record<string, { totalMs: Trio; tickMs?: Trio; intentMs?: Trio; vueltaMs?: Trio; cercaMs?: Trio; errores: number }>;
   /** B2: the features' intents since start: accepted (queued), dropped by the rate limit, malformed; and all their errors. */
   piezasTotales: { intents: number; descartados: number; malos: number; errores: number };
+  /** SOL1: the world's solid things: `total` declared, `perdidos` beyond the `tope` the simulation honours (people walk through those). */
+  solidos: { total: number; perdidos: number; tope: number };
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -139,17 +143,18 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000; // features cost microsec
  * `sin_codigo` 1005 (a close frame with no code: a goodbye, but nobody knows why); `sin_despedida` 1006 (no close frame at all: the network
  * died, the phone slept, the page crashed or was killed); `silencio` 4005 (the server cut a page that sends heartbeats and went quiet:
  * frozen or lost, with no goodbye either); `expulsado` 4003 (the world's roles took it out); `protocolo` (1002-1004, 1007-1015: a page or
- * a bot that broke the rules, an oversized frame 1009 included); `otro`. Goodbye-less = `sin_despedida` + `silencio`. */
-export const MOTIVOS_CIERRE = ["limpio", "sin_codigo", "sin_despedida", "silencio", "expulsado", "protocolo", "otro"] as const;
+ * a bot that broke the rules, an oversized frame 1009 included); `otro`; `lento` 4007 (BP1: the server cut a connection whose socket never drained its send buffer; it ends as 1006 on the page, so the server remembers it). Goodbye-less = `sin_despedida` + `silencio`. */
+export const MOTIVOS_CIERRE = ["limpio", "sin_codigo", "sin_despedida", "silencio", "expulsado", "protocolo", "otro", "lento"] as const;
 export type MotivoCierre = (typeof MOTIVOS_CIERRE)[number];
 export type Cierres = Record<MotivoCierre, number>;
-export const cierresVacios = (): Cierres => ({ limpio: 0, sin_codigo: 0, sin_despedida: 0, silencio: 0, expulsado: 0, protocolo: 0, otro: 0 });
+export const cierresVacios = (): Cierres => ({ limpio: 0, sin_codigo: 0, sin_despedida: 0, silencio: 0, expulsado: 0, protocolo: 0, otro: 0, lento: 0 });
 export function motivoDeCierre(code: number): MotivoCierre {
   if (code === 1000 || code === 1001) return "limpio";
   if (code === 1005) return "sin_codigo";
   if (code === 1006) return "sin_despedida";
   if (code === 4005) return "silencio";
   if (code === 4003) return "expulsado";
+  if (code === 4007) return "lento"; // BP1: CIERRE_LENTO
   if ((code >= 1002 && code <= 1004) || (code >= 1007 && code <= 1015)) return "protocolo";
   return "otro";
 }
@@ -158,8 +163,9 @@ export function buildMetrics(o: {
   version: string; uptimeMs: number; tick: number; tickHz: number; people: number; capacity: number;
   ticks: TickWindow; bytes: ByteWindow; lagMs: number; mem: { rss: number; heapUsed: number };
   lags: TickWindow; responses: TickWindow; runtime: RuntimeWindow; entorno: Entorno;
-  counts: { aceptadas: number; cerradas: number; rechazadasLlenas: number }; cierres?: Cierres; bytesTotal: number; tickSumMs: number;
-  coste?: CosteTick; erroresDe?: ReadonlyMap<string, number>; piezasStats?: { received: number; dropped: number; bad: number; errors: number };
+  counts: { aceptadas: number; cerradas: number; rechazadasLlenas: number; rechazadasIp?: number }; cierres?: Cierres; bytesTotal: number; tickSumMs: number;
+  coste?: CosteTick; snapshotsSaltados?: number; erroresDe?: ReadonlyMap<string, number>; piezasStats?: { received: number; dropped: number; bad: number; errors: number };
+  solidos?: { total: number; perdidos: number; tope: number };
 }): Metrics {
   const t = o.ticks.summary(), l = o.lags.summary(), q = o.responses.summary();
   const trio = (x: { p50: number; p99: number; worst: number }) => ({ p50: r2(x.p50), p99: r2(x.p99), peor: r2(x.worst) });
@@ -180,9 +186,10 @@ export function buildMetrics(o: {
     retrasoVentanaMs: trio(l),
     respuestaTickMs: trio(q),
     proceso: o.runtime,
-    conexiones: { ...o.counts },
+    conexiones: { ...o.counts, rechazadasIp: o.counts.rechazadasIp ?? 0 },
     cierres: { ...(o.cierres ?? cierresVacios()) },
     bytesEnviados: o.bytesTotal,
+    snapshotsSaltados: o.snapshotsSaltados ?? 0,
     tickSumaS: r2(o.tickSumMs) / 1000,
     entorno: o.entorno,
     memoriaBytes: { rss: o.mem.rss, heap: o.mem.heapUsed },
@@ -192,6 +199,7 @@ export function buildMetrics(o: {
       intents: (o.piezasStats?.received ?? 0) - (o.piezasStats?.dropped ?? 0), descartados: o.piezasStats?.dropped ?? 0,
       malos: o.piezasStats?.bad ?? 0, errores: o.piezasStats?.errors ?? 0,
     },
+    solidos: { ...(o.solidos ?? { total: 0, perdidos: 0, tope: 0 }) },
   };
 }
 
@@ -243,7 +251,7 @@ export function toPrometheus(m: Metrics, h: Histogramas = {}, openMetrics = fals
   const s = (ms: number) => ms / 1000;
   add("numinia_players", "gauge", "Connections in the instance now: people and AI agents.", [["", m.conectados]]);
   add("numinia_connections_total", "counter", "WebSocket connections by outcome.", [
-    ['{result="accepted"}', m.conexiones.aceptadas], ['{result="closed"}', m.conexiones.cerradas], ['{result="rejected_full"}', m.conexiones.rechazadasLlenas]]);
+    ['{result="accepted"}', m.conexiones.aceptadas], ['{result="closed"}', m.conexiones.cerradas], ['{result="rejected_full"}', m.conexiones.rechazadasLlenas], ['{result="rejected_ip"}', m.conexiones.rechazadasIp]]);
   add("numinia_connections_closed_total", "counter", "Closed connections by how they ended (MIS-233): clean = a close frame with 1000/1001; no_goodbye = 1006, the socket died with no close frame (network, crashed or killed page); silence = the server cut a page whose heartbeat stopped (4005).",
     MOTIVOS_CIERRE.map((k) => [`{motivo="${k}"}`, m.cierres[k]] as [string, number]));
   add("numinia_ticks_total", "counter", "Simulation ticks run since start.", [["", m.tick]]);
@@ -252,6 +260,7 @@ export function toPrometheus(m: Metrics, h: Histogramas = {}, openMetrics = fals
     add(`numinia_tick_duration_${k}_seconds`, "gauge", `Tick duration, ${k}, last 200 ticks (precomputed: not aggregatable; numinia_tick_seconds is).`, [["", s(v)]]);
   add("numinia_tick_late_p99_seconds", "gauge", "How late ticks started against schedule, p99, last 200 ticks.", [["", s(m.retrasoVentanaMs.p99)]]);
   add("numinia_tick_response_p99_seconds", "gauge", "Lateness plus duration of a tick, p99, last 200 ticks (budget: one tick).", [["", s(m.respuestaTickMs.p99)]]);
+  add("numinia_snapshots_skipped_total", "counter", "Snapshots not sent because the connection's socket held more than the send-buffer cap (BP1: slow links).", [["", m.snapshotsSaltados]]);
   add("numinia_sent_bytes_total", "counter", "Bytes sent to clients over WebSockets.", [["", m.bytesEnviados]]);
   add("process_cpu_seconds_total", "counter", "Total user and system CPU time spent in seconds.", [["", m.proceso.cpuSegundos]]);
   add("process_resident_memory_bytes", "gauge", "Resident memory size in bytes.", [["", m.memoriaBytes.rss]]);
@@ -271,6 +280,9 @@ export function toPrometheus(m: Metrics, h: Histogramas = {}, openMetrics = fals
     add("numinia_host_cpu_busy_ratio", "gauge", "Host CPU busy (not idle, not waiting for IO), last ~10 s.", [["", m.proceso.anfitrion.cpuPct / 100]]);
     add("numinia_host_cpu_steal_ratio", "gauge", "Host CPU stolen by the hypervisor, last ~10 s.", [["", m.proceso.anfitrion.stealPct / 100]]);
   }
+  add("numinia_solids", "gauge", "Solid things in the world (SOL1), counted whether or not the simulation honours them.", [["", m.solidos.total]]);
+  add("numinia_solids_lost", "gauge", "Solid things beyond the cap the simulation honours (people walk through them): remove solids or mark decorations colision: ninguna.", [["", m.solidos.perdidos]]);
+  add("numinia_solids_cap", "gauge", "How many solid things the simulation honours (the first ones in key order).", [["", m.solidos.tope]]);
   add("numinia_feature_intents_total", "counter", "Feature intents from players since start: accepted (queued), dropped (rate limit), bad (malformed).", [
     ['{result="accepted"}', m.piezasTotales.intents], ['{result="dropped"}', m.piezasTotales.descartados], ['{result="bad"}', m.piezasTotales.malos]]);
   const errs = [...(h.erroresDe ?? [])].sort((a, b) => a[0].localeCompare(b[0]));

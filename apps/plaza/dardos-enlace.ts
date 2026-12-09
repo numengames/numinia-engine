@@ -17,7 +17,10 @@ import { ZONA_FUERZA } from "../../features/dardos/feature.ts";
 import { anfitrionDe, claveInvitado, direccionDeEstado, limpiarNombreMundo, nombreDelEnlace } from "../../features/dardos/enlace.ts";
 import type { EnlaceDardos } from "../../features/dardos/enlace.ts";
 import { montarDuelo } from "./dardos-duelo.ts";
-import type { DianaAR } from "../../packages/render/src/index.ts";
+import type { DianaAR, GestoAR, TiroAR } from "../../packages/render/src/index.ts";
+import { tiroDeGesto } from "./dardos-ar-tiro.ts";
+import { PASOS_GUIA } from "../../packages/render/src/dardos-guia.ts"; // pure (no three): the guide's length
+import { guiaVista, marcarGuiaVista } from "./dardos-guia-vista.ts"; // the AR start guide, only the first time
 import { tx } from "../../packages/feature/src/idioma.ts";
 
 /** What the link is doing, in one word:
@@ -56,7 +59,7 @@ export type OpcionesEnlace = {
   nombre: () => string;
   mundo: () => string;
   /** the AR side of the page's view (createView): needed only by `jugarEnPared` */
-  view?: { dardosAR(o: { alLanzar: (x: number, y: number, f: number) => void; alColocar?: (pared: boolean) => void; zona?: number; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null>; ar: { state?: string; jugando: boolean; exit(): Promise<void> } };
+  view?: { dardosAR(o: { alLanzar: (x: number, y: number, f: number) => void; alColocar?: (pared: boolean) => void; zona?: number; tiro?: (g: GestoAR) => TiroAR; idioma?: () => string; alPie?: () => void; alBoton?: (abajo: boolean) => void; alGuia?: (paso: number, saltada?: boolean) => void; guiaVista?: () => boolean; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null>; ar: { state?: string; jugando: boolean; exit(): Promise<void> } };
   almacen?: Almacen;
   /** tests: open the transport some other way than a WebSocket */
   abrir?: (url: string) => Abierto;
@@ -176,7 +179,7 @@ export function crearEnlaceDardos(o: OpcionesEnlace) {
     duelo.preferir(o.enlace.diana);
     const base = duelo.opcionesAR({ alLanzar: () => { /* no board of the link to throw at: nothing to send */ } });
     const envolver = (j: DianaAR): DianaAR => { const w = base.envolver(j); return { ...w, fin() { w.fin(); arJuego = null; enPared = false; ctl.salir(); dec("estado"); } }; };
-    arJuego = await v.dardosAR({ ...base, envolver, zona: ZONA_FUERZA.ar });
+    arJuego = await v.dardosAR({ ...base, envolver, zona: ZONA_FUERZA.ar, tiro: (g) => tiroDeGesto(g, decir), guiaVista, alGuia: (n) => { if (n >= PASOS_GUIA.length) marcarGuiaVista(); } });
     if (!arJuego) return { ok: false, why: tx("Could not open the AR session.", "No se pudo abrir la sesión de AR.") };
     enPared = true; arJuego.clavados(dardos.clavados(o.enlace.diana)); dec("estado");
     return { ok: true };

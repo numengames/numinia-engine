@@ -178,7 +178,7 @@ test("bestiario: every sheet makes a valid creature the shared state accepts, wi
   for (const [id, f] of Object.entries(BESTIARIO)) {
     const v = valorDe({ id: "x", especie: id, x: 5, z: 5 });
     assert.ok(v && Number(v.bx1) > Number(v.bx0) && Number(v.coherenciaMax) === f.coherenciaMax, id);
-    assert.ok(f.fuente.includes("«") || f.fuente.includes("\""), `${id}: cites its source`);
+    assert.ok(f.entrenamiento || f.fuente.includes("«") || f.fuente.includes("\""), `${id}: cites its source (a training dummy is an engine piece, not canon)`);
     assert.ok(/^#[0-9a-f]{6}$/i.test(f.color) && f.caja.ancho > 0 && f.caja.alto > 0 && f.caja.largo > 0, id);
     const k: Conducta | undefined = f.conducta;
     if (k) assert.ok(k.velocidad > 0 && k.velocidad < 6 && k.vision >= 4 && k.correa >= 4 && k.alcance >= f.radio * 0.5 - 0.5 && k.enfriamiento >= 8 && k.dano >= 1 && k.variacion >= 1 && k.dano + k.variacion - 1 <= 20, `${id} numbers`);

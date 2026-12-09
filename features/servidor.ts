@@ -28,6 +28,7 @@ import botones from "./botones/server.ts"; // J4: buttons the server counts; a s
 import cogibles from "./cogibles/server.ts"; // J4: things anyone picks up and puts down; drawn in the carrier's hand
 import naturaleza from "./naturaleza/server.ts"; // N4: relief, trees and grass from a seed (the world's naturaleza.json; the page builds it)
 import espacioBase from "./espaciobase/server.ts"; // H2: the espacio base from the world's espacio-base.json (the page draws it)
+import impulso from "./impulso/server.ts"; // movement feel: a 4.5 m dash once a second (+ once in the air); the server decides, the instance pushes
 import vuelo from "./vuelo/server.ts"; // H2: fly with permission (/volar, /aterrizar; the world's `vuelo` in entorno.json says who; the instance decides)
 import suelo from "./suelo/server.ts"; // D-045: back to the last safe spot after a fall (the instance does it; this tells the page)
 import sucesos from "./sucesos/server.ts"; // Y48: world events that announce themselves, advance alone and reward every participant (a world turns it on with sucesos.json)
@@ -46,5 +47,5 @@ import sonido from "./sonido/server.ts"; // S6: the catalogue of house sounds (2
 import interruptores from "./funciones/server.ts"; // f1: feature switches (normas, dardos, pesca) the world's builder flips live; kept in funciones.json
 import espejo from "./espejo/server.ts"; // mundo-hermes: a mirror of objects that live outside (a world turns it on with espejo.json; inert without it)
 import fichaMundo from "./ficha-mundo/server.ts"; // H7: the world's title, picture, default avatar and people limit — set by its owner, kept in aventura/ficha.json
-const funciones: ServerPart[] = [gestos, despertar, objetos, avatar, chat, frases, ...misiones, entorno, franjas, elementos, pesca, lucha, derribado, bienes, dardos, dados, baculo, asiento, burbujas, director, teletransporte, web, puertas, botones, cogibles, suelo, vuelo, naturaleza, espacioBase, fichaMundo, interruptores, espejo, espacios, sucesos, contadores, disparadores, cerradura, movedores, inventario, ancestros, ia, burbuja, llamar, sonido];
+const funciones: ServerPart[] = [gestos, despertar, objetos, avatar, chat, frases, ...misiones, entorno, franjas, elementos, pesca, lucha, derribado, bienes, dardos, dados, baculo, asiento, burbujas, director, teletransporte, web, puertas, botones, cogibles, suelo, vuelo, naturaleza, espacioBase, fichaMundo, interruptores, espejo, espacios, sucesos, contadores, disparadores, cerradura, movedores, inventario, ancestros, ia, burbuja, llamar, sonido, impulso];
 export default funciones;

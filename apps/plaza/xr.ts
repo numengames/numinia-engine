@@ -7,6 +7,7 @@ import { ESTADOS, ahorasDe, estadoPaso } from "./misiones.ts"; // U14 (3): a ste
 import { LINEAS_MANDOS } from "./xr-mandos.ts"; // the controls sheet's words (test/xr-mandos.test.ts checks them against the bindings)
 import { crearAlcance } from "./xr-alcance.ts"; // the ray only lands on what is within reach
 import { tx } from "../../packages/feature/src/idioma.ts";
+import { promptVisible } from "../../packages/client/src/movil.ts"; // the world's phrase without its written key, in the page's language
 type Res = { ok: true } | { ok: false; why: string };
 type Lado = "izq" | "der";
 type EventoMano = { tipo: "agarrar"; key: string; lado: Lado } | { tipo: "apuntar"; key: string; lado: Lado } | { tipo: "panel"; fila: number; lado: Lado } | { tipo: "gatillo"; lado: Lado } | { tipo: "gatillo_fin"; lado: Lado } | { tipo: "soltar"; que: string; lado: Lado } | { tipo: "salto" };
@@ -84,7 +85,7 @@ export function montarXR(o: { session: Sesion; view: Vista; misiones: Misiones; 
 
   // hand to hand (MIS-200): each quest thing drawn in a hand can change hands; if the other hand holds one too, the two swap
   const registros = new Map<string, () => void>();
-  // N3 (Pablo, 18-10: «estas cosas se deberían de poder tirar y dejar ahí»): a quest thing you let go of leaves your hand and stays out of it
+  // N3 (18-10: «estas cosas se deberían de poder tirar y dejar ahí»): a quest thing you let go of leaves your hand and stays out of it
   // while its step stands. The quest does not change — the server holds what you took; only the hand is free again.
   const dejadas = new Set<string>();
   const registrar = (cosa: string) => {
@@ -146,7 +147,7 @@ export function montarXR(o: { session: Sesion; view: Vista; misiones: Misiones; 
       const c = o.interaccion.actual();
       const seg = misiones.libro().find((m) => m.estado === "activa" && m.seguida) ?? misiones.libro().find((m) => m.estado === "activa");
       out.push(seg ? seg.titulo : tx("No adventure: talk to someone", "Sin aventura: habla con alguien"));
-      if (c) out.push(tx(`Trigger: ${c.prompt}`, `Gatillo: ${c.prompt}`));
+      if (c) out.push(tx(`Trigger: ${promptVisible(c.prompt)}`, `Gatillo: ${promptVisible(c.prompt)}`));
       if (seg) { // the spec's three states (misiones.ts): ✓ done, → to do now (a grupo's block: several, in any order), □ locked
         const ahoras = ahorasDe(misiones.objetivos());
         for (const s of seg.lista.slice(0, 5)) out.push(`${ESTADOS[estadoPaso(seg, s, ahoras)].vr} ${s.texto}`);

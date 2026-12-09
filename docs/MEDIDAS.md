@@ -409,6 +409,8 @@ latido se paró, `expulsado`, `protocolo`, `otro`; suman `cerradas`). **Sin desp
 acaba en el navegador como 1006 (no contesta la trama de cierre); el servidor la apunta aparte para no contarla dos veces. Prueba: `test/cierres.test.ts`
 (WebSocket real: 2 limpios, 1 muerto, 1 congelado cortado, 1 que sigue; las cuentas suman).
 
+Tope por conexión (BP1, 5-12-2026): una conexión cuyo socket retiene más de 64 KiB no recibe la instantánea de esa ronda, y si pasa 10 s así se corta con 4007 (motivo `lento`, octavo de `cierres`; `snapshotsSaltados` en `/metrics`). Tope y espera estimados, no medidos: `docs/extender/contrapresion.md`.
+
 Medida con pestañas reales (`tools/medir-cierres.mjs`, un Chromium sin cabeza, servidor propio con datos vacíos, 26-10 ~12:40 UTC, PC compartido):
 
 | Qué le pasa a la pestaña | Cierre contado | Tarda en notarlo el servidor |

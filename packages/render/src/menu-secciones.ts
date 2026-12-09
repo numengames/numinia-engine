@@ -35,7 +35,7 @@ export const SECCIONES_MUNDO: readonly SeccionMundo[] = [
   { id: "bolsa", icono: "package", es: "Bolsa", en: "Bag", orden: 3, tecla: "I", botones: ["inventario-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "misiones", icono: "scroll", es: "Aventuras", en: "Adventures", orden: 4, tecla: "J", botones: ["misiones"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "mapa", icono: "map-trifold", es: "Dónde estoy", en: "Where am I", orden: 5, tecla: "M", botones: ["minimapa-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
-  { id: "construir", icono: "crane-tower", es: "Construir", en: "Build", orden: 6, tecla: "B", botones: ["construir"], aparatos: ["pc", "vr"], vr: { panel: true } }, // not on a phone: a phone walks and talks (Pablo, 2026-10-22)
+  { id: "construir", icono: "crane-tower", es: "Construir", en: "Build", orden: 6, tecla: "B", botones: ["construir"], aparatos: ["pc", "vr"], vr: { panel: true } }, // not on a phone: a phone walks and talks (2026-10-22)
   { id: "ajustes", icono: "gear", es: "Ajustes", en: "Settings", orden: 7, tecla: "O", botones: ["ajustes-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   // the rest of the bar
   { id: "micro", icono: "microphone", es: "Micrófono", en: "Microphone", orden: 8, tecla: "V", botones: ["microfono"], aparatos: ["pc", "movil", "vr"], vr: { reloj: "micro" } },
@@ -60,6 +60,8 @@ export const SECCIONES_MUNDO: readonly SeccionMundo[] = [
     sinVR: { motivo: "ya estás en una sesión de VR; AR es otra sesión", debe: false } },
   { id: "vr", icono: "eye", es: "Entrar en VR", en: "Enter VR", orden: 21, botones: ["vr"], aparatos: ["pc", "movil"],
     sinVR: { motivo: "ya estás en VR (aquí se sale con «Salir de VR»)", debe: false } },
+  { id: "cercanos", icono: "eye", es: "Lo cercano", en: "Nearby", orden: 22, tecla: "T", botones: ["cercanos-abrir"], aparatos: ["pc", "movil"], // V4: the HTML list of what is around you
+    sinVR: { motivo: "en VR lo cercano está en el mapa de la muñeca (los mismos marcadores) y el HTML no se dibuja dentro del visor", debe: false } },
 ];
 
 const porId = new Map(SECCIONES_MUNDO.map((s) => [s.id, s]));

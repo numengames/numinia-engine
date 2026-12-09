@@ -21,11 +21,11 @@ export const ATASCO_MS = 2000;
 export const PROGRESO_M = 0.35;
 /** Farther than this the page answers «too far to walk» instead of starting (the teleport is for that). */
 export const MAX_M = 600;
-/** Beyond this the avatar runs (Shift held), then walks the last stretch. Walking is 1.5 m/s, running 4 m/s. */
+/** Beyond this the avatar runs (Shift held), then walks the last stretch. Walking is 2 m/s, running 6 m/s (the house pace). */
 export const CORRER_DESDE_M = 25;
 /** Safety net: a trip never lasts more than this many times the walking time (plus 20 s) — a body that «moves» but never arrives. */
 export const FACTOR_TIEMPO = 2.5;
-const CAMINAR_MS = 1.5;
+const CAMINAR_MS = 2;
 
 export type Ejes = { x: number; z: number; correr: boolean };
 export type Fin = { motivo: Motivo; destino: Destino; distancia: number };

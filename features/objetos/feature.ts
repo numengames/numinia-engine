@@ -9,6 +9,9 @@ import { textoObjetos } from "./textos.ts";
 export const PASO = { pos: 0.01, grados: 0.1, escala: 0.01 } as const;
 /** Most things one zone holds (the whole list reaches whoever enters: measured in test/objetos.test.ts). */
 export const OBJETOS_MAX = 2000;
+/** The solid things the simulation honours (packages/sim SOLIDS_MAX; features cannot import sim, test/solidos-tope.test.ts keeps the two equal): a builder who
+ * makes one more solid is told it will not stop anyone (`aviso`), the thing still lands. */
+export const SOLIDOS_TOPE = 512;
 /** J18b story 6 — what the SERVER lets a brush put in a world (objetos `colocar`/`duplicar`, features/objetos/server.ts; limits.json `strokes_per_builder` and
  * `stroke_world_triangles_server`): live strokes per person; stroke triangles in the whole world (points × 16: 8 sides, 2 triangles a segment, flat caps);
  * `puntosMax` is a file's most points (packages/net/src/ficheros.ts TRAZO.puntosMax; features cannot import net, a test keeps the two equal), what an unreadable file counts as. */
@@ -171,6 +174,7 @@ export const objetos = defineFeature({
     hecho: { describe: "Tu cambio se hizo: el objeto que tocó (para seleccionarlo).", fields: { id: ID, accion: { kind: "enum", values: ["colocar", "mover", "girar", "duplicar", "borrar", "fijar", "nombrar", "deshacer", "rehacer", "ajustar", "hueco", "rellenar", "vaciar", "reiniciar", "asentar"] } }, announce: "silent" },
     hizo: { describe: "Solo para las funciones del servidor (alcance «server»): quién (quien = su entidad) hizo qué con qué objeto, a la vez que se le dice a él con `hecho`. Para un mover, mueve/gira/escala dicen qué cambió de verdad; para un ajustar, oculto = que el objeto quedó oculto al jugar. Ninguna página lo recibe.", fields: { quien: { kind: "int", min: 0, max: 65535 }, id: ID, accion: { kind: "enum", values: ["colocar", "mover", "girar", "duplicar", "borrar", "fijar", "nombrar", "deshacer", "rehacer", "ajustar", "hueco", "rellenar", "vaciar", "reiniciar"] }, mueve: { kind: "bool", default: false }, gira: { kind: "bool", default: false }, escala: { kind: "bool", default: false }, oculto: { kind: "bool", default: false } }, announce: "silent" },
     cabe: { describe: "J18b: contesta a `cupo`: el trazo cabe (puedes subir su fichero y colocarlo).", fields: { puntos: { kind: "int", min: 1, max: 600 } }, announce: "silent" },
+    aviso: { describe: "SOL1: tu cambio SÍ se hizo, pero tiene un efecto que no esperabas: hay más cosas sólidas que las que respeta la simulación (se atraviesan). Dice cuántas y cómo arreglarlo.", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "aviso", importance: 1 } },
     rechazado: { describe: "Tu cambio no se hizo, y por qué.", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "error", importance: 1 } },
   },
 });

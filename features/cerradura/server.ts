@@ -56,7 +56,7 @@ export const crearCerradura = () => serverPart(cerradura, (api: ServerApi) => {
     }
     api.store.set(`i:${fc}`, 0);
     api.state.set(id, { ...c, abierta: true }, { at: { x: Number(c.x), z: Number(c.z) } });
-    api.emit("abierta", { id, evento: String(c.evento ?? "") }, { to: e });
+    api.emit("abierta", { id, evento: String(c.evento ?? ""), x: Number(c.x), z: Number(c.z) }, { to: e });
   });
 
   api.on("poner", (e, m) => {

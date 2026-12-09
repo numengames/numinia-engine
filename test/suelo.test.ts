@@ -47,7 +47,7 @@ test("sim: an order puts the avatar there, still; a replay with the same orders 
   const a = replay({ ...rec, orders }), b = replay({ ...rec, orders });
   assert.deepEqual(a, b);
   assert.notDeepEqual(a, replay(rec), "the orders change the run");
-  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0xa4cd99ce, "reference fingerprint (sim 3) unchanged");
+  assert.equal(replayFingerprint(referenceRecording(REFERENCE.seed, REFERENCE.ticks, REFERENCE.n)), 0x6b1ef57c, "reference fingerprint (sim 3) unchanged");
   assert.equal(ORDER_STRIDE, 6);
 });
 
@@ -60,9 +60,9 @@ test("instance: walking off the platform into the void brings you back to the la
   // run +x at full stick (6 m/s, sim 4): 0.3 m a tick.
   let seq = 0; const run = 2;
   const avanzar = (n: number, mx = 127) => { for (let i = 0; i < n; i++) { c.t.send(encodeInput(++seq & 0xffff, mx, 0, run), false); pump(1); } }; // J2: no input, no gravity
-  avanzar(18); // 5.4 m: still on the platform
+  avanzar(21); // 5.4 m (6 m/s, less the 0.9 m of getting up to speed, sim 5): still on the platform
   const antes = pos(inst, e); assert.ok(antes.y === 3 && antes.x > 5 && antes.x < 6, JSON.stringify(antes));
-  avanzar(5); // 1.5 m more: over the edge (6 m), in the air; the keeper saw the last spot on the floor at the latest half second
+  avanzar(5); // 1.5 m more (0.3 m a tick at full speed by now): over the edge (6 m), in the air; the keeper saw the last spot on the floor at the latest half second
   assert.ok(pos(inst, e).y < 3 && pos(inst, e).x > 6, JSON.stringify(pos(inst, e)));
   avanzar(50, 0); // stick released, 2.5 s: gravity takes you to the flat ground (0 m), under the minimum (1 m): the instance orders the return
   const despues = pos(inst, e);

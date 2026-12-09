@@ -35,7 +35,7 @@ const FIELDS: Fields = {
 
 type Case = { name: string; run: (b: Uint8Array) => unknown; seeds: Uint8Array[]; check?: (b: Uint8Array, out: unknown) => void };
 
-const snapHeader = (nLow: number, nHigh: number) => { const h = new Uint8Array(30); const dv = new DataView(h.buffer); h[0] = MSG.SNAPSHOT; dv.setUint16(26, nLow); dv.setUint16(28, nHigh); return h; };
+const snapHeader = (nLow: number, nHigh: number) => { const h = new Uint8Array(40); const dv = new DataView(h.buffer); h[0] = MSG.SNAPSHOT; dv.setUint16(26, nLow); dv.setUint16(28, nHigh); return h; };
 const cat = (...p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
 const fw = (type: number, idx: number, v: Record<string, unknown>) => encodeFeatureMessage(idx, FIELDS, v);
 const stateMsg = (pos: number, key: string, v?: Record<string, unknown>) => encodeState(pos, key, FIELDS, v);
@@ -50,7 +50,7 @@ const webp = (() => { const b = new Uint8Array(30); b.set(utf8.encode("RIFF")); 
 
 const CASES: Case[] = [
   { name: "decodeSnapshot", run: decodeSnapshot, seeds: [snapHeader(0, 0), snapHeader(3, 2), snapHeader(0xffff, 0xffff), cat(snapHeader(1, 0), new Uint8Array(40))],
-    check: (b, o) => { const s = o as ReturnType<typeof decodeSnapshot>; if (s) { assert.ok(s.others.length <= b.length / 6, "others bounded by input"); assert.ok(s.saltos.length <= SALTOS_MAX); } else assert.ok(b.length < 30); } },
+    check: (b, o) => { const s = o as ReturnType<typeof decodeSnapshot>; if (s) { assert.ok(s.others.length <= b.length / 6, "others bounded by input"); assert.ok(s.saltos.length <= SALTOS_MAX); } else assert.ok(b.length < 40); } },
   { name: "decodeInput", run: decodeInput, seeds: [encodeInput(1, 2, -3, 4), new Uint8Array(0), new Uint8Array([1])] },
   { name: "decodeWelcome", run: decodeWelcome, seeds: [encodeWelcome({ entity: 3, tick: 9, x: -5, z: 7, ref: { seed: 1, ticks: 2, n: 3, hash: 4 }, format: WIRE_FORMAT }), new Uint8Array(0)] },
   { name: "decodeTime", run: decodeTime, seeds: [encodePing(123456), new Uint8Array(0)] },
@@ -124,7 +124,7 @@ test("fuzz: caps hold on oversized and hostile inputs", () => {
   assert.equal(decodePase(cat(new Uint8Array([MSG.PASE]), new Uint8Array(PASE_MAX).fill(0x61))), null);
   assert.equal(decodeAceptar(cat(new Uint8Array([MSG.ACEPTAR]), new Uint8Array(WS_FRAME_MAX).fill(0x20))), null);
   assert.equal(decodeLeyendo(cat(new Uint8Array([MSG.LEYENDO]), new Uint8Array(3 * (LEYENDO_POR_MENSAJE + 1)))), null);
-  // a snapshot that claims 65,535 + 65,535 entities in 30 bytes yields none
+  // a snapshot that claims 65,535 + 65,535 entities in 40 bytes yields none
   assert.equal(decodeSnapshot(snapHeader(0xffff, 0xffff))!.others.length, 0);
   // deeply nested JSON must be refused, not blow the stack out of the decoder
   const deep = utf8.encode("[".repeat(100_000));

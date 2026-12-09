@@ -2,7 +2,8 @@
 // strip of tabs (role=tab, one selected, the panel named by it), a press and the arrow keys change tab, and every setting
 // the registry shows is reachable through the tabs; at 360 px there is no strip, each category is a heading that opens its
 // settings (one at a time, pressed again it folds), every setting is reachable through the headings, a search opens the
-// matches, and widening the window turns the sections back into tabs. No page errors. Screenshots into SHOTS (optional).
+// matches, and widening the window turns the sections back into tabs. Key settings show as rows of the keymap table in Controls
+// (wide window), not as setting rows. No page errors. Screenshots into SHOTS (optional).
 // Receives BASE. Prints JSON; exit 0 = right.
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync } from "node:fs";
@@ -25,7 +26,14 @@ const foto = async (p, nombre) => {
   await p.screenshot({ path: `${SHOTS}/${nombre}.png` });
 };
 /** The settings the registry shows (id list) and those on screen right now (visible rows of the window). */
-const registro = (p) => p.evaluate(() => globalThis.__numinia.ajustes.lista().filter((s) => s.visible).map((s) => s.id));
+// Keymap v1: the key rows (tipo «tecla») are not drawn as rows any more; Controls shows the keymap table instead (and a phone
+// shows no key list at all). So «every setting is reachable» covers the other types, and the key rows are checked on the table.
+const registro = (p) => p.evaluate(() => globalThis.__numinia.ajustes.lista().filter((s) => s.visible && s.tipo !== "tecla").map((s) => s.id));
+const FILA_TECLA = { "controles.teclaAjustes": "menu", "controles.teclaDensidad": "densidad" }; // setting → its action in the keymap table
+const teclasEnTabla = (p) => p.evaluate((m) => {
+  const ids = globalThis.__numinia.ajustes.lista().filter((s) => s.visible && s.tipo === "tecla").map((s) => s.id);
+  return ids.map((id) => { const f = document.querySelector(`#ajustes .controles-tabla tr[data-accion="${m[id]}"]`); return { id, accion: m[id] ?? null, fila: !!f && f.getClientRects().length > 0, defecto: f?.querySelector("td.defecto")?.textContent?.trim() ?? "" }; });
+}, FILA_TECLA);
 const enPantalla = (p) => p.evaluate(() => [...document.querySelectorAll("#ajustes-grupos .ajuste:not(.info)")].filter((f) => f.getClientRects().length > 0).map((f) => f.dataset.id));
 const seleccionada = (p) => p.evaluate(() => document.querySelector('#ajustes nav [role="tab"][aria-selected="true"]')?.dataset.cat ?? null);
 const pestanas = (p) => p.evaluate(() => [...document.querySelectorAll('#ajustes nav [role="tab"]')].filter((b) => b.getClientRects().length > 0).map((b) => b.dataset.cat));
@@ -56,6 +64,8 @@ try {
   }
   r.ancho.porPestana = porPestana;
   r.ancho.perdidos = todos.filter((i) => !alcanzados.has(i));
+  await p.click('#ajustes nav [role="tab"][data-cat="controles"]');
+  r.ancho.teclas = await teclasEnTabla(p); // every key setting is a row of the keymap table, with its key
   // a press changes tab: Sonido shows its settings and hides Gráficos'
   await p.click('#ajustes nav [role="tab"][data-cat="graficos"]');
   const graf = await enPantalla(p);
@@ -139,7 +149,7 @@ await browser.close();
 const a = r.ancho ?? {}, m = r.movil ?? {};
 r.ok = !r.fallo && r.errors.length === 0
   && a.modo === "pestanas" && a.pestanas?.length >= 5 && a.seleccionada && a.cabecerasVisibles === 0 && a.tablist === true
-  && a.panel?.role === "tabpanel" && a.panel.esLaSeleccionada && a.panel.tabsSeleccionadas === 1 && !r.noCambia && a.perdidos?.length === 0
+  && a.panel?.role === "tabpanel" && a.panel.esLaSeleccionada && a.panel.tabsSeleccionadas === 1 && !r.noCambia && a.perdidos?.length === 0 && a.teclas?.length > 0 && a.teclas.every((t) => t.fila && t.defecto.length > 0)
   && r.cambiaDePestana?.sinMezcla === true
   && r.flechas?.seleccionada === r.flechas?.esperada && r.flechas.enfocada === r.flechas.esperada && r.flechas.fin && r.flechas.vuelta && r.flechas.tabindex === 1
   && r.busquedaAncha?.ids > 0 && r.busquedaAncha.seleccionadas === 0

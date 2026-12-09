@@ -12,7 +12,7 @@ import { MARCA_IA } from "../../instance/src/identidad.ts";
 import { BTN_RUN, STICK_MAX } from "../../sim/src/index.ts";
 
 export const LLEGADO_M = 0.6;   // a walk ends this close to its point
-export const CORRER_M = 12;     // farther than this it runs (8 m/s instead of 4)
+export const CORRER_M = 12;     // farther than this it runs (6 m/s instead of 2)
 export const OIR_MAX = 16;      // what it heard, kept for its senses (the newest last)
 export const MIRAR_TICKS = 10;  // standing with someone: its heading towards them is worked out twice a second
 

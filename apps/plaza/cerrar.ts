@@ -1,15 +1,13 @@
-// ONE close control for every panel, card and dialog of the page (Pablo, 2026-11-11: «que salga una X con el Close …
-// siempre sea igual»): an X icon, the word «Close» and, on a keyboard device, a small «Esc» key cap. No «Close (J)» or
-// «Close (Esc)» variants: Escape is taken for granted, and a panel's own letter still works (it stays in aria-keyshortcuts).
+// ONE close control for every panel, card and dialog of the page, the same everywhere: only an X (since 2026-12-05; it was
+// X + «Close» + an «Esc» key cap). The word «Close» stays as its accessible name and its tooltip, so screen readers and
+// agents still read «Close». Escape is taken for granted, and a panel's own letter still works (it stays in aria-keyshortcuts).
 //
 //   pintarCerrar(boton, { tecla? })   paints an existing <button> (its classes and listeners stay) as THE close control
 //   botonCerrar(doc?, tecla?)         a new <button type=button class="cerrar cierre"> already painted
 //   hayAlgoAbierto(fuera?)            some closable thing is on screen (an open <dialog>, a visible close control, the
 //                                     conversation's «Goodbye», an open menu): Escape belongs to it, not to build mode
 import { icono } from "./iconos.ts";
-import { perfil } from "./perfil-aparato.ts";
 import { alCambiarIdioma, tx } from "../../packages/feature/src/idioma.ts";
-import { esMovil } from "../../packages/client/src/movil.ts"; // a phone names no key
 
 void import("./cerrar-estilo.ts").catch(() => null); // the look (cerrar.css) is a side chunk; under node there is no CSS and it does not matter
 
@@ -21,9 +19,7 @@ export function pintarCerrar<B extends HTMLElement>(b: B, o: { tecla?: string | 
     const t = rotuloCerrar(), k = typeof o.tecla === "function" ? o.tecla() : o.tecla, teclas = k ? `${k} Escape` : "Escape";
     try {
       b.classList.add("cierre");
-      let movil = false;
-      try { movil = esMovil(perfil().clase); } catch { /* no device profile (tests) */ }
-      b.innerHTML = `${icono("x", 16)}<span class="cierre-texto">${t}</span>${movil ? "" : "<kbd class=\"cierre-tecla\" aria-hidden=\"true\">Esc</kbd>"}`;
+      b.innerHTML = icono("x", 18); // our own fixed SVG, no outside text
       b.setAttribute("aria-label", t);
       b.setAttribute("aria-keyshortcuts", teclas);
       b.title = t;

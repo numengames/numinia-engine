@@ -4,6 +4,7 @@
 // page — this one too — gets the new state, so the title in the tab changes for everybody at once (`ponerTitulo`). No Three.js here.
 import type { Ajustes } from "../../features/ficha-mundo/client.ts";
 import { tx, ligar, alCambiarIdioma } from "../../packages/feature/src/idioma.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 
 type Res = { ok: true } | { ok: false; why: string };
 export type ControlAjustes = {
@@ -81,7 +82,6 @@ export function montarFichaMundo(o: OpcionesFichaMundo): { raiz: HTMLElement; re
     setTimeout(() => clearInterval(t), 5000);
   });
   o.ajustes.alCambiar(() => refrescar()); alCambiarIdioma(() => { const a = o.ajustes.actual(); if (a) rellenar(a); });
-  const t0 = setInterval(refrescar, 1000); // «puede» arrives as an event, not as state: re-read it while the page is open
-  if (typeof t0 === "object" && "unref" in t0) (t0 as { unref(): void }).unref();
+  cadaVisible(refrescar, 1000); // «puede» arrives as an event, not as state: re-read it while the page is open
   return { raiz, refrescar };
 }

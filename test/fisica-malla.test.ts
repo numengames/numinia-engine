@@ -43,7 +43,7 @@ test("M6 h5: a 20° ramp is walkable, not a wall (climbed gradually, below the f
   setMesh(s, buildBvh(new Int32Array([...floor(0), ...ramp(2, 8, 8 * Math.tan(Math.PI * 20 / 180))])));
   const e = spawnAvatar(s, 0);
   setBody(s, e, { x: 0, y: 0, z: 0, vy: 0, air: 0, buf: 0 });
-  for (let i = 0; i < 45; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (3 m/s) onto the ramp, short of its top (x=10)
+  for (let i = 0; i < 84; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (1.6 m/s) onto the ramp, short of its top (x=10)
   const b = getBody(s, e);
   assert.ok(b.x > fx(4) && b.x < fx(10), `not on the ramp: x=${b.x / FX_ONE}`);
   assert.ok(b.y > fx(0.5), `did not rise with the ramp: x=${b.x / FX_ONE} y=${b.y / FX_ONE}`);
@@ -87,7 +87,7 @@ test("M6 h7: STEP_UP/SNAP_DOWN over a mesh (h3-4) still hold once walls exist in
   assert.ok(STEP_UP >= fx(0.25));
   const e = spawnAvatar(s, 0);
   setBody(s, e, { x: fx(-2), y: 0, z: 0, vy: 0, air: 0, buf: 0 });
-  for (let i = 0; i < 18; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (3 m/s) onto the step (it spans x -1..1), short of its far edge
+  for (let i = 0; i < 34; i++) step(s, new Int32Array([e, 127, 0, 0])); // walk east (1.6 m/s) onto the step (it spans x -1..1), short of its far edge
   const b = getBody(s, e);
   assert.ok(b.x > fx(0.5) && b.y === fx(0.25), `did not climb the step with a wall elsewhere: x=${b.x / FX_ONE} y=${b.y / FX_ONE}`);
 });

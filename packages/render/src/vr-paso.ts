@@ -10,7 +10,7 @@ export const VELOCIDAD_MAX = 2;
 /** The setting's bottom (comfort). */
 export const VELOCIDAD_MIN = 0.4;
 /** The house walking and running pace of the sim (packages/sim/src/index.ts SPEED, RUN_SPEED), m/s: test/vr-velocidad.test.ts keeps them equal. */
-export const ANDAR_MS = 3, CORRER_MS = 6;
+export const ANDAR_MS = 2, CORRER_MS = 6;
 /** VR's own pace at 100 % and at the stick's edge, m/s: a human walk and a light run (comfort; the headset's pace since J3). */
 export const ANDAR_VR = 1.5, CORRER_VR = 4;
 /** The stick's push (after the setting up to 100 %) from which it runs: most of the throw walks, only the very end runs. */

@@ -47,6 +47,19 @@ function hash(i: number, j: number, s: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/**
+ * QA Pico 2026-12-01 (punto 3): the height of the DRAWN ground at (x, z) — the fill's triangles, interpolated with the same diagonal rule, so a
+ * standing avatar (and the VR rig) can be put on what the eye sees instead of on the finer collision mesh it walks on (4 m cells against 6.25–20 m
+ * here: on tier B the drawing rises up to ~0.7 m over the feet at the foot of a slope). Points outside the square take the nearest edge cell.
+ */
+export function alturaDibujada(m: Malla, x: number, z: number): number {
+  const { n, nv } = m, mitad = LADO_MUNDO / 2, paso = LADO_MUNDO / n, P = m.posicion;
+  const fi = Math.min(n - 1e-6, Math.max(0, (x + mitad) / paso)), fj = Math.min(n - 1e-6, Math.max(0, (z + mitad) / paso)), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+  const k = j * nv + i, a = P[k * 3 + 1], b = P[(k + 1) * 3 + 1], c = P[(k + nv) * 3 + 1], d = P[(k + nv + 1) * 3 + 1];
+  if ((i + j) & 1) return u + v <= 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d); // triangles a-c-b, b-c-d (indiceRelleno)
+  return u <= v ? a + v * (c - a) + u * (d - c) : a + u * (b - a) + v * (d - b);                                     // triangles a-c-d, a-d-b
+}
+
 /** The mesh of a seed on a tier. Pure; a few ms. */
 export function construirMalla(semilla: SemillaBase, nivel: Nivel): Malla {
   const n = CELDAS_POR_NIVEL[nivel], nv = n + 1, mitad = LADO_MUNDO / 2, paso = LADO_MUNDO / n;

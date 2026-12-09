@@ -7,7 +7,7 @@ import { teclas } from "./teclas.ts";
 import { alCambiarIdioma, idiomaActivo } from "../../packages/feature/src/idioma.ts";
 
 // Keymap v1: the key a tooltip names is the one in effect (Yours if set, else the Default), and the tooltips follow a change at once.
-const ACCION_DE_SECCION: Record<string, string> = { tu: "ficha", gente: "gente", bolsa: "bolsa", misiones: "misiones", mapa: "mapa", construir: "construir", ajustes: "menu", micro: "microfono", foto: "camara", camara: "camara", grabar: "grabar", avisos: "avisos", menu: "menu", teclas: "ayuda", interactuar: "usar" };
+const ACCION_DE_SECCION: Record<string, string> = { tu: "ficha", gente: "gente", bolsa: "bolsa", misiones: "misiones", mapa: "mapa", construir: "construir", ajustes: "menu", micro: "microfono", foto: "camara", camara: "camara", grabar: "grabar", avisos: "avisos", cercanos: "cercanos", menu: "menu", teclas: "ayuda", interactuar: "usar" };
 fijarTeclaEfectiva((id) => (ACCION_DE_SECCION[id] ? teclas.etiqueta(ACCION_DE_SECCION[id]) : undefined));
 fijarIdiomaEfectivo(idiomaActivo); // the bar speaks the language in effect (stored choice > the world's > the browser's > English)
 const rotulados = new Map<HTMLElement, { id: string; o: { visible?: boolean; px?: number; extra?: string } }>();

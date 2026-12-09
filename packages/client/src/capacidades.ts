@@ -130,6 +130,10 @@ const TABLA_CAPACIDADES: Record<string, [string, string]> = {
     "Development page (vite dev) or opened with ?debug: shows the development settings.",
     "Página de desarrollo (vite dev) o abierta con ?debug: enseña los ajustes de desarrollo.",
   ),
+  qaPermitida: T(
+    "The server allows QA mode (its /status says qa: true): the «QA mode» setting is listed and ?qa= is read (QA1).",
+    "El servidor permite el modo QA (su /status dice qa: true): el ajuste «Modo QA» aparece y se lee ?qa= (QA1).",
+  ),
   debug: T(
     "The page was opened with ?debug (whoever develops): on desktop it shows the stats by default (U23).",
     "La página se abrió con ?debug (quien desarrolla): en escritorio enseña las estadísticas por defecto (U23).",
@@ -196,7 +200,7 @@ export function leerNavegador(env: Entorno = globalThis as unknown as Entorno): 
     bateriaApi: typeof nav.getBattery === "function", ahorroDatos: !!nav.connection?.saveData,
     dpr: Number(env.devicePixelRatio) || 1, maxTextura: 0, pantallaCompleta: !!env.document?.fullscreenEnabled,
     vibracion: typeof nav.vibrate === "function", voz: !!env.speechSynthesis, webTransport: typeof env.WebTransport === "function",
-    debug: hayDebug(env.location?.search),
+    debug: hayDebug(env.location?.search), qaPermitida: false, // QA1: the page sets it when /status says so
   };
   c.movil = esMovil(c);
   c.nivel = nivelAparato(c);

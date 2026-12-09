@@ -8,7 +8,7 @@
 // a pinned hole too: it stays where it is, only its picture changes.
 import { serverPart, transformarPuntos } from "../../packages/feature/src/index.ts";
 import type { Msg } from "../../packages/feature/src/index.ts";
-import { objetos, PASO, OBJETOS_MAX, DESHACER_MAX, TRAZOS, TIPOS, EXTENSIONES, HUECO_MIN_M, HUECO_PX_MAX, ESCALA_MIN, encajar, colisionDe, motivoEnlace } from "./feature.ts";
+import { objetos, PASO, OBJETOS_MAX, SOLIDOS_TOPE, DESHACER_MAX, TRAZOS, TIPOS, EXTENSIONES, HUECO_MIN_M, HUECO_PX_MAX, ESCALA_MIN, encajar, colisionDe, motivoEnlace } from "./feature.ts";
 import type { Tipo, Colision } from "./feature.ts";
 import { IDIOMA_OBJETOS, textoObjetos } from "./textos.ts";
 import biblioteca from "./biblioteca.json" with { type: "json" };
@@ -129,6 +129,13 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     return o.solido && c ? { ...o, ...cajaEnMundo(o, c) } : o;
   };
   const caben = (from: number) => api.state.keys().length < OBJETOS_MAX || rechazar(from, tx("zona_llena", { max: OBJETOS_MAX }));
+  /** SOL1: a change that leaves more solid things than the simulation honours is NOT refused (the thing lands, as always) but the builder is told:
+   * the ones beyond SOLIDOS_TOPE (in key order) stop nobody. Counts the same way the simulation does (a box with width and depth). */
+  const avisarSolidos = (from: number) => {
+    let n = 0;
+    for (const k of api.state.keys()) { const o = api.state.get(k); if (o && o.solido === true && Number(o.bx1) > Number(o.bx0) && Number(o.bz1) > Number(o.bz0)) n++; }
+    if (n > SOLIDOS_TOPE) api.emit("aviso", { motivo: tx("solidos_tope", { n: n - SOLIDOS_TOPE, max: SOLIDOS_TOPE }) }, { to: from });
+  };
   /** J18b story 6: the brush's caps, decided here (a page that skips its own checks gets nowhere). A stroke costs `points × 16` triangles; one person
    * holds at most TRAZOS.porConstructor live strokes (counted by who signed them, so deleting or undoing one gives the place back), and the whole world
    * at most TRAZOS.triangulosMundo. A stroke whose file is gone counts as a full one. `modelo` is the sha256 of the .trazo being placed or copied. */
@@ -306,6 +313,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     firmar(from, id);
     apuntar(from, { id, antes: null });
     hecho(from, id, "duplicar");
+    if (o.solido === true) avisarSolidos(from);
   });
 
   // H8 (R-1): «restaurar el mundo» — everything built goes, and what the world is born with (`alRestaurar`: the espacio base's logo and moñoni) is planted again.
@@ -382,6 +390,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     const n = { ...o, oculto: m.oculto === true, volumen: q(Math.max(0, Math.min(1, Number(m.volumen))), 0.01), solido, colision, alcance, grupo, radio: q(Math.max(0.5, Math.min(200, Number(m.radio) || 8)), 0.1), enlace };
     api.state.set(id, solido ? conCaja(id, n) : { ...n, bx0: 0, by0: 0, bz0: 0, bx1: 0, by1: 0, bz1: 0 });
     hecho(from, id, "ajustar", { oculto: n.oculto });
+    if (solido) avisarSolidos(from);
   });
 
   // ---- U12: holes ----

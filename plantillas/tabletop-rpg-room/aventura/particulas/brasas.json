@@ -1,0 +1,20 @@
+{
+  "formato": "particulas@1",
+  "id": "brasas",
+  "nombre": "Embers",
+  "forma": "cono",
+  "radio": 0.3,
+  "ritmo": 14,
+  "vida": [1.2, 2.4],
+  "velocidad": [0, 1.1, 0],
+  "dispersion": 0.5,
+  "tamano": [[0, 1], [1, 0.2]],
+  "tamanoMax": 0.06,
+  "giro": [0, 0],
+  "color": [[0, 1, 0.8, 0.4], [1, 0.9, 0.25, 0.08]],
+  "alfa": [[0, 1], [0.7, 0.8], [1, 0]],
+  "mezcla": "aditiva",
+  "gravedad": -0.2,
+  "viento": 0.5,
+  "vagar": 0.6
+}

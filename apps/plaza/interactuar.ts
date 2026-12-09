@@ -28,6 +28,7 @@ import { escribiendo } from "./escribiendo.ts";
 import { esTactil, perfil } from "./perfil-aparato.ts"; // U25: touch controls or not, one answer for the whole page
 import { glifoDe, promptVisible } from "../../packages/client/src/movil.ts"; // U24: the glyph each device names (touch: none)
 import { tx, idiomaActivo } from "../../packages/feature/src/idioma.ts";
+import { cadaVisible } from "../../packages/client/src/cada-visible.ts"; // principle 2: no repaint wake-ups while the page is hidden
 export { escribiendo };
 /** Building: the build panel is open or the camera is in build mode (there clicks select things and digits are tools). */
 export const construyendo = (view: Vista): boolean => !(document.getElementById("panel-construir")?.hidden ?? true) || view.cam?.modo?.() === "construir";
@@ -79,7 +80,7 @@ export function montarInteraccion(o: {
     o.boton.hidden = !c;
     if (c) pieza?.pintar(promptVisible(c.prompt), glifoDe(perfil().clase, "interactuar"));
   };
-  setInterval(mirar, 200);
+  cadaVisible(mirar, 200);
   addEventListener("keydown", (e) => {
     if (!teclas.es(e, "usar") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e) || !libre()) return;
     mirar();

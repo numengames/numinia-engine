@@ -11,12 +11,14 @@ export const MAX_REPORTS_PER_SESSION = 600;    // a 10 s pulse for ~90 min, plus
 export const MAX_ERRORS_WRITTEN = 10;          // per session
 export const MAX_DAY_BYTES = 50 * 1024 * 1024; // one day's file stops growing past this
 export const TEXT_MAX = 160;
+export const TEXTO_LARGO_MAX = 800;           // QA gap 4: the stack and the long messages of the page's full console mode (`?qa=consola`); new lines are kept
+export const MAX_CONSOLA_QA = 50;              // per session and per kind (`error`, `aviso`), only for reports that say `completo: true`: apart from the 10 errors above
 export const MAX_ACCIONES_PER_SESSION = 200;   // per session, apart from the reports above: a dice-happy player must not push out the pulses
 /** The actions a page may log (kind `accion`): ids only, never free text. A new action is added here AND in apps/plaza/acciones-informe.ts. */
 export const ACCIONES = ["dados", "foto", "soltar", "salto-manos", "cuerpo-vr", "velocidad-vr"] as const;
 export const CONTEO_MAX = 1_000_000;
 
-type Kind = "texto" | "numero" | "bool" | "conteo"; // conteo: a whole number, 0..CONTEO_MAX
+type Kind = "texto" | "textoLargo" | "numero" | "bool" | "conteo"; // conteo: a whole number, 0..CONTEO_MAX; textoLargo: up to TEXTO_LARGO_MAX characters, new lines kept
 export type Shape = { [key: string]: Kind | Shape };
 export type Rec = Record<string, unknown>;
 
@@ -33,6 +35,7 @@ export const SHAPES: Record<string, Shape> = {
     bateria: BATERIA, preferencias: { menosMovimiento: "bool", masContraste: "bool", oscuro: "bool" }, idioma: "texto",
     tiempos: { bienvenidaMs: "numero", primerCuadroMs: "numero", huellaMs: "numero" }, huellaIgual: "bool",
     origen: "texto", motorPagina: "texto",
+    qa: "texto", // QA1: the lenses a QA session looks through («movimiento,graficos»); only present in a QA session on a server that allows QA
   },
   /** once, when the loading screen leaves: when, how many pieces of the world within view there were, how many were still not ready, and whether the cap forced it (C) */
   carga: { ocultaMs: "numero", msDesdeWelcome: "numero", piezas: "conteo", pendientes: "conteo", tope: "bool" },
@@ -45,17 +48,22 @@ export const SHAPES: Record<string, Shape> = {
     largos: "conteo", congelado: { n: "conteo", ms: "numero", peor: "numero" }, dc: P2, kTri: P2,
     programas: "conteo", programasNuevos: "conteo", compilesTardios: "conteo", cambiosRes: "conteo", ratio: "numero",
     loaf: { n: "conteo", bloqMs: "numero", peorMs: "numero" },
+    qa: "texto", // QA1: same mark as in `entrada`
   },
   /** something the player did that nothing else leaves a trace of (`que` is one of ACCIONES; `detalle` a short fixed word like «2d6» or «caña»,
    *  `valor` a number such as a speed in %, `activo` an on/off; never names, texts or places) */
   accion: { que: "texto", detalle: "texto", valor: "numero", activo: "bool" },
   /** entering or leaving VR/AR, or failing to */
   xr: { modo: "texto", accion: "texto", detalle: "texto" },
-  /** an uncaught error in the page */
-  error: { mensaje: "texto", donde: "texto" },
+  /** an uncaught error in the page. QA gap 4 (all optional; an old page sends none of them): in full mode (`?qa=consola`) the message and place are
+   *  longer, `pila` is the stack (first lines) and `completo` says so, which gives the report its own budget (MAX_CONSOLA_QA) */
+  error: { mensaje: "textoLargo", donde: "textoLargo", pila: "textoLargo", completo: "bool" },
+  /** a `console.warn` of the page, full mode only (`?qa=consola`); same fields as `error` */
+  aviso: { mensaje: "textoLargo", donde: "textoLargo", pila: "textoLargo", completo: "bool" },
 };
 
 const CONTROL = /[\u0000-\u001f\u007f]/g;
+const CONTROL_SIN_SALTO = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
 /** Keep only the keys of `shape` with the right type; texts cut to TEXT_MAX, numbers finite and rounded. */
 export function limpiar(shape: Shape, raw: unknown): Rec {
   const out: Rec = {};
@@ -65,6 +73,7 @@ export function limpiar(shape: Shape, raw: unknown): Rec {
     if (v === undefined || v === null) continue;
     if (typeof kind === "object") { const o = limpiar(kind, v); if (Object.keys(o).length) out[k] = o; }
     else if (kind === "texto" && typeof v === "string") { const t = v.replace(CONTROL, " ").trim().slice(0, TEXT_MAX); if (t) out[k] = t; }
+    else if (kind === "textoLargo" && typeof v === "string") { const t = v.replace(CONTROL_SIN_SALTO, " ").trim().slice(0, TEXTO_LARGO_MAX); if (t) out[k] = t; }
     else if (kind === "numero" && typeof v === "number" && Number.isFinite(v)) out[k] = Math.round(Math.max(-1e7, Math.min(1e7, v)) * 100) / 100;
     else if (kind === "bool" && typeof v === "boolean") out[k] = v;
     else if (kind === "conteo" && typeof v === "number" && Number.isInteger(v) && v >= 0) out[k] = Math.min(v, CONTEO_MAX);
@@ -82,7 +91,7 @@ function sumar(t: Totales, p: Rec): void {
   t.largos += n(p.largos); t.cambiosRes += n(p.cambiosRes); t.loaf += n((p.loaf as Rec | undefined)?.n); t.programasMax = Math.max(t.programasMax, n(p.programas));
 }
 
-type Viva = { id: string; inicio: number; informes: number; acciones: number; errores: number; entrada?: Rec; pulso?: Rec; xr: string[]; totales: Totales };
+type Viva = { id: string; inicio: number; informes: number; acciones: number; errores: number; consolaQA: { error: number; aviso: number }; entrada?: Rec; pulso?: Rec; xr: string[]; totales: Totales };
 export type SesionesOpts = { dir: string | null; log?: (line: string) => void; now?: () => number };
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -97,6 +106,7 @@ export class Sesiones {
   private hoy = "";
   private writing: Promise<void> = Promise.resolve();
   private warned = false;
+  private readonly clasesRechazadas = new Set<string>(); // each unknown report kind is said once (never a log line per report)
 
   constructor(o: SesionesOpts) {
     this.dir = o.dir; this.log = o.log ?? (() => {}); this.now = o.now ?? Date.now;
@@ -105,7 +115,7 @@ export class Sesiones {
   /** A connection opened (call right after the instance spawns its avatar). */
   abrir(entity: number): void {
     const t = this.now();
-    this.vivas.set(entity, { id: `s${t.toString(36)}${entity.toString(36)}`, inicio: t, informes: 0, acciones: 0, errores: 0, xr: [], totales: totalesVacios() });
+    this.vivas.set(entity, { id: `s${t.toString(36)}${entity.toString(36)}`, inicio: t, informes: 0, acciones: 0, errores: 0, consolaQA: { error: 0, aviso: 0 }, xr: [], totales: totalesVacios() });
   }
 
   /** A REPORT from that connection. Returns false when it is dropped (unknown kind, too many, second `entrada`). */
@@ -120,7 +130,19 @@ export class Sesiones {
       this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k, ...datos });
       return true;
     }
-    if (!v || !shape || v.informes >= MAX_REPORTS_PER_SESSION || (k === "entrada" && v.entrada)) { this.stats.descartados++; return false; }
+    if (v && !shape && this.clasesRechazadas.size < 8 && !this.clasesRechazadas.has(k.slice(0, 32))) { // say what is allowed, once
+      this.clasesRechazadas.add(k.slice(0, 32));
+      this.log(`[sesiones] informe de clase «${k.replace(CONTROL, " ").slice(0, 32)}» rechazado: las clases que acepto son ${Object.keys(SHAPES).join(", ")}`);
+    }
+    if (v && shape && (k === "error" || k === "aviso") && raw.completo === true) { // full console mode: its own budget
+      const kk = k as "error" | "aviso";
+      if (v.consolaQA[kk] >= MAX_CONSOLA_QA || v.informes >= MAX_REPORTS_PER_SESSION) { this.stats.descartados++; return false; }
+      if (v.informes === 0) this.stats.sesionesConInforme++;
+      v.consolaQA[kk]++; v.informes++; this.stats.informes++;
+      this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k, ...limpiar(shape, raw) });
+      return true;
+    }
+    if (!v || !shape || k === "aviso" /* only in full mode, above */ || v.informes >= MAX_REPORTS_PER_SESSION || (k === "entrada" && v.entrada)) { this.stats.descartados++; return false; }
     const datos = limpiar(shape, raw);
     if (v.informes === 0) this.stats.sesionesConInforme++;
     v.informes++; this.stats.informes++;
@@ -138,7 +160,7 @@ export class Sesiones {
     if (!v) return;
     this.vivas.delete(entity);
     if (v.informes === 0) return;
-    this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k: "sale", duracionS: Math.round((this.now() - v.inicio) / 1000), informes: v.informes, ...(v.acciones ? { acciones: v.acciones } : {}), errores: v.errores, xr: v.xr, ...(v.totales.pulsos ? { cliente: { ...v.totales } } : {}), ...servidor });
+    this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k: "sale", duracionS: Math.round((this.now() - v.inicio) / 1000), informes: v.informes, ...(v.acciones ? { acciones: v.acciones } : {}), errores: v.errores + v.consolaQA.error, xr: v.xr, ...(v.totales.pulsos ? { cliente: { ...v.totales } } : {}), ...servidor });
   }
 
   /** Who is connected now and what they last said (GET /sesiones). */

@@ -78,11 +78,23 @@ export const crearDerribado = (opts: Opciones | null = null, io?: EntornoMundo) 
   };
   const soltar = (e: number) => { caidos.delete(e); api.state.delete(clave(e)); };
 
+  /** The downed person nearest to `e` within reach, as their card key ("" when none). Entities in ascending order, so a tie is always the same. */
+  const masCercano = (e: number): string => {
+    const yo = api.position(e);
+    if (!yo || caidos.size === 0) return "";
+    let mejor = "", d2 = Infinity;
+    for (const q of [...caidos.keys()].sort((a, b) => a - b)) {
+      const c = caidos.get(q)!, d = (c.x - yo.x) ** 2 + (c.z - yo.z) ** 2;
+      if (q !== e && d < d2 && api.within(e, clave(q))) { mejor = clave(q); d2 = d; }
+    }
+    return mejor;
+  };
   const levantar = (e: number, k: string) => {
     if (!encendido) return rechazar(e, "El estado derribado está apagado en este mundo.");
     if (caidos.has(e)) return rechazar(e, "Estás derribado: espera a que te levanten, pide ayuda o vuelve al punto de reaparición.");
+    if (k === "") k = masCercano(e);                                  // the button asks without a name: whoever is nearest in reach
     const m = /^d:(\d{1,5})$/.exec(k), q = m ? Number(m[1]) : -1, c = caidos.get(q);
-    if (!c) return rechazar(e, "Ahí no hay nadie derribado.");
+    if (!c) return rechazar(e, k === "" ? "No hay nadie derribado a tu alcance." : "Ahí no hay nadie derribado.");
     if (q === e) return rechazar(e, "No puedes levantarte a ti mismo.");
     if (!api.within(e, k)) return rechazar(e, `Acércate a ${c.nombre} para levantarle.`);
     if (api.leyendoNormas(e)) return rechazar(e, "Primero acepta las normas del mundo.");
@@ -121,13 +133,18 @@ export const crearDerribado = (opts: Opciones | null = null, io?: EntornoMundo) 
     if (fallo && fallo !== "sin carpeta") return rechazar(e, fallo);
     if (fallo === "sin carpeta") api.store.set("estado", { activa });
     encendido = activa;
+    api.emit("encendido", { activa }, "all");
     if (!activa) for (const [q, c] of [...caidos]) { soltar(q); api.emit("levanta", { quien: q, por: q }, cerca(c)); }   // off: everybody stands where they are
     api.log(`[derribado] ${nombreDe(e)} ${activa ? "enciende" : "apaga"} el estado derribado`);
   });
   vigilarPermiso(api);
+  api.onJoin((e) => { api.emit("encendido", { activa: encendido }, { to: e }); });
 
   // lucha tells us who fell (its `jugadorCaido` carries `quien`); a world without lucha never calls derribar
   api.listen("lucha", "jugadorCaido", (m) => { derribar(Number(m.quien)); return true; });
+  // Y45b: a person struck to Aletargado in PVP (the top rung of lucha's Estado ladder) is the same fall; lucha hears our `cae` and
+  // lets the ladder go until we lift or reappear them
+  api.listen("lucha", "aletargado", (m) => { derribar(Number(m.quien)); return true; });
   api.onLeave((e) => { if (caidos.has(e)) soltar(e); });
   api.onTick((t) => {
     if (caidos.size === 0) return;

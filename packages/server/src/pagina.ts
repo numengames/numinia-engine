@@ -108,9 +108,11 @@ export class Pagina {
     if (esHtml && (titulo || imagen || carga)) {
       const crudo = readFileSync(f, "utf8"), conNombre = titulo ? conTitulo(crudo, titulo) : crudo;
       const conImagen = imagen ? conCara(conNombre, { titulo, imagen }) : conNombre;
-      html = carga ? conCarga(conImagen, carga) : conImagen;
+      // the twin loading screen: the name always, the cover only where the world has no loading picture of its own (that one wins)
+      const gemela = conGemela(conImagen, { nombre: titulo, portada: carga ? null : portada });
+      html = carga ? conCarga(gemela, carga) : gemela;
     }
-    const marca = html ? `-${createHash("sha256").update(`${this.titulo ?? ""}\n${imagen ?? ""}\n${carga?.url ?? ""}\n${carga?.credito ?? ""}`).digest("hex").slice(0, 8)}` : "";
+    const marca = html ? `-${createHash("sha256").update(`${this.titulo ?? ""}\n${imagen ?? ""}\n${portada ?? ""}\n${carga?.url ?? ""}\n${carga?.credito ?? ""}`).digest("hex").slice(0, 8)}` : "";
     const etag = this.etagDe(f, st, marca), ext = extname(f).toLowerCase();
     const comprimible = COMPRIMIR.has(ext) && st.size >= MIN_COMPRIMIR;
     const cabeceras: Record<string, string> = {
@@ -189,4 +191,24 @@ export function conCarga(html: string, c: { url: string; credito?: string }): st
     ...(credito ? [`#carga:not(.eb)::after{content:"${credito}";position:absolute;left:0;right:0;bottom:2vh;text-align:center;font:11px/1 system-ui,sans-serif;color:#9a9a9a}`] : []),
   ].join("");
   return html.replace(/<\/head>/i, () => `  <link rel="preload" as="image" href="${c.url}" />\n  <style id="carga-mundo">${css}</style>\n</head>`);
+}
+
+/** A cover URL the loading screen may paint: a path of this server (`/a/…`, not `//host`) or an https URL, with only characters
+ * that are safe inside a CSS url("…") and an HTML attribute (no quote, bracket, backslash, space, control or `<`). */
+export function portadaSegura(u: unknown): string | null {
+  if (typeof u !== "string" || u.length > 600) return null;
+  if (/^\/(?!\/)[A-Za-z0-9._~\-\/%]+$/.test(u) || /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/[A-Za-z0-9._~\-\/%?=&+,:@]*$/.test(u)) return u;
+  return null;
+}
+
+/** The twin loading screen, in the first paint (before any script): the world's name (HTML-escaped) into `.c-nombre` and its
+ * cover behind the moon as the image of `.c-fondo` (a preload plus one <style> before </head>). No name = the line stays empty
+ * (and is hidden by the page's CSS); no cover, or one that is not a safe URL = the plain colour. A page without the loading
+ * screen is left as it is. */
+export function conGemela(html: string, c: { nombre: string | null; portada: string | null }): string {
+  if (!html.includes('id="carga"')) return html;
+  const nombre = (c.nombre ?? "").trim().slice(0, 200), portada = portadaSegura(c.portada);
+  let r = nombre ? html.replace(/<p class="c-nombre"><\/p>/, () => `<p class="c-nombre">${escapar(nombre)}</p>`) : html;
+  if (portada && /<\/head>/i.test(r)) r = r.replace(/<\/head>/i, () => `  <link rel="preload" as="image" href="${escapar(portada)}" />\n  <style id="carga-gemela">#carga .c-fondo{background-image:url("${portada}")}</style>\n</head>`);
+  return r;
 }

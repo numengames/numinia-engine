@@ -47,7 +47,7 @@ export const crearPuertas = (opts: { puertas?: Puerta[] } = {}) => serverPart(pu
     api.state.set(id, { ...v, abierta, aviso: abierta ? "cerrar" : "abrir" }, { at: { x: p.x, z: p.z } });
     if (abierta && p.cierraEn) cierres.set(id, api.tick() + p.cierraEn * TICK_HZ); else cierres.delete(id);
     const texto = cortar(`${por} ${abierta ? "abre" : "cierra"} ${p.nombre}`, 120);
-    api.emit("cambio", { quien, puerta: id, nombre: p.nombre, abierta, texto }, { near: { x: p.x, z: p.z }, radius: CERCA_M });
+    api.emit("cambio", { quien, puerta: id, nombre: p.nombre, abierta, texto, x: p.x, z: p.z }, { near: { x: p.x, z: p.z }, radius: CERCA_M });
     api.log(`[puertas] ${texto}`);
     return abierta;
   };

@@ -1,0 +1,9 @@
+{
+  "formato": "ficha@1",
+  "nombre": "Campo de pruebas",
+  "version": "1.0.0",
+  "creador": "Numen Games",
+  "dueno": "pending",
+  "descripcion": "Un campo para comprobar cómo se ve y cómo se mueve el motor en cada aparato: pista de movimiento, circuito de parkour, pared de colores, materiales, suelos de contraste y postes de distancia. Cambia la hora del día para verlo de noche.",
+  "notas": "Plantilla qa-range del motor (MOTOR_PLANTILLA=qa-range), escrita por tools/plantilla-qa-range.mjs (obra propia, CC0). Aquí nada es un juego: es una regla de medir."
+}
