@@ -120,7 +120,7 @@ test("page accessor: reads the state, asks `llamar {ia, texto}` and refuses too 
   const estado = new Map<string, Record<string, unknown>>([["4", { nombre: true, barra: true, boton: true, dentro: true, frase: "" }], ["5", { boton: false }]]);
   const enviados: [string, Record<string, unknown>][] = [];
   pagina.part.setup({
-    id: "llamar", on: () => {}, send: (i, m) => { enviados.push([i, m as never]); return { ok: true }; }, action: () => {}, self: () => 0, view: {} as never,
+    id: "llamar", on: () => {}, send: (i, m) => { enviados.push([i, m as never]); return { ok: true }; }, action: () => {}, self: () => 0, view: {} as never, estadoDe: () => ({ get: () => undefined, keys: () => [], onChange: () => {} }), lugar: () => {},
     state: { get: (k) => estado.get(k) as never, keys: () => [...estado.keys()], onChange: () => {} },
   });
   assert.equal(pagina.puedeBoton(4), true);
@@ -138,7 +138,7 @@ test("the page knows the part, and `sales` reaches the bubble's accessor (the pr
   const pagina = crearBurbujaPagina();
   const eventos = new Map<string, (m: Record<string, unknown>) => void>();
   pagina.part.setup({
-    id: "burbuja", on: (e, f) => { eventos.set(e, f as never); }, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never,
+    id: "burbuja", on: (e, f) => { eventos.set(e, f as never); }, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never, estadoDe: () => ({ get: () => undefined, keys: () => [], onChange: () => {} }), lugar: () => {},
     state: { get: () => undefined, keys: () => [], onChange: () => {} },
   });
   const salidas: [number, string][] = [];

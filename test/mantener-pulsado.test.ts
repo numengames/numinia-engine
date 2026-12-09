@@ -48,7 +48,7 @@ test("J4: reachable() carries `hold` to every page the same way (the other tab s
     return new ClientSession(t, { identity: keeper(), features: [...p.parts, ...b.parts, ...c.parts], view: { label() {}, bounce() {}, place() {}, lleva() {} } });
   };
   const s1 = abrir(0), s2 = abrir(1);
-  for (let i = 0; i < 2; i++) { s1.t.flush(); s2.t.flush(); inst.tick(); s1.t.flush(); s2.t.flush(); }
+  for (let i = 0; i < 2; i++) { s1.t.flush!(); s2.t.flush!(); inst.tick(); s1.t.flush!(); s2.t.flush!(); }
   for (const s of [s1, s2]) {
     const porPuerta = s.features.reachable(6, 0).find((r) => r.feature === "puertas");
     const porBoton = s.features.reachable(0, 0).find((r) => r.feature === "botones");

@@ -83,7 +83,8 @@ function cargarCodecs(): Promise<Codecs | null> {
     try { await enc.init(new WebAssembly.Module(wasm("@jsquash/webp/codec/enc/webp_enc_simd.wasm"))); } catch { simd = false; }
     if (!simd) await enc.init(new WebAssembly.Module(wasm("@jsquash/webp/codec/enc/webp_enc.wasm")));
     await dec.init(new WebAssembly.Module(wasm("@jsquash/webp/codec/dec/webp_dec.wasm")));
-    return { aWebpCopia: (i: unknown) => enc.default(i as never, { lossless: 0, quality: CALIDAD_COPIA, method: 4 }), png: (b) => png.default(b) as never, aWebp: (i) => enc.default(i as never, { lossless: 1, quality: 100, method: 4, exact: 1 }), deWebp: (b) => dec.default(b) as never };
+    const cod: Codecs = { aWebpCopia: (i: unknown) => enc.default(i as never, { lossless: 0, quality: CALIDAD_COPIA, method: 4 }), png: (b) => png.default(b as never) as never, aWebp: (i) => enc.default(i as never, { lossless: 1, quality: 100, method: 4, exact: 1 }), deWebp: (b) => dec.default(b) as never };
+    return cod;
   })().catch(() => null));
 }
 

@@ -93,7 +93,7 @@ const TICK_HZ = 20;                        // same as sim; repeated to keep this
  * repeat). Plain floats, not fixed point: this builds world geometry (a box, a collision mesh), never a sim
  * decision, and lives below `sim` in the layers (`feature` cannot import it) — `packages/server` quantizes its
  * own output with `quantizeTriangles` before it reaches the simulation. */
-export function transformarPuntos(xyz: ArrayLike<number>, o: { x: unknown; y: unknown; z: unknown; rx: unknown; ry: unknown; rz: unknown; sx: unknown; sy: unknown; sz: unknown }): Float64Array {
+export function transformarPuntos(xyz: ArrayLike<number>, o: { x?: unknown; y?: unknown; z?: unknown; rx?: unknown; ry?: unknown; rz?: unknown; sx?: unknown; sy?: unknown; sz?: unknown }): Float64Array {
   const R = Math.PI / 180, [ax, ay, az] = [Number(o.rx) * R, Number(o.ry) * R, Number(o.rz) * R];
   const [cx, sx_] = [Math.cos(ax), Math.sin(ax)], [cy, sy_] = [Math.cos(ay), Math.sin(ay)], [cz, sz_] = [Math.cos(az), Math.sin(az)];
   const SX = Number(o.sx), SY = Number(o.sy), SZ = Number(o.sz), OX = Number(o.x), OY = Number(o.y), OZ = Number(o.z);
@@ -267,7 +267,11 @@ export function decodeState(bytes: Uint8Array, fieldsOf: (pos: number) => Fields
  * gives a file-backed one (packages/server/src/datos.ts); without one, everything lives in memory only. */
 export type Saved = { version: number; state: [string, { value: Msg; at?: { x: number; z: number } }][]; store: [string, unknown][] };
 export type StorageOp = { op: "s"; key: string; value: Msg; at?: { x: number; z: number } } | { op: "sd"; key: string } | { op: "k"; key: string; value: unknown } | { op: "kd"; key: string };
-export interface FeatureStorage { load(feature: string): Saved | null; record(feature: string, version: number, op: StorageOp): void }
+export interface FeatureStorage {
+  load(feature: string): Saved | null; record(feature: string, version: number, op: StorageOp): void;
+  /** Optional: fold this feature's journal into a fresh snapshot at the next flush, so values that were replaced or deleted no longer sit in the files (a migration of a secret). */
+  purgar?(feature: string): void;
+}
 /** E6: the fields the simulation's solid boxes are made of (U10's `solidsFrom`: `solido: true` and the world box). */
 const CAJA = ["bx0", "by0", "bz0", "bx1", "by1", "bz1"] as const;
 /** E6: what of a state value the solid boxes see: null when it is not `solido: true`, else its box numbers as one
@@ -366,7 +370,9 @@ export type ServerApi = {
   /** Shared state by key, validated against the declared state, sent to everyone (and to whoever joins later). `at` is kept for area-of-interest scoping later (J9). */
   state: { get(key: string): Msg | undefined; set(key: string, value: Msg, opts?: { at?: { x: number; z: number } }): boolean; delete(key: string): void; keys(): string[] };
   /** S4: server-only data that survives restarts (declare `store` first). JSON values up to STORE_VALUE_MAX bytes, STORE_KEYS_MAX keys. Never sent to pages. */
-  store: { get(key: string): unknown; set(key: string, value: unknown): boolean; delete(key: string): void; keys(): string[] };
+  store: { get(key: string): unknown; set(key: string, value: unknown): boolean; delete(key: string): void; keys(): string[];
+    /** Rewrite this feature's saved files from what the store holds now, dropping every older value of a key (the files keep a journal of changes, so a replaced or deleted secret would otherwise stay in it until it is folded). Use it once after migrating a secret; no-op without a data folder. */
+    purge?(): void };
   /** An HTTP route on the instance's own port (e.g. the URL a QR opens). Paths like "/e/:token". */
   route(method: "GET" | "POST", path: string, fn: (req: HttpRequest) => HttpReply): void;
   onJoin(fn: (entity: number) => void): void;
@@ -750,6 +756,7 @@ export class ServerRuntime {
           return true;
         },
         delete: (key) => { if (box.delete(key)) save({ op: "kd", key }); },
+        purge: () => { storage?.purgar?.(id); },
       },
       route: (method, path, fn) => {
         const clean = "/" + path.split("/").filter(Boolean).join("/");

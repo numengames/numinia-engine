@@ -8,6 +8,7 @@ import { fondoDeAgua, materialDeAgua, geometriaDeAgua, rampaOrilla, rampaOceano,
 import { atlasGlifos, pixelesAtlas, GLIFOS, ORDEN, ATLAS, FAMILIAS } from "../packages/render/src/agua-glifos.ts";
 import { AGUA_OCEANO } from "../packages/render/src/naturaleza/paleta.ts";
 import { alturaEn, estanqueDe, NIVEL_AGUA } from "../packages/relieve/src/relieve.ts";
+const emisivo = (m: object) => (m as { emissiveNode?: unknown }).emissiveNode; // three's node-material typings omit this node slot
 
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -63,7 +64,7 @@ test("the three variants ± code build on the SAME geometry (one mesh, one draw 
   const n = geometriaDeAgua(forma, detalle, 12).getAttribute("position").count;
   for (const variante of ["continuo", "bandas", "oceano"] as const) for (const binarios of [0, BINARIOS_TENUE, undefined]) {
     const m = materialDeAgua({ color: 0x3f8fa8, forma, detalle, tiempo: uniform(0) as never, orilla: { variante, fondo }, binarios, corriente: uniform(new THREE.Vector3(3, 0, 1)) as never }, 12);
-    assert.ok(m.colorNode && m.opacityNode && m.emissiveNode, `${variante} ${binarios}`);
+    assert.ok(m.colorNode && m.opacityNode && emisivo(m), `${variante} ${binarios}`);
     assert.ok(m.transparent);
   }
   assert.equal(geometriaDeAgua(forma, detalle, 12).getAttribute("position").count, n);

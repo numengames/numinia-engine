@@ -87,7 +87,7 @@ test("heartbeat: if the server itself stalled, nobody is judged for the silence 
 
 test("heartbeat: a client that has not joined sends nothing; the server drops a malformed one without a fuss", () => {
   const { inst, reloj, gente } = mundo(1);
-  const [s, c] = loopbackPair(); const ses = new ClientSession(c); ses.latido(true); assert.equal(s.inbox.length, 0, "no entity yet: nothing sent");
+  const [s, c] = loopbackPair(); const ses = new ClientSession(c); ses.latido(true); assert.equal((s as unknown as { inbox: Uint8Array[] }).inbox.length, 0, "no entity yet: nothing sent");
   gente[0].p.latido(false); gente[0].oir();
   const [s2, c2] = loopbackPair(); inst.connect(s2); c2.send(new Uint8Array([MSG.LATIDO, 1, 1]), true); assert.doesNotThrow(() => s2.flush());
   reloj.ms += 10 * SILENCIO_MS; inst.expirarSilencio();
@@ -151,7 +151,7 @@ test("teleport: the mark rides in a few snapshots and then stops; the avatar its
   const a = new ClientSession(ca), b = new ClientSession(cb);
   ca.flush(); cb.flush();
   /** The marks in each snapshot waiting for a page, per tick, then let the page read them. */
-  const marcas = (c: typeof ca) => { const m = c.inbox.filter((x) => x[0] === MSG.SNAPSHOT).map((x) => decodeSnapshot(x)!.saltos); c.flush(); return m; };
+  const marcas = (c: typeof ca) => { const m = (c as unknown as { inbox: Uint8Array[] }).inbox.filter((x) => x[0] === MSG.SNAPSHOT).map((x) => decodeSnapshot(x)!.saltos); c.flush(); return m; };
   const tick = () => { inst.tick(); return [marcas(ca), marcas(cb)] as const; };
   tick();
   assert.ok(inst.teletransportar(a.entity, { x: 20, y: 0, z: 0 }, { radios: [0] }));

@@ -14,9 +14,10 @@
 import * as THREE from "three/webgpu";
 import { uniform, vec3, dot, mix, max, clamp, normalFlat, transformNormalToView, diffuseColor } from "three/tsl";
 import { RELLENO } from "./paleta.ts";
+import type { NodoF, NodoV3 } from "../nodos-tipos.ts";
 
-type N = ReturnType<typeof import("three/tsl").float>;
-type V3N = ReturnType<typeof vec3>;
+type N = NodoF;
+type V3N = NodoV3;
 
 /** Fill strength by day when the HDR environment is on (the nature misses all of it), and when it is off (the hemisphere is at 0.9 then: a smaller lift). Tuned on photos r5-1-*. */
 export const GANANCIA_RELLENO = { conEntorno: 1.0, sinEntorno: 0.45 } as const;

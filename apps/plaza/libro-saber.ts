@@ -7,7 +7,6 @@ import { funcionesLibro, sesionLibro } from "./libro-contexto.ts";
 import { construirSaber, porFamilia, vias } from "./libro-saber-datos.ts";
 import type { Saber, Via } from "./libro-saber-datos.ts";
 import type { Seccion } from "./libro-seccion.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for cerrar.css and foto.css)
 import "./libro-saber.css";
 
 let elegido = ""; // kept while the page lives: leaving the section and coming back finds the same page

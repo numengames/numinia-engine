@@ -44,7 +44,7 @@ export function sueloBajo(x: number, z: number, y: number, cajas: ArrayLike<numb
 export const CUERPO_RADIO_M = 0.35;
 /** The ground a world with relieve gives the avatars: `suelo` = what the simulation walks on under (x, z) for feet at `y` (the collision mesh and
  * the solid boxes, metres), `malla` = the collision mesh alone. */
-export type SueloTerreno = { suelo: (x: number, z: number, y: number) => number; malla: (x: number, z: number, y: number) => number };
+export type SueloTerreno = { suelo: (x: number, z: number, y: number) => number; malla: (x: number, z: number, y: number) => number; /** the walkable mesh exactly under the point (no footprint), -Infinity = none */ punto?: (x: number, z: number, y: number) => number };
 /** What «in the air» is measured from: with relieve, the ground the simulation finds (hills included); without, the plaza and the boxes (`sueloBajo`). */
 export function sueloDeVista(cajas: () => ArrayLike<number>, terreno: () => SueloTerreno | null): (x: number, z: number, y: number) => number {
   return (x, z, y) => { const t = terreno(); return t ? t.suelo(x, z, y) : sueloBajo(x, z, y, cajas()); };
@@ -392,4 +392,32 @@ export const acercarA = (actual: number, meta: number, dt: number, ritmo: number
 
 /** Per-foot slope clearance (m, 1/s): the most an ankle is brought up to stay out of a slope, how far above the root the surface under a sole is
  * looked for, and how fast the lift rises when a foot sinks and relaxes when it does not (avatares-vrm.ts `ajustarPies`). */
-export const PIE_MAX_M = 0.4, PIE_ALCANCE_M = 0.35, PIE_SUBE = 120, PIE_BAJA = 25;
+export const PIE_MAX_M = 0.4, PIE_ALCANCE_M = 0.45, PIE_SUBE = 100000, PIE_BAJA = 25, PIE_BAJA_PIE = 500;
+
+/** A foot that the clip has planted is brought DOWN onto a tread that lies lower than the floor the clip was authored for (the trailing foot on a
+ * stair going up, the leading foot going down): at most this far (m), only the part above the walking bounce (`PIE_HUECO_M`), and only while the
+ * lowest point of its sole is within `PIE_PLANTADO_M` of the root's floor (the weight fades to 0 over the next `PIE_PLANTADO_M` · 2: a foot that is
+ * in the air in the clip, a run's flight or a swing, is never pulled down). */
+export const PIE_BAJAR_MAX_M = 0.5, PIE_HUECO_M = 0.02, PIE_PLANTADO_M = 0.02;
+/**
+ * How far an ankle moves (m, + up, − down) for one foot, from what is under it: `falta` = how far the deepest sole point is under the surface at
+ * that point (≤ 0 = none), `hueco` = how far the lowest sole point is over the surface under it, `relBajo` = height of the foot's lowest sole point
+ * over the avatar's root floor. Under the surface: up by `falta` (at most `max`), as before. Planted and floating over a lower surface: down.
+ */
+export function metaPie(falta: number, hueco: number, relBajo: number, max = PIE_MAX_M): number {
+  if (falta > 0) return Math.min(max, falta);
+  if (!(hueco > PIE_HUECO_M)) return 0;
+  const w = 1 - Math.min(1, Math.max(0, (relBajo - PIE_PLANTADO_M) / (2 * PIE_PLANTADO_M)));
+  return w > 0 ? -Math.min(PIE_BAJAR_MAX_M, hueco - PIE_HUECO_M) * w : 0;
+}
+
+/** The simulation lifts a body onto a step as soon as its footprint (0.35 m round) touches it, and lets it down only when the footprint has left it: on a
+ * stair the body is up to a footprint's width early (going up) or late (going down). The drawn body stands where its CENTRE stands: it is brought down by
+ * the part of the simulation's height that the surface under the centre does not have, at most `CAIDA_MAX_M` (a riser the simulation can climb). */
+export const CAIDA_MAX_M = 0.15, CAIDA_SUBE = 60;
+export function caidaDelCuerpo(y: number, bajoElCentro: number, max = CAIDA_MAX_M): number {
+  return Number.isFinite(bajoElCentro) ? Math.min(max, Math.max(0, y - bajoElCentro)) : 0;
+}
+/** One frame of that drop (m): it grows at once (the body stays down where the simulation lifted it) and relaxes at `CAIDA_SUBE` (1/s) (the hips rise through the step). */
+export const seguirCaida = (actual: number, meta: number, dt: number): number =>
+  meta >= actual ? meta : Math.abs(meta - actual) < 0.0005 ? meta : actual + (meta - actual) * (1 - Math.exp(-CAIDA_SUBE * Math.max(0, dt)));

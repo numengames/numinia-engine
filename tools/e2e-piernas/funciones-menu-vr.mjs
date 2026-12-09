@@ -17,12 +17,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdi
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const nuevo = () => { try { return readdirSync(CACHE).filter((d) => /^chromium_headless_shell-\d+$/.test(d)).sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1])).map((d) => join(CACHE, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find((p) => existsSync(p)); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? nuevo() ?? "";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8895), SP2 = SP + 1, SP3 = SP + 2, VP = Number(process.env.E2E_VITE_PORT ?? 5278);
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
@@ -124,7 +124,20 @@ async function abrirAjustes(url, aceptarBurbuja) {
   await apuntarYPulsar(ID_SECCION(6)); // «Ajustes»
   verifica(await esperar(() => globalThis.__numinia.view.vr.menu.vista === "ajustes", null, 3000), "rayo + gatillo en «Ajustes» no cambia de sección");
   await a.waitForTimeout(300);
-  return { a, ctx, ctl, esperar, apuntarYPulsar, lienzo, filas: () => ctl(() => globalThis.__numinia.view.vr.menu.estado().filas) };
+  // `pulsarFila`: ray + trigger on the button of the row called `texto`, turning pages with «Siguiente» (the last button of a page, the
+  // only one that belongs to no row) until the row's button is on the page; the menu says which row each button belongs to, so
+  // neither the number of settings above nor the page size is written down here.
+  const iraFila = async (texto) => {
+    for (let vuelta = 0; vuelta < 6; vuelta++) {
+      const rotulos = await ctl(() => globalThis.__numinia.view.vr.menu.estado().filasBotones);
+      const i = rotulos.indexOf(texto);
+      if (i >= 0) return i;
+      verifica(rotulos.length > 0 && rotulos[rotulos.length - 1] === "" && vuelta < 5, `el botón de «${texto}» no está en ninguna página del menú: ${JSON.stringify(rotulos)}`);
+      await apuntarYPulsar(ID_BOTON(rotulos.length - 1)); await a.waitForTimeout(400); // «Siguiente»
+    }
+  };
+  const pulsarFila = async (texto) => apuntarYPulsar(ID_BOTON(await iraFila(texto)));
+  return { a, ctx, ctl, esperar, apuntarYPulsar, iraFila, pulsarFila, lienzo, filas: () => ctl(() => globalThis.__numinia.view.vr.menu.estado().filas) };
 }
 const dianas = (a) => a.evaluate(() => ({ sitios: globalThis.__numinia.dardos.sitios().length, dibujadas: globalThis.__numinia.view.dardos.contar().dianas }));
 const notasVR = (a) => a.evaluate(() => (globalThis.__numinia.menuVR?.avisos?.() ?? []).slice(0, 4));
@@ -138,19 +151,15 @@ try {
   await a.waitForTimeout(500);
   const f1 = await A.filas();
   nota("1 «Ajustes» del menú VR: los ajustes de VR y después «Este mundo» con las tres funciones", { filas: f1 });
-  verifica(JSON.stringify(f1.slice(-4)) === JSON.stringify(["Este mundo", "Normas de entrada", "Dardos", "Pesca"]), `filas: ${JSON.stringify(f1)}`);
-  verifica(await a.evaluate(() => JSON.stringify(globalThis.__numinia.funciones.actual()) === JSON.stringify({ normas: true, dardos: true, pesca: true })), "las tres funciones están encendidas en el servidor");
+  verifica(JSON.stringify(f1.slice(-7)) === JSON.stringify(["Este mundo", "Normas de entrada", "Dardos", "Pesca", "Cerraduras", "Ir junto a otros", "Frases fijas"]), `filas: ${JSON.stringify(f1)}`);
+  verifica(await a.evaluate(() => JSON.stringify(globalThis.__numinia.funciones.actual()) === JSON.stringify({ normas: true, dardos: true, pesca: true, cerradura: true, teletransporte: true, frases: true })), "las seis funciones están encendidas en el servidor");
   const d0 = await dianas(a);
   verifica(d0.sitios === 1 && d0.dibujadas >= 1, `hay diana antes de apagar: ${JSON.stringify(d0)}`);
   await A.lienzo("vr-ajustes-1-vr");
-  // page 2: «Siguiente» is the last button of page 1 (5 VR rows + Anterior + Siguiente)
-  const n1 = await a.evaluate(() => globalThis.__numinia.view.vr.menu.estado().botones);
-  await A.apuntarYPulsar(ID_BOTON(n1 - 1)); await a.waitForTimeout(400);
-  const n2 = await a.evaluate(() => globalThis.__numinia.view.vr.menu.estado().botones);
-  verifica(n2 === 5, `la segunda página tiene tres botones de función y Anterior/Siguiente (${n2})`);
+  // the row «Dardos» is on a later page than the VR rows: `iraFila` turns the pages by itself (no page or button number written down)
+  await A.iraFila("Dardos"); await a.waitForTimeout(400);
   await A.lienzo("vr-ajustes-2-este-mundo-encendido");
-  // Dardos is the second button of page 2
-  await A.apuntarYPulsar(ID_BOTON(1));
+  await A.pulsarFila("Dardos");
   verifica(await A.esperar(() => globalThis.__numinia.funciones.actual().dardos === false, null, 8000), "el servidor dice dardos apagados");
   verifica(await A.esperar(() => globalThis.__numinia.dardos.sitios().length === 0 && globalThis.__numinia.view.dardos.contar().dianas === 0, null, 8000), "la diana desaparece (datos y dibujo)");
   await a.waitForTimeout(900);
@@ -158,7 +167,7 @@ try {
   verifica(await a.evaluate(() => { const f = globalThis.__numinia.funciones.actual(); return f.normas === true && f.pesca === true; }), "solo los dardos se apagan");
   await A.lienzo("vr-ajustes-3-dardos-apagados");
   nota("2a rayo + gatillo en «Dardos» desde el menú VR: el servidor lo apaga y la diana desaparece (datos y dibujo)", { antes: d0, despues: d1, avisos: await notasVR(a) });
-  await A.apuntarYPulsar(ID_BOTON(1));
+  await A.pulsarFila("Dardos");
   verifica(await A.esperar(() => globalThis.__numinia.funciones.actual().dardos === true, null, 8000), "el servidor dice dardos encendidos");
   verifica(await A.esperar(() => globalThis.__numinia.dardos.sitios().length === 1 && globalThis.__numinia.view.dardos.contar().dianas >= 1, null, 8000), "la diana vuelve");
   await a.waitForTimeout(600);
@@ -182,12 +191,11 @@ try {
   await C.a.waitForFunction(() => globalThis.__numinia.constructor.estado.puede && globalThis.__numinia.funciones.fija("normas"), null, { timeout: 15000 });
   await C.a.waitForTimeout(500);
   const fC = await C.filas();
-  verifica(JSON.stringify(fC.slice(-5)) === JSON.stringify(["Este mundo", "Normas de entrada", "Lo fija el servidor.", "Dardos", "Pesca"]), `filas con la puerta fija: ${JSON.stringify(fC)}`);
-  const nC = await C.a.evaluate(() => globalThis.__numinia.view.vr.menu.estado().botones);
-  await C.apuntarYPulsar(ID_BOTON(nC - 1)); await C.a.waitForTimeout(400); // «Siguiente»
+  verifica(JSON.stringify(fC.slice(-8)) === JSON.stringify(["Este mundo", "Normas de entrada", "Lo fija el servidor.", "Dardos", "Pesca", "Cerraduras", "Ir junto a otros", "Frases fijas"]), `filas con la puerta fija: ${JSON.stringify(fC)}`);
+  await C.iraFila("Normas de entrada"); await C.a.waitForTimeout(400); // the page that has «Normas de entrada»
   const antes = await C.a.evaluate(() => globalThis.__numinia.funciones.actual());
   await C.lienzo("vr-ajustes-6-puerta-fija");
-  await C.apuntarYPulsar(ID_BOTON(0)); await C.a.waitForTimeout(900); // «Normas de entrada»: off, asks nothing
+  await C.pulsarFila("Normas de entrada"); await C.a.waitForTimeout(900); // off, asks nothing
   const despues = await C.a.evaluate(() => ({ actual: globalThis.__numinia.funciones.actual(), fija: globalThis.__numinia.funciones.fija("normas"), rechazo: globalThis.__numinia.funciones.estado.ultimoRechazo, cambios: globalThis.__numinia.funciones.estado.cambios }));
   verifica(JSON.stringify(despues.actual) === JSON.stringify(antes) && despues.fija, `pulsar la fija no cambia nada: ${JSON.stringify({ antes, despues })}`);
   nota("4 puerta fijada por el servidor: «Normas de entrada» sale con el botón apagado y «Lo fija el servidor.»; pulsarla no cambia nada", { filas: fC, antes, despues });

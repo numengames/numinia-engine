@@ -2,7 +2,6 @@
 // small DOM builders (text always goes in as text: names of things come from the world and are never trusted as HTML) and the icon helper.
 import { icono } from "./iconos.ts";
 import { ponerFuentesLibro } from "./fuentes.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for cerrar.css and foto.css)
 import "./libro-secciones.css";
 
 export type Id = "saber" | "mapa" | "codice";

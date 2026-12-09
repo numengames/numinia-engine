@@ -15,7 +15,6 @@ import { teclas, teclaLibre } from "./teclas.ts";
 import { escribiendo } from "./escribiendo.ts";
 import { anunciar } from "./paneles.ts";
 import { pintarCerrar } from "./cerrar.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for the other style files)
 import "./cercanos.css"; // the look of the opened panel (about 1 kB)
 import { rotularBoton } from "./menu-secciones-ui.ts"; // the bar's icon, name and tooltip come from the one list of sections
 

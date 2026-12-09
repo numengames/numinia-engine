@@ -63,7 +63,7 @@ export function partirGlb(b: Uint8Array): { json: Json; bin: Uint8Array } {
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error("no es un .glb");
   const jl = dv.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + jl)));
-  let bin = new Uint8Array(0);
+  let bin: Uint8Array = new Uint8Array(0);
   if (20 + jl + 8 <= b.length && dv.getUint32(20 + jl + 4, true) === 0x004e4942) bin = b.subarray(28 + jl, 28 + jl + dv.getUint32(20 + jl, true));
   return { json, bin };
 }

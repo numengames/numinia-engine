@@ -6,9 +6,9 @@ import { fxToFloat, fx } from "../packages/core/src/index.ts";
 import { Instance, ORDENES_TICK_MAX } from "../packages/instance/src/index.ts";
 import { getMotionExtra, MODO_QUIETO, MODO_VOLANDO, ORDER_STRIDE } from "../packages/sim/src/index.ts";
 
-function instancia(opts: Partial<Parameters<typeof Instance>[0]> = {}) {
+function instancia(opts: Partial<ConstructorParameters<typeof Instance>[0]> = {}) {
   const log: string[] = [];
-  return new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, log: (l) => log.push(l), ...opts } as any);
+  return new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, log: (l: string) => log.push(l), ...opts } as any);
 }
 const noInputs = () => new Int32Array(0);
 
@@ -35,7 +35,7 @@ test("api.ordenar: poner/quieto/empujar/sentar queue a sextuple; the instance ap
 
 test("api.ordenar: VOLAR with no permission is refused and logged; «todos» and a feature's own grant let it through", () => {
   const log: string[] = [];
-  const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, log: (l) => log.push(l) } as any);
+  const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, log: (l: string) => log.push(l) } as any);
   const e = inst.connect({ onMessage() {}, send() {} } as any);
   assert.equal(inst.ordenar(e, { volar: true }), false);
   assert.ok(log.some((l) => l.includes("VOLAR") && l.includes("rechazado")));

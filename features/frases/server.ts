@@ -4,6 +4,7 @@
 import { serverPart } from "../../packages/feature/src/index.ts";
 import { frases, CERCA_M, NOMBRE_MAX, RITMO } from "./feature.ts";
 import { LISTA, textoDe } from "./frases.ts";
+import { encendida } from "../funciones/feature.ts"; // SW1: the world's switch
 
 const TICKS_POR_SEGUNDO = 20; // the sim's TICK_HZ (features import only core, schema, feature and the plug)
 const RARO = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
@@ -20,7 +21,20 @@ export default serverPart(frases, (api) => {
   const bloqueados = new Map<number, Set<number>>(); // listener -> speakers it does not read (the roles' «bloqueo»)
   const nombresPropios = new Map<number, string>();  // entity -> name chosen with /nombre
 
-  for (const f of LISTA.frases) api.state.set(f.id, { orden: f.orden, grupo: f.grupo, en: f.en, es: f.es });
+  // SW1: the world's switch (features/funciones: state «frases» { activa, fija }; no entry = on, as before). Off, the server refuses `frase` (and says how to
+  // turn it on) and the list leaves the state, so the cards and the panel are empty; on again, the list is back. The funciones part starts after this one:
+  // the first tick settles what it really says.
+  const apagada = () => !encendida(api.estadoDe("funciones").get("frases"));
+  let publicadas = false;
+  const publicarLista = () => {
+    const on = !apagada();
+    if (on === publicadas) return;
+    publicadas = on;
+    for (const f of LISTA.frases) { if (on) api.state.set(f.id, { orden: f.orden, grupo: f.grupo, en: f.en, es: f.es }); else api.state.delete(f.id); }
+  };
+  publicarLista();
+  api.onTick(() => { publicarLista(); });
+  api.listen("funciones", "cambiada", (m) => { if (m.funcion === "frases") publicarLista(); return true; });
 
   const rechazar = (to: number, motivo: string) => { api.emit("rechazado", { motivo }, { to }); };
   const nombreDe = (e: number): string => nombresPropios.get(e) ?? (nombreLimpio(api.who(e)?.nombre ?? "") || `Person ${e}`);
@@ -35,6 +49,7 @@ export default serverPart(frases, (api) => {
   };
 
   api.on("frase", (from, msg) => {
+    if (apagada()) { rechazar(from, "Fixed phrases are switched off in this world. Whoever builds here turns them on in Entorno › Features of this world › Fixed phrases."); return; }
     const id = String(msg.id ?? "");
     if (textoDe(id, "en") === null) { rechazar(from, `Unknown phrase «${id.slice(0, 24)}». Pick one of the ${LISTA.frases.length} ids on the cards of «frases» (hello, thanks, help…).`); return; }
     const hasta = callados.get(from);

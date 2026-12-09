@@ -7,6 +7,7 @@ import * as THREE from "three/webgpu";
 import { uniform, instanceIndex, float, vec3, hash, floor, mix, clamp, sin, cos, sqrt, uv, smoothstep, length, varying, normalize } from "three/tsl";
 import { curva4, color4 } from "./curvas.ts";
 import type { Curva, CurvaColor, Curva4 } from "./curvas.ts";
+import type { NodoF, NodoV3 } from "./nodos-tipos.ts";
 
 export type EmisorDef = {
   forma: "punto" | "esfera" | "cono" | "caja";
@@ -28,7 +29,7 @@ export type EmisorDef = {
 };
 
 const TAU = Math.PI * 2;
-type Nodo = ReturnType<typeof float>;
+type Nodo = NodoF;
 /** The 4-key curve as shader math (the same formula as curvas.evaluar4). */
 function curvaNodo(c: Curva4, a: Nodo): Nodo {
   let v: Nodo = float(c.v[0]);
@@ -43,7 +44,7 @@ function curvaNodo(c: Curva4, a: Nodo): Nodo {
 /** How many particles this definition keeps alive (rate × longest life), before the tier's caps. */
 export const pide = (def: EmisorDef): number => Math.max(1, Math.ceil(def.ritmo * def.vida[1]));
 
-export function crearEmisor(def: EmisorDef, cuantas: number, viento: ReturnType<typeof uniform>) {
+export function crearEmisor(def: EmisorDef, cuantas: number, viento: NodoV3) {
   const N = Math.max(1, cuantas | 0);
   const P = def.rafaga ? Math.max(def.rafaga.cada, def.vida[1]) : Math.max(def.vida[1], N / Math.max(0.001, def.ritmo));
   // N, P and the box are uniforms, not constants: every emitter of a kind compiles to the same shader

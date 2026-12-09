@@ -12,6 +12,7 @@ import type { PuntoArbol } from "../packages/render/src/naturaleza/arboles.ts";
 import { NATURALEZA_POR_NIVEL } from "../packages/render/src/naturaleza/niveles.ts";
 import { crearAzar } from "../packages/render/src/naturaleza/semilla.ts";
 import type { Nivel } from "../packages/render/src/calidad.ts";
+const emisivo = (m: object) => (m as { emissiveNode?: unknown }).emissiveNode; // three's node-material typings omit this node slot
 
 const NIVELES: Nivel[] = ["A", "B", "C", "D"];
 const campo = (n: number, lado: number, semilla = 7): PuntoArbol[] => {
@@ -61,7 +62,7 @@ test("closed pieces (leaf blobs, cones) are wound outward: positive signed volum
     const piezas = new Map<number, { tris: number[][]; aristas: Map<string, number> }>();
     for (let i = 0; i < ix.count; i += 3) {
       const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], r = raiz(t[0]);
-      const pz = piezas.get(r) ?? { tris: [], aristas: new Map() }; piezas.set(r, pz); pz.tris.push(t);
+      const pz = piezas.get(r) ?? { tris: [] as number[][], aristas: new Map<string, number>() }; piezas.set(r, pz); pz.tris.push(t);
       for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], key = a < b ? `${a}-${b}` : `${b}-${a}`; pz.aristas.set(key, (pz.aristas.get(key) ?? 0) + 1); }
     }
     let cerradas = 0;
@@ -306,7 +307,7 @@ test("R7.4: the holm oak wears cards in the shared template (one draw call); oth
   const mat = t.mallas[0].material as THREE.MeshLambertNodeMaterial;
   assert.equal(mat.alphaToCoverage, true, "alpha to coverage where MSAA exists (three disables it without samples)");
   assert.equal(mat.transparent, false, "no blending: the crowns stay in the opaque pass");
-  assert.ok(mat.opacityNode && mat.normalNode && mat.emissiveNode, "leaf alpha, spherical normals and the shade fill wired");
+  assert.ok(mat.opacityNode && mat.normalNode && emisivo(mat), "leaf alpha, spherical normals and the shade fill wired");
   t.dispose();
 });
 

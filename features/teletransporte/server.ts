@@ -8,6 +8,7 @@ import type { ServerApi } from "../../packages/feature/src/index.ts";
 import {
   teletransporte, huellaDe, ESPERA_S, DESMATERIALIZAR_TICKS, FOTO_VENTANA_S, JUNTO_M, FOTO_M, FOTO_CAIDA_M, PUNTO_ALTO_M, PUNTO_BAJO_M, GENTE_MAX, VARIANTES, VER_M, NOMBRE_MAX, MUNDO,
 } from "./feature.ts";
+import { encendida } from "../funciones/feature.ts"; // SW1: the world's switch
 
 const TICKS_POR_SEGUNDO = 20; // the sim's TICK_HZ (features import only core, schema, feature)
 
@@ -20,6 +21,7 @@ export const TEXTOS_TELETRANSPORTE: Readonly<Record<string, Readonly<Record<stri
   en: {
     no_puedes: "Switching going together on or off belongs to the owners, the administration and whoever directs.",
     apagado: "Going together is not possible in this world right now: it has been switched off.",
+    apagado_fn: "Going together is switched off in this world. Whoever builds here turns it on in Entorno › Features of this world › Going next to others.",
     persona_n: "Person {n}", ya_contigo: "You are already with yourself.", ya_camino: "You are already on your way.",
     espera: "Wait {s} s before travelling again.", no_conectada: "That person is no longer connected in this world.",
     no_encontrable: "{nombre} cannot be found right now.", vas_con: "You are going to {nombre}…", sitio_invalido: "That place is not valid.",
@@ -40,6 +42,7 @@ export const TEXTOS_TELETRANSPORTE: Readonly<Record<string, Readonly<Record<stri
   es: {
     no_puedes: "Encender o apagar el ir junto a otros es de los dueños, la administración y quien dirige.",
     apagado: "En este mundo ahora no se puede ir junto a otros: lo han apagado.",
+    apagado_fn: "Ir junto a otros está apagado en este mundo. Quien construye lo enciende en Entorno › Funciones de este mundo › Ir junto a otros.",
     persona_n: "Persona {n}", ya_contigo: "Ya estás contigo.", ya_camino: "Ya vas de camino.",
     espera: "Espera {s} s para volver a viajar.", no_conectada: "Esa persona ya no está conectada en este mundo.",
     no_encontrable: "{nombre} no se deja encontrar ahora.", vas_con: "Vas con {nombre}…", sitio_invalido: "Ese sitio no es válido.",
@@ -96,10 +99,17 @@ type Viaje = { destino: Destino; cuando: number; variante: number; porChat: bool
 export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's language (ficha.json `idioma`); omitted = Spanish */ idioma?: string } = {}) => serverPart(teletransporte, (api: ServerApi) => {
   const idioma = o.idioma ?? IDIOMA_TELETRANSPORTE;
   const tx = (clave: string, vars?: Record<string, string | number>) => textoTeletransporte(idioma, clave, vars);
-  const NO_PUEDES = tx("no_puedes"), APAGADO = tx("apagado");
+  const NO_PUEDES = tx("no_puedes");
   const foto = o.foto === true;
   let activo = api.store.get("activo") !== false; // on unless an owner or a director switched it off (stored: it travels in the zip)
-  const publicar = () => { api.state.set(MUNDO, { activo, foto }); };
+  const publicar = () => { api.state.set(MUNDO, { activo: libre(), foto }); };
+  // SW1: the world's switch (features/funciones: state «teletransporte» { activa, fija }; no entry = on, as before). Off, nobody travels and the
+  // refusal says how to turn it on. Pages read the same `activo` they always did: it is the world's own flag AND this switch.
+  const funcionApagada = () => !encendida(api.estadoDe("funciones").get("teletransporte"));
+  function libre(): boolean { return activo && !funcionApagada(); }
+  const APAGADO = () => tx(funcionApagada() ? "apagado_fn" : "apagado");
+  let sincronizado = false; // the funciones part starts after this one: the first tick publishes what it really says
+  api.listen("funciones", "cambiada", (m) => { if (m.funcion === "teletransporte") publicar(); return true; });
   publicar();
   if (foto) api.log("este mundo deja aparecer donde se hizo una foto (entorno.json aparicionFoto)");
 
@@ -141,7 +151,7 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
   };
 
   const ir = (from: number, quien: number, porChat: boolean) => {
-    if (!activo) return responder(from, false, APAGADO, porChat);
+    if (!libre()) return responder(from, false, APAGADO(), porChat);
     if (quien === from) return responder(from, false, tx("ya_contigo"), porChat);
     if (viajes.has(from)) return responder(from, false, tx("ya_camino"), porChat);
     const espera = (ultimo.get(from) ?? -Infinity) + ESPERA_S * TICKS_POR_SEGUNDO - api.tick();
@@ -154,7 +164,7 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
 
   // U27 (MVL1): go to a marked site of the map (own x, z picked there; own height — the server snaps to the floor nearby).
   const punto = (from: number, x: number, z: number, nombre: string) => {
-    if (!activo) return responder(from, false, APAGADO, false);
+    if (!libre()) return responder(from, false, APAGADO(), false);
     if (viajes.has(from)) return responder(from, false, tx("ya_camino"), false);
     const espera = (ultimo.get(from) ?? -Infinity) + ESPERA_S * TICKS_POR_SEGUNDO - api.tick();
     if (espera > 0) return responder(from, false, tx("espera", { s: Math.ceil(espera / TICKS_POR_SEGUNDO) }), false);
@@ -185,10 +195,11 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
     api.store.set("activo", si);
     publicar();
     api.log(`${nombreDe(from)} ${si ? "enciende" : "apaga"} el ir junto a otros`);
-    responder(from, true, tx(si ? "encendido" : "apagado_mundo"), porChat);
+    responder(from, true, tx(si ? (funcionApagada() ? "apagado_fn" : "encendido") : "apagado_mundo"), porChat);
   };
   api.on("permitir", (from, m) => permitir(from, m.si === true, false));
   api.on("foto", (from, m) => {
+    if (funcionApagada()) return responder(from, false, APAGADO(), false);
     if (!foto) return responder(from, false, tx("foto_no"), false);
     if (fotoUsada.has(from) || api.tick() - (llegada.get(from) ?? -Infinity) > FOTO_VENTANA_S * TICKS_POR_SEGUNDO) return responder(from, false, tx("foto_solo_entrar"), false);
     if (viajes.has(from)) return;
@@ -197,6 +208,7 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
   });
 
   api.onTick((t) => {
+    if (!sincronizado) { sincronizado = true; publicar(); }
     for (const [e, v] of viajes) {
       if (t < v.cuando) continue;
       viajes.delete(e);
@@ -205,7 +217,7 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
       let donde: { x: number; y: number; z: number } | null = null, motivo = "";
       if (v.destino.tipo === "persona") {
         const q = api.position(v.destino.quien), a = nombreDe(v.destino.quien);
-        if (!activo) motivo = APAGADO;
+        if (!libre()) motivo = APAGADO();
         else if (!q || !api.players().includes(v.destino.quien)) motivo = tx("se_fue");
         else {
           donde = api.teletransportar(e, q, { radios: JUNTO_M, rumbo: rumboHacia(q.x, q.z, p.x, p.z), caida: 1 });
@@ -249,7 +261,7 @@ export const crearTeletransporte = (o: { foto?: boolean; /** the WORLD's languag
     }
     if (palabra === "teletransporte") {
       const si = siNo(resto);
-      if (si === null) { responder(from, true, tx("estado_tele", { estado: tx(activo ? "on" : "off"), foto: foto ? tx("foto_extra") : "" }), true); return true; }
+      if (si === null) { responder(from, true, tx("estado_tele", { estado: tx(libre() ? "on" : "off"), foto: foto ? tx("foto_extra") : "" }), true); return true; }
       permitir(from, si, true);
       return true;
     }

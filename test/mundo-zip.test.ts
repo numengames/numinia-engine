@@ -274,7 +274,7 @@ test("/mundo: code required; download by GET and by the page's form; upload swap
     assert.equal(form.status, 200); assert.match(form.headers.get("content-disposition") ?? "", /^attachment; filename="mundo-\d{8}T\d{6}Z\.zip"$/);
     await form.arrayBuffer();
     // a bad zip: refused, the world untouched, no restart
-    const malo = await fetch(url("/mundo/zip"), { method: "PUT", headers: bien, body: zipCrudo([{ nombre: "x.txt", datos: Buffer.from("x") }]) });
+    const malo = await fetch(url("/mundo/zip"), { method: "PUT", headers: bien, body: zipCrudo([{ nombre: "x.txt", datos: Buffer.from("x") }]) as BodyInit });
     assert.equal(malo.status, 422); assert.match((await malo.json()).error, /falta mundo\.json/);
     assert.equal(reinicios, 0);
     assert.deepEqual(readdirSync(join(datos, "..")).filter((f) => f.startsWith(".mundo-")), [], "the upload and staging are cleaned");

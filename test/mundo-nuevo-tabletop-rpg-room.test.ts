@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { carpetaMundo, esMundoNuevo, PLANTILLAS, plantillaPorNombre, sembrar } from "../packages/server/src/mundo-carpeta.ts";
 import { leerFicha } from "../packages/server/src/aventura.ts";
 import { leerEspacios } from "../features/espacios/esquema.ts";
+import { leerSucesos } from "../features/sucesos/esquema.ts";
 
 const tmp = (p: string) => mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), p));
 const todos = (d: string) => readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(d.length + 1)).sort();
@@ -102,6 +103,11 @@ test("the four pieces are switched on by files of entorno/: six seats, one staff
   const esp = leerEspacios(j("espacios.json"));
   assert.deepEqual(esp.problemas, []); assert.equal(esp.valor.length, 2); assert.equal(esp.activa, false);
   assert.ok(esp.valor.every((e) => Math.hypot(e.x, e.z) + e.radio < 10), "inside the 20 m hall");
+  // Y48b: the events are an example, OFF until who directs flips «Events» in Entorno: one event that every line of leerSucesos accepts, inside the 20 m hall
+  const suc = leerSucesos(j("sucesos.json"));
+  assert.deepEqual(suc.problemas, []); assert.equal(suc.valor.length, 1); assert.equal(suc.activa, false);
+  assert.ok(suc.valor.every((e) => Math.hypot(e.x, e.z) + e.radio < 10), "inside the 20 m hall");
+  assert.deepEqual(suc.valor[0].siguiente, [{ id: suc.valor[0].id, peso: 1 }], "a weather cycle: it chains itself");
   for (const f of ["pesca.json", "dardos.json", "lucha.json", "ancestros.json"]) assert.ok(existsSync(join(ruta(), "entorno", f)), `${f} stops the house pond, target, creature and hall`);
 });
 

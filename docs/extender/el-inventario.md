@@ -59,3 +59,7 @@ mundo) y con el permiso `manage-organization` o dueño. 401 = sin pase o pase ma
 español del verificador), 403 = pase bueno sin permiso, 404 `agentes-desactivado` = el mundo no tiene `MOTOR_PASE_CLAVE`
 (cerrado, nunca abierto). CORS: solo `https://numinia.com` (responde al `OPTIONS` y pone `Access-Control-Allow-Origin`;
 a otro origen no le pone ninguna cabecera CORS; nunca `*`). El instalador deja pasar `/agentes*` por Caddy.
+
+## From llms.txt: Inventory (Y1), summary (moved verbatim)
+
+Inventory (Y1): features/inventario (reglas.ts pure rules: 1 weapon + 3 relics carried, tokens stack by colour, Reserva of 24 per guest in api.store `i:<id>`; other features give objects by emitting their own `otorga` event with scope "server" — misiones does it for a `{ "tipo": "semilla" }` reward); panel apps/plaza/inventario.ts (R), summary in the sheet. docs/extender/el-inventario.md.

@@ -40,7 +40,7 @@ function mundo(n = 1, criaturas: Criatura[] = [G], semilla = 7) {
   const criatura = (key = KEY) => { for (const [k, v] of inst.features.allState()) if (k === `lucha:${key}`) return v as Record<string, number | string | boolean>; throw new Error("sin criatura"); };
   return { inst, pages, pump, place, evs, criatura, log };
 }
-const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(Number(a.x) - Number(b.x), Number(a.z) - Number(b.z));
+const dist = (a: { x?: unknown; z?: unknown }, b: { x?: unknown; z?: unknown }) => Math.hypot(Number(a.x) - Number(b.x), Number(a.z) - Number(b.z));
 
 test("persecucion (pure): it steps towards the nearest person it sees, never closer than 90 % of its reach, and says when the blow reaches", () => {
   const casa = { x: 0, z: 0 }, gente = [{ entidad: 3, x: 6, z: 0 }, { entidad: 2, x: 0, z: 8 }];

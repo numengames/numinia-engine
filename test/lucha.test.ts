@@ -13,6 +13,7 @@ import type { GuestKeeper } from "../packages/client/src/index.ts";
 import { signer } from "../packages/server/src/secret.ts";
 import { lucha, DANO_BASE, DANO_VAR, ENFRIAMIENTO_TICKS, REAPARICION_S, VIDA_JUGADOR_MAX, REAPARICION_JUGADOR_TICKS } from "../features/lucha/feature.ts";
 import { crearLucha, valorDe, tirarDano, HZ, CRIATURAS_DEFECTO } from "../features/lucha/server.ts";
+import type { Criatura } from "../features/lucha/server.ts";
 import { crearCliente, tinte, aspecto } from "../features/lucha/client.ts";
 import { BESTIARIO } from "../features/lucha/bestiario.ts";
 import funciones from "../features/servidor.ts";
@@ -25,7 +26,7 @@ type Keeper = GuestKeeper & { token: string | null };
 const keeper = (): Keeper => { const k = { token: null as string | null, load: () => k.token, save: (t: string) => { k.token = t; } }; return k; };
 
 /** A headless arena: the lucha server with a known seed, n pages each with its own controller, a pump by ticks. */
-function mundo(n = 2, semilla = 7, criaturas = [G]) {
+function mundo(n = 2, semilla = 7, criaturas: Criatura[] = [G]) {
   const log: string[] = [];
   const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, features: [crearLucha({ criaturas, semilla })], log: (l) => log.push(l), identitySign: sign });
   const hora = { now: 1_000_000 };   // game time for the page (Y25: the flash limiter counts per second): 50 ms per tick, as the real 20 Hz

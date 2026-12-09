@@ -5,6 +5,7 @@ import { clientPart } from "../../packages/feature/src/index.ts";
 import type { ClientApi } from "../../packages/feature/src/index.ts";
 import { cerradura } from "./feature.ts";
 import type { Metodo } from "./feature.ts";
+import { encendida } from "../funciones/feature.ts"; // SW1: the world's switch
 import { tx } from "../../packages/feature/src/idioma.ts";
 
 export type Cerradura = { id: string; metodo: Metodo; abierta: boolean; nombre: string; x: number; y: number; z: number; evento: string };
@@ -23,7 +24,7 @@ export function crearCliente() {
     estado,
     /** Every lock of the world, as the server last said (the code never comes with it). */
     cerraduras(): Cerradura[] {
-      if (!api) return [];
+      if (!api || !encendida(api.estadoDe("funciones").get("cerradura"))) return []; // SW1: the world's switch is off → no locks to draw or offer
       return api.state.keys().sort().map((id) => {
         const v = api!.state.get(id)!;
         return { id, metodo: String(v.metodo) as Metodo, abierta: v.abierta === true, nombre: String(v.nombre), x: r(v.x), y: r(v.y), z: r(v.z), evento: String(v.evento ?? "") };
@@ -46,6 +47,7 @@ export function crearCliente() {
     a.on("hecho", (m) => { estado.ultimoHecho = `${String(m.accion)} ${String(m.id)}`; avisar("hecho"); });
     a.on("rechazado", (m) => { estado.ultimoRechazo = String(m.motivo); avisar("rechazado"); });
     a.state.onChange(() => avisar("cerraduras"));
+    a.estadoDe("funciones").onChange((k) => { if (k === "cerradura") avisar("cerraduras"); });
   });
   return { part, cerradura: ctl };
 }

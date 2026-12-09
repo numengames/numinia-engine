@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { extname, join, dirname, resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveChrome } from "./e2e-chrome.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SALIDA = join(RAIZ, "apps/plaza/public/retratos");
@@ -85,7 +86,7 @@ const { chromium } = await import("playwright-core");
 function chrome() {
   if (process.env.CHROME) return process.env.CHROME;
   try { const p = chromium.executablePath(); if (existsSync(p)) return p; } catch { /* no default install */ }
-  throw new Error("retratos: no encuentro Chromium. Pon CHROME=/ruta/a/chrome (p. ej. …/ms-playwright/chromium-1234/chrome-linux64/chrome).");
+  return resolveChrome({ kind: "chrome" }); // newest installed build in the browser caches, or an error with the install command
 }
 const b = await chromium.launch({ executablePath: chrome(), args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 try {

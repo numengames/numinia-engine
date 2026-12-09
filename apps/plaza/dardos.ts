@@ -41,7 +41,7 @@ type Dardos = {
   alCambiar(fn: (que: "estado" | "sitios" | "clavados" | "duelo") => void): () => void;
 };
 type Vista = {
-  dardos: { sitios(l: Sitio[]): void; clavados(l: Dardo[]): void; apuntar(id: string, origen: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }): { x: number; y: number } | null } & Partial<PlazaDianas>;
+  dardos: { sitios(l: Sitio[]): void; clavados(l: Dardo[]): void; apuntar(id: string, origen: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }): { x: number; y: number } | null } & { linea(id: string): { rumbo: number } | null } & Partial<PlazaDianas>;
   dardosAR(o: { alLanzar: (x: number, y: number, fuerza: number) => void; alColocar?: (pared: boolean) => void; zona?: number; tiro?: (g: GestoAR) => TiroAR; idioma?: () => string; alPie?: () => void; alBoton?: (abajo: boolean) => void; alGuia?: (paso: number, saltada?: boolean) => void; guiaVista?: () => boolean; envolver?: (j: DianaAR) => DianaAR }): Promise<DianaAR | null>;
   arSupported(): Promise<boolean>;
   vrSupported(): Promise<boolean>;
@@ -212,7 +212,7 @@ export function montarDardos(o: { dardos: Dardos; view: Vista; session: { entity
   tablero.addEventListener("pointerup", alSoltar);
   tablero.addEventListener("pointercancel", () => { cargando = false; toque = null; });
   addEventListener("keydown", (ev) => {
-    if (!abierto || escribiendo()) return;
+    if (!abierto || escribiendo(ev)) return;
     const dir = TECLAS_APUNTAR[ev.code] ?? TECLAS_APUNTAR[ev.key];
     if (dir) { const d = ev.shiftKey ? PASO_FINO : PASO; aim = { x: aim.x + dir[0] * d, y: aim.y + dir[1] * d }; }
     else if (ev.code === "Space") { if (!ev.repeat) cargar(ev, "teclado"); }

@@ -69,7 +69,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
   let proveedor: Proveedor = { contenido: () => ({ tipo: "lista", vacio: "", filas: [] }), desactivadas: () => new Set() };
   let abierto = false, vista: Vista = "tu", encima = 0, encimaEn = 0, salirPideHasta = 0, firma = "", pintadoEn = 0, pinturas = 0;
   const paginas = new Map<Vista, number>();
-  let botones: { rect: Rect; accion: () => void }[] = [];
+  let botones: { rect: Rect; accion: () => void; fila?: string }[] = []; // `fila`: the row's text, for a list's buttons (checks find a button by its row, not by its position)
   const pos = new THREE.Vector3(), ojo = new THREE.Vector3();
   const imagenes = new Map<string, HTMLImageElement | "error">();
   let ultimoContenido: Contenido | null = null;
@@ -174,7 +174,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
       for (const [k, b] of bs.entries()) {
         const id = idBoton(botones.length);
         boton(g, rects[k], b.texto ?? "", { estilo: b.estilo ?? "normal", encima: encima === id, icono: b.icono, paths: h.iconos, tam: 30 });
-        botones.push({ rect: rects[k], accion: b.estilo === "desactivado" ? () => {} : b.accion });
+        botones.push({ rect: rects[k], accion: b.estilo === "desactivado" ? () => {} : b.accion, fila: fila.texto });
       }
     }
     if (conPag) {
@@ -455,7 +455,7 @@ export function createMenuInvocado(h: { scene: THREE.Object3D; salir: () => void
       return {
         abierto, vista, encima, toques: toquesHechos, modo: modoAhora(), cabecera: [textoSalir(modoAhora()), ...(hayOtro() ? [textoCambiar(modoAhora())] : [])], secciones: SECCIONES.map((x) => ({ id: x, nombre: ETIQUETAS[x], activa: !proveedor.desactivadas().has(x) })),
         contenido: ultimoContenido?.tipo ?? null, filas: ultimoContenido && "filas" in ultimoContenido ? ultimoContenido.filas.map((f) => f.texto) : ultimoContenido?.tipo === "chat" ? ultimoContenido.mensajes.map(textoDeMensaje) : ultimoContenido?.tipo === "paleta" ? ultimoContenido.colores.map((c) => c.nombre) : [],
-        botones: botones.length, pinturas,
+        botones: botones.length, filasBotones: botones.map((b) => b.fila ?? ""), pinturas,
         diagnostico: { visible: malla.visible, distanciaM: +d.toFixed(2), escalaMundo: +s.x.toFixed(3), anchoVisualGrados: +anguloGrados(MENU.anchoM * s.x, d || MENU.distM).toFixed(1), pos: [pos.x, pos.y, pos.z].map((v) => +v.toFixed(2)) },
       };
     },

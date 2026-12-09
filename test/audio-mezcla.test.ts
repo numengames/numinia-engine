@@ -117,7 +117,7 @@ test("la baliza repite más seguido cuanto más cerca, y se apaga al llegar", ()
 test("la baliza de luz (view.beacon) suena además solo si «Baliza sonora» está encendida", () => {
   const luces: string[] = []; const sonadas: string[] = [];
   const mk = (on: boolean) => {
-    const view = { beacon: (x: number, z: number, texto: string) => { luces.push(texto); }, oyente: () => ({ pose: () => ({ x: 0, y: 1.6, z: 0 }) }) };
+    const view = { beacon: (x: number, z: number, texto: string, _ms?: number) => { luces.push(texto); }, oyente: () => ({ pose: () => ({ x: 0, y: 1.6, z: 0 }) }) };
     const b = montarBalizaSonora(view, (id) => (id === "sonido.baliza" ? on : undefined), { sonar: (id) => { sonadas.push(id); return true; }, ahora: () => 0 });
     return { view, b };
   };

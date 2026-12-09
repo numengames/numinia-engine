@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import os from "node:os";
+import { resolveChrome } from "./e2e-chrome.mjs";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
@@ -53,7 +54,7 @@ const { chromium } = await import("playwright-core");
 function chrome() {
   if (process.env.CHROME) return process.env.CHROME;
   try { const p = chromium.executablePath(); if (existsSync(p)) return p; } catch { /* no default install */ }
-  throw new Error("banco: no encuentro Chromium. Pon CHROME=/ruta/a/chrome (p. ej. …/ms-playwright/chromium-1248/chrome-linux64/chrome).");
+  return resolveChrome({ kind: "chrome" }); // newest installed build in the browser caches, or an error with the install command
 }
 
 let vite = null;

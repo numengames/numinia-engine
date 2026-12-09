@@ -57,14 +57,14 @@ test("fauna on: three groups-worth of insects and birds appear in the nature gro
 test("fauna: changing only density / species rebuilds just the fauna; terrain, trees and grass keep their objects", async () => {
   const { n, padre } = banco("C");
   await n.aplicar({ semilla: 9, faunaDensidad: 1 });
-  const grupo = n.grupo!, terreno = n.terreno, antes = mallas(grupo).filter((m) => !n.fauna!.insectos.mallas.includes(m) && m !== n.fauna!.aves.malla);
+  const grupo = n.grupo!, terreno = n.terreno, antes = mallas(grupo).filter((m) => !n.fauna!.insectos.mallas.includes(m as never) && m !== (n.fauna!.aves.malla as unknown));
   const f1 = n.fauna!, hijos = grupo.children.length;
   await n.aplicar({ semilla: 9, faunaDensidad: 0.4 });
   assert.equal(n.grupo, grupo, "same nature group");
   assert.equal(n.terreno, terreno, "same terrain object (not rebuilt)");
   assert.notEqual(n.fauna, f1, "the fauna was rebuilt");
   assert.equal(grupo.children.length, hijos, "no leftovers: the old fauna left the group");
-  const despues = mallas(grupo).filter((m) => !n.fauna!.insectos.mallas.includes(m) && m !== n.fauna!.aves.malla);
+  const despues = mallas(grupo).filter((m) => !n.fauna!.insectos.mallas.includes(m as never) && m !== (n.fauna!.aves.malla as unknown));
   assert.deepEqual(despues.map((m) => m.id), antes.map((m) => m.id), "terrain, trees, grass: the very same meshes");
   const f2 = n.fauna!;
   await n.aplicar({ semilla: 9, faunaDensidad: 0.4, faunaEspecies: "mariposa-rele" });

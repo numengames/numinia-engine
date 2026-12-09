@@ -18,6 +18,7 @@ import asiento from "./asiento/client.ts"; // v1: sitting down for real (the pos
 import burbujas from "./burbujas/client.ts"; // v1: voice bubbles (the notice, the icon in «Gente»; the server decides who is heard)
 import baculo from "./baculo/client.ts"; // v1: the Director's staff (pedestal, in hand, badge in «Gente»)
 import espacios from "./espacios/client.ts"; // Y50b: own private spaces; the page keeps which one is yours and the switch (the panel apps/plaza/espacios.ts is lazy)
+import sucesos from "./sucesos/client.ts"; // Y48b: world events; the page keeps the list, the switch and what the server tells (the card apps/plaza/sucesos.ts is lazy)
 import dados from "./dados/client.ts"; // v1: dice the server rolls (the dice card and the tower's buttons: apps/plaza/dados.ts) // N10: digital goods — a chest's «objeto» becomes yours (signed receipt, inventory)
 
 import teletransporte from "./teletransporte/client.ts"; // N16: «Gente» and the light of the trip (apps/plaza/gente.ts; packages/render/src/teletransporte.ts)
@@ -45,5 +46,5 @@ import sonido from "./sonido/client.ts"; // S6: the sounds of the house — the 
 import interruptores from "./funciones/client.ts"; // f1: the world's feature switches (`__numinia.funciones`; the panel is f3/v3)
 import fichaMundo from "./ficha-mundo/client.ts"; // H7: the world's settings (title, picture, default avatar, people limit)
 import espejo from "./espejo/client.ts"; // mundo-hermes: things from outside drawn as flat black-and-white shapes; the card to touch them is apps/plaza/espejo.ts (lazy)
-const funciones: ClientPart[] = [gestos, despertar, objetos, avatar, chat, frases, ...misiones, entorno, elementos, pesca, lucha, derribado, bienes, dardos, dados, espacios, baculo, asiento, burbujas, director, teletransporte, web, puertas, botones, cogibles, suelo, vuelo, naturaleza, espacioBase, fichaMundo, interruptores, contadores, disparadores, cerradura, movedores, inventario, ancestros, ia, burbuja, llamar, sonido, espejo, impulso];
+const funciones: ClientPart[] = [gestos, despertar, objetos, avatar, chat, frases, ...misiones, entorno, elementos, pesca, lucha, derribado, bienes, dardos, dados, espacios, sucesos, baculo, asiento, burbujas, director, teletransporte, web, puertas, botones, cogibles, suelo, vuelo, naturaleza, espacioBase, fichaMundo, interruptores, contadores, disparadores, cerradura, movedores, inventario, ancestros, ia, burbuja, llamar, sonido, espejo, impulso];
 export default funciones;

@@ -2,11 +2,12 @@
 // inside the panel and the screen, are at least 44 px tall, the arrows move the focus, Enter picks (the card turns «pressed»),
 // an invalid .vrm says why inside the panel, and Esc closes it. Desktop 1280×720 and a phone 390×844. Gets BASE from tools/auto.sh e2e.
 import { createRequire } from "node:module";
+import { resolveChrome } from "../e2e-chrome.mjs";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 const { chromium } = createRequire(import.meta.url)(PW);

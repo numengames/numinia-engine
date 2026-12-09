@@ -2,7 +2,8 @@
 // Hyperfy2 has the same idea (/api/upload, name = hash, never stored twice) but lets anyone upload anything; here:
 //   - the page proves who it is with its guest token (I1) in `Authorization: Bearer <token>` (401 without a valid one)
 //     and the server asks the same `construir` permission as every building intent (403; H3 makes it roles);
-//   - only the kinds in ficheros.ts TIPOS (415), each with its cap (413), all uploads together under a cap (507);
+//   - only the kinds in ficheros.ts TIPOS (415), each with its cap (413), all uploads together under a cap (507), and each guest identity
+//     under its own cap (507, SUBIDAS_POR_PERSONA_MB: the sums are rebuilt from subidas.jsonl at start, so a restart forgets nothing);
 //   - the server computes the sha256 itself (422 if it is not the one in the path) and checks the bytes: a .glb is
 //     read whole (header, chunks, JSON), the rest by their first bytes (422);
 //   - the file is named only by that sha256 and the allowed extension (no path from the client ever reaches the
@@ -11,11 +12,11 @@
 //     never served (only <64 hex>.<kind> names are) and never sent to pages.
 // GET and HEAD /a/<sha256>.<ext> are activos.ts (the page asks HEAD first and skips the upload when it is there).
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { appendFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { comprobarFichero, motivo, SUBIDAS_TOTAL_MB, TIPOS, TOPES_MB } from "../../net/src/ficheros.ts";
+import { comprobarFichero, motivo, SUBIDAS_POR_PERSONA_MB, SUBIDAS_TOTAL_MB, TIPOS, TOPES_MB } from "../../net/src/ficheros.ts";
 import type { Activos } from "./activos.ts";
 
 /** J18b: how long a stroke file that was uploaded and never placed stays in /a/ before the server removes it (limits.json `stroke_unplaced_minutes`). */
@@ -42,6 +43,7 @@ export type OpcionesSubidas = {
   puede(who: Quien, entity: number): boolean;           // H1: may this guest build here?
   topesMB?: Partial<Record<string, number>>;            // tests: smaller caps
   totalMB?: number;                                     // tests: a smaller total
+  porPersonaMB?: number;                                // tests: a smaller cap per guest identity
   log?: (line: string) => void;
   guardado?: (hash: string, tipo: string) => void;      // N22: a new file is on disk (the server makes its lighter copy)
 };
@@ -56,18 +58,45 @@ export class Subidas {
    *  world refuses (or that is never placed) is removed by `barrerTrazos` after `TRAZO_SIN_COLOCAR_MIN`; one that is placed leaves this list for good. */
   private readonly trazosSinColocar = new Map<string, number>();
   private total = 0; // bytes already uploaded (the house library does not count)
+  /** Bytes each guest identity has uploaded (files it was first to upload and that are still on disk), and who owns each file: both rebuilt at
+   *  start from subidas.jsonl. A repeated upload of a file somebody else put there costs the repeater nothing. */
+  private readonly porPersona = new Map<string, number>();
+  private readonly duenoDe = new Map<string, string>();
 
   constructor(o: OpcionesSubidas) {
     this.o = o; this.dir = o.dir; this.log = o.log ?? (() => {});
     if (!o.dir) return;
     try {
       mkdirSync(o.dir, { recursive: true });
-      for (const f of readdirSync(o.dir)) if (YA_SUBIDO.test(f)) this.total += statSync(join(o.dir, f)).size;
+      const enDisco = new Map<string, number>();
+      for (const f of readdirSync(o.dir)) if (YA_SUBIDO.test(f)) { const tam = statSync(join(o.dir, f)).size; enDisco.set(f, tam); this.total += tam; }
+      this.reconstruirPorPersona(o.dir, enDisco);
     } catch (e) { this.log(`[subidas] no puedo usar ${o.dir}: ${String((e as Error)?.message ?? e)}`); }
   }
 
+  /** The record says who uploaded what; only files still on disk count, each once (the LAST line for a name is its owner: a swept stroke that
+   *  came back belongs to whoever sent it again). */
+  private reconstruirPorPersona(dir: string, enDisco: ReadonlyMap<string, number>): void {
+    let texto = "";
+    try { texto = readFileSync(join(dir, "subidas.jsonl"), "utf8"); } catch { return; } // no record yet
+    for (const linea of texto.split("\n")) {
+      if (!linea) continue;
+      let r: { sha256?: unknown; tipo?: unknown; quien?: unknown };
+      try { r = JSON.parse(linea); } catch { continue; } // a half line from a crash: skip it
+      if (typeof r.sha256 !== "string" || typeof r.tipo !== "string" || typeof r.quien !== "string") continue;
+      const nombre = `${r.sha256}.${r.tipo}`;
+      if (enDisco.has(nombre)) this.duenoDe.set(nombre, r.quien);
+    }
+    for (const [nombre, id] of this.duenoDe) this.porPersona.set(id, (this.porPersona.get(id) ?? 0) + enDisco.get(nombre)!);
+  }
+
+  /** Bytes this guest identity has uploaded and that are still there (tests and the owner's tools). */
+  usadoPor(id: string): number { return this.porPersona.get(id) ?? 0; }
+  private sumarPersona(id: string, bytes: number): void { this.porPersona.set(id, Math.max(0, (this.porPersona.get(id) ?? 0) + bytes)); }
+
   tope(tipo: string): number { return (this.o.topesMB?.[tipo] ?? TOPES_MB[tipo] ?? 0) * MB; }
   private get totalMax(): number { return (this.o.totalMB ?? SUBIDAS_TOTAL_MB) * MB; }
+  private get personaMax(): number { return Math.floor((this.o.porPersonaMB ?? SUBIDAS_POR_PERSONA_MB) * MB); }
 
   /** PUT or OPTIONS on /a/…: always answers. */
   atender(method: string, path: string, req: IncomingMessage, res: ServerResponse): void {
@@ -131,7 +160,7 @@ export class Subidas {
       if (ahora - cuando < esperaMs) continue;
       this.trazosSinColocar.delete(hash);
       const ruta = join(this.dir, `${hash}.trazo`);
-      try { const tam = statSync(ruta).size; unlinkSync(ruta); this.total = Math.max(0, this.total - tam); }
+      try { const tam = statSync(ruta).size; unlinkSync(ruta); this.total = Math.max(0, this.total - tam); const dueno = this.duenoDe.get(`${hash}.trazo`); if (dueno !== undefined) this.sumarPersona(dueno, -tam); this.duenoDe.delete(`${hash}.trazo`); }
       catch { continue; } // already gone
       this.o.activos.olvidarTrazo(hash); quitados.push(hash);
       this.log(`[subidas] quito el trazo ${hash.slice(0, 12)}…: se subió y no se colocó en ${Math.round(esperaMs / 60_000)} min`);
@@ -147,17 +176,23 @@ export class Subidas {
     const nombre = `${hash}.${tipo}`, hecho = { sha256: hash, tipo, bytes: bytes.length, url: `/a/${nombre}` };
     if (this.o.activos.buscar(hash, tipo) || this.escribiendo.has(nombre)) { this.stats.repetidas++; if (tipo === "trazo" && this.trazosSinColocar.has(hash)) this.trazosSinColocar.set(hash, Date.now()); return [200, { ...hecho, nuevo: false }]; }
     if (this.total + bytes.length > this.totalMax) return [507, { error: `El servidor ya no tiene sitio para más subidas (tope de ${this.totalMax / MB} MB entre todas).` }];
+    const usado = this.usadoPor(who.id);
+    if (usado + bytes.length > this.personaMax) {
+      const mb = (n: number) => Number((n / MB).toFixed(3));
+      return [507, { error: `Tu cupo de subidas está lleno: llevas ${mb(usado)} MB de ${mb(this.personaMax)} MB y este fichero pesa ${mb(bytes.length)} MB (your upload quota is full: ${mb(usado)} MB of ${mb(this.personaMax)} MB used, this file is ${mb(bytes.length)} MB). Avisa a quien administra el mundo. / Ask whoever runs the world.`, usado: usado, tope: this.personaMax }];
+    }
     const dir = this.dir!, tmp = join(dir, `.subiendo-${randomBytes(6).toString("hex")}`);
-    this.total += bytes.length; this.escribiendo.add(nombre); // reserved before writing: two at once never pass the total
+    this.total += bytes.length; this.sumarPersona(who.id, bytes.length); this.escribiendo.add(nombre); // reserved before writing: two at once never pass the total, nor one identity's cap
     try {
       await writeFile(tmp, bytes);
       await rename(tmp, join(dir, nombre));
     } catch (e) {
-      this.total -= bytes.length;
+      this.total -= bytes.length; this.sumarPersona(who.id, -bytes.length);
       await unlink(tmp).catch(() => {});
       this.log(`[subidas] no puedo guardar ${nombre} en ${dir}: ${String((e as Error)?.message ?? e)}`);
       return [500, { error: "El servidor no pudo guardar el fichero; avisa a quien lo administra." }];
     } finally { this.escribiendo.delete(nombre); }
+    this.duenoDe.set(nombre, who.id);
     this.stats.guardadas++; this.stats.bytes += bytes.length;
     if (tipo === "trazo") this.trazosSinColocar.set(hash, Date.now());
     const linea = { cuando: new Date().toISOString(), sha256: hash, tipo, bytes: bytes.length, quien: who.id, nombre: who.nombre, fichero };

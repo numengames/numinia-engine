@@ -22,7 +22,7 @@ export const loadModel = async (url: string): Promise<Gltf> => (await prepararGl
 export function bakeVat(gltf: Gltf, clipName = "Walking", fps = 30, targetHeight = 1.7): Bake {
   const t0 = performance.now();
   const root = gltf.scene;
-  const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
+  const clip = THREE.AnimationClip.findByName(gltf.animations, clipName) as THREE.AnimationClip; // null if the model lacks it: the mixer then fails, as before (no runtime check, so no bytes)
   const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(clip).play();
   const meshes: THREE.Mesh[] = [];
@@ -125,7 +125,7 @@ export function createVatCrowd(bake: Bake, count: number) {
 
 /** N real skinned clones, each with its own mixer (the expensive, near-avatar path). */
 export function createFullCrowd(gltf: Gltf, bake: Bake, count: number, clipName = "Walking") {
-  const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
+  const clip = THREE.AnimationClip.findByName(gltf.animations, clipName) as THREE.AnimationClip; // null if the model lacks it: the mixer then fails, as before (no runtime check, so no bytes)
   const group = new THREE.Group();
   const figures: { obj: THREE.Object3D; mixer: THREE.AnimationMixer }[] = [];
   for (let i = 0; i < count; i++) {

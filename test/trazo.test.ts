@@ -110,7 +110,7 @@ test("PUT /a/<sha>.trazo: a good stroke is stored and served, a broken one is 42
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "trazos-"));
   const srv = await startServer({ port: 0, host: "127.0.0.1", statsMs: 60_000, secret: "una-clave-de-prueba-larga", construir: "todos", subidas: dir, features: [crearObjetos()], log: () => {} });
   const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
-  const subir = (b: Uint8Array) => fetch(`http://127.0.0.1:${srv.port}/a/${sha(b)}.trazo`, { method: "PUT", body: b, headers: { authorization: `Bearer ${BILLETE}`, "x-nombre-fichero": "trazo.trazo" } });
+  const subir = (b: Uint8Array) => fetch(`http://127.0.0.1:${srv.port}/a/${sha(b)}.trazo`, { method: "PUT", body: b as BodyInit, headers: { authorization: `Bearer ${BILLETE}`, "x-nombre-fichero": "trazo.trazo" } });
   try {
     const ok = bytes(bueno());
     const r = await subir(ok);

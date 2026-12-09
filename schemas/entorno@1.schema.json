@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:entorno@1",
+  "title": "entorno@1 — the environment of a world: sky, sun, light, fog, wind, ground, camera, pace",
+  "description": "<world>/entorno/entorno.json, written `\"schema\": \"numinia-engine/entorno@1\"` (features/entorno/esquema.ts, validarEntorno and its readers). A file says only what it changes over the house defaults; every key is optional. Keys this engine does not know are KEPT (a newer writer's keys survive), so nothing here forbids them. Colours are \"#rrggbb\". Ranges are the engine's own (features/entorno/feature.ts); angles in degrees, distances in metres. A block that is not an object (`\"cielo\": \"x\"`) is silently ignored by the engine and refused here, on purpose: it is always a mistake. Engine-only rules: a glowing path must measure 0.5–2000 m (`desde` and `hasta` cannot be the same point).",
+  "type": "object",
+  "properties": {
+    "schema": { "const": "numinia-engine/entorno@1", "description": "The format tag; may be left out (a preset has none)." },
+    "preset": { "enum": ["día", "amanecer", "atardecer", "noche", "niebla", "tormenta", "nublado", "jardín", "propio"], "description": "A named environment this file starts from; «propio» = adjusted by hand." },
+    "cielo": {
+      "type": "object",
+      "description": "The sky.",
+      "properties": {
+        "tipo": { "enum": ["atmosfera", "degradado", "color"], "description": "«atmosfera» = a physical sky (costs more on a phone), «degradado» = a flat gradient from `arriba` to `horizonte`, «color» = one flat colour." },
+        "arriba": { "$ref": "#/$defs/color", "description": "Colour at the top of the sky." },
+        "horizonte": { "$ref": "#/$defs/color", "description": "Colour at the horizon." },
+        "imagen": { "type": "string", "maxLength": 72, "x-maxBytes": 72, "description": "«<sha256>.<ext>» of a picture in /a/, or \"\"." },
+        "turbidez": { "type": "number", "minimum": 0, "maximum": 20, "description": "Haze of the physical sky." },
+        "nubes": { "type": "number", "minimum": 0, "maximum": 1, "description": "Cloud cover, 0–1." }
+      }
+    },
+    "luz": {
+      "type": "object",
+      "description": "Ambient light.",
+      "properties": {
+        "hdr": { "type": "string", "maxLength": 72, "x-maxBytes": 72, "description": "«<sha256>.<ext>» of a light picture in /a/, or \"\" (the light then comes from the sky itself)." },
+        "ambiente": { "type": "number", "minimum": 0, "maximum": 10, "description": "Strength of the ambient light." },
+        "cielo": { "$ref": "#/$defs/color", "description": "Ambient colour from above." },
+        "suelo": { "$ref": "#/$defs/color", "description": "Ambient colour bounced from the ground." }
+      }
+    },
+    "hora": {
+      "type": "object",
+      "description": "The clock of the world.",
+      "properties": {
+        "valor": { "type": "number", "minimum": 0, "maximum": 24, "description": "Hour of the day, 0–24." },
+        "mueveElSol": { "type": "boolean", "description": "true = the sun follows `valor`." },
+        "cicloMinutos": { "type": "number", "minimum": 0, "maximum": 1440, "description": "Real minutes a whole day takes; 0 = the hour stands still." }
+      }
+    },
+    "sol": {
+      "type": "object",
+      "description": "The sun.",
+      "properties": {
+        "sigueAlReal": { "type": "boolean", "description": "true = a person may, if they accept, see the sun where they really are (nothing leaves their browser)." },
+        "altura": { "type": "number", "minimum": -90, "maximum": 90, "description": "Degrees above the horizon." },
+        "rumbo": { "type": "number", "minimum": -180, "maximum": 180, "description": "Degrees from north towards the east." },
+        "intensidad": { "type": "number", "minimum": 0, "maximum": 20, "description": "Strength of the sunlight; 0 = no sun." },
+        "color": { "$ref": "#/$defs/color", "description": "Colour of the sunlight." }
+      }
+    },
+    "niebla": {
+      "type": "object",
+      "description": "Fog.",
+      "properties": {
+        "cerca": { "type": "number", "minimum": 0, "maximum": 5000, "description": "Metres where the fog starts." },
+        "lejos": { "type": "number", "minimum": 0, "maximum": 5000, "description": "Metres where it is total; 0 = no fog." },
+        "color": { "$ref": "#/$defs/color", "description": "Fog colour (ignored while `delCielo` is true)." },
+        "delCielo": { "type": "boolean", "description": "true = the fog takes its colour from the horizon of the sky." }
+      }
+    },
+    "viento": {
+      "type": "object",
+      "description": "Wind, which moves trees and grass.",
+      "properties": {
+        "rumbo": { "type": "number", "minimum": -180, "maximum": 180, "description": "Degrees the wind blows towards." },
+        "fuerza": { "type": "number", "minimum": 0, "maximum": 40, "description": "Metres per second." }
+      }
+    },
+    "suelo": {
+      "type": "object",
+      "description": "The ground.",
+      "properties": {
+        "tipo": { "enum": ["hierba", "tierra", "arena", "roca", "nieve", "liso", "ninguno"], "description": "Its look and the sound of steps; «liso» = plain colour, «ninguno» = no ground at all (floating islands: you fall to `sueloMinimo`)." },
+        "color": { "$ref": "#/$defs/color", "description": "Tint of the ground." },
+        "escala": { "type": "number", "minimum": 0.1, "maximum": 20, "description": "Size of the texture tile; 1 = as the texture is." },
+        "forma": { "enum": ["plano", "disco"], "description": "«plano» = endless (the default); «disco» = round, and then `radio` is needed." },
+        "radio": { "type": "number", "description": "Metres from the origin to the edge of a «disco» ground: 5–1900 (checked when `forma` is not «plano»); past it you fall and come back to the spawn point." }
+      },
+      "if": { "required": ["forma"], "not": { "properties": { "forma": { "const": "plano" } } } },
+      "then": { "required": ["radio"], "properties": { "radio": { "type": "number", "minimum": 5, "maximum": 1900 } } }
+    },
+    "tono": {
+      "type": "object",
+      "description": "Tone mapping of the picture.",
+      "properties": {
+        "curva": { "enum": ["agx", "aces", "neutro", "ninguno"], "description": "The tone curve." },
+        "exposicion": { "type": "number", "minimum": 0.05, "maximum": 8, "description": "Exposure; 1 = as is." }
+      }
+    },
+    "hitos": { "type": "boolean", "description": "true = the engine's reference pillars are drawn." },
+    "rejilla": { "type": "boolean", "description": "true = a grid is drawn on the ground." },
+    "mapa": {
+      "type": "object",
+      "description": "How the maps show the world.",
+      "properties": {
+        "corte": { "type": "number", "minimum": 0, "maximum": 60, "description": "Metres above the ground where the maps cut the world, like an architect's floor plan; 0 = no cut (roofs show)." }
+      }
+    },
+    "aparicion": {
+      "type": ["object", "null"],
+      "description": "Where people appear: the square of half-side `radio` centred at (x, z). Absent = a 40 m square around the origin.",
+      "required": ["x", "z", "radio"],
+      "properties": {
+        "x": { "type": "number", "minimum": -1960, "maximum": 1960, "description": "Metres." },
+        "z": { "type": "number", "minimum": -1960, "maximum": 1960, "description": "Metres." },
+        "radio": { "type": "number", "minimum": 1, "maximum": 40, "description": "Half the side of the square, metres." },
+        "giro": { "type": ["number", "null"], "minimum": -180, "maximum": 180, "description": "Degrees faced on arrival (0 looks towards +z, 90 towards +x, 180 towards −z); absent = −z." }
+      }
+    },
+    "aparicionFoto": { "type": ["boolean", "null"], "description": "true = whoever opens the link of a photo appears where it was taken, not in the spawn area. Off when absent." },
+    "camara": {
+      "type": ["object", "null"],
+      "description": "The camera a person gets on arrival.",
+      "properties": {
+        "inicio": { "enum": ["tercera", "primera"], "description": "«primera» = with the character's eyes; «tercera» = seen from behind (the default)." },
+        "distanciaMax": { "type": "number", "minimum": 1, "maximum": 20, "description": "Farthest the third-person camera goes, metres (an interior: 2.5)." }
+      }
+    },
+    "movimiento": {
+      "type": ["object", "null"],
+      "description": "The pace of the world; a missing key keeps the house value (1.5 m/s, 4 m/s, 60°).",
+      "properties": {
+        "andar": { "type": "number", "minimum": 0.5, "maximum": 6, "description": "Walking speed, m/s (rounded to 0.1)." },
+        "correr": { "type": "number", "minimum": 0.5, "maximum": 6, "description": "Running speed, m/s (rounded to 0.1)." },
+        "fov": { "type": "number", "minimum": 30, "maximum": 110, "description": "Field of view of the camera, degrees (rounded to 1)." }
+      }
+    },
+    "sueloMinimo": { "type": "number", "minimum": -500, "maximum": 500, "description": "Metres: under this height a person has fallen into the void and is put back. Needed when `vuelta` is there." },
+    "vuelta": {
+      "type": ["object", "null"],
+      "description": "A fixed point to come back to after a fall.",
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number", "minimum": -2000, "maximum": 2000, "description": "Metres." },
+        "y": { "type": "number", "minimum": -500, "maximum": 500, "description": "Metres." },
+        "z": { "type": "number", "minimum": -2000, "maximum": 2000, "description": "Metres." },
+        "siempre": { "type": "boolean", "description": "true = always back to this point; else only until a safe spot is known." }
+      }
+    },
+    "vuelo": { "enum": ["nadie", "constructores", "todos"], "description": "Who may fly in this world; absent = nobody." },
+    "tema": { "enum": ["black-and-white"], "description": "The look of the page's panels; absent = the house look." },
+    "caminos": {
+      "type": "array",
+      "maxItems": 14,
+      "description": "Glowing paths on the floor: each a strip of light with a pulse running along it.",
+      "items": {
+        "type": "object",
+        "required": ["desde", "hasta"],
+        "properties": {
+          "desde": { "$ref": "#/$defs/punto", "description": "[x, z] where the path starts." },
+          "hasta": { "$ref": "#/$defs/punto", "description": "[x, z] where it ends." }
+        }
+      }
+    },
+    "caminosColor": { "$ref": "#/$defs/color", "description": "Colour of the light of the paths (the house one is #7fe8ff)." },
+    "notas": { "type": "string", "description": "For people; the engine ignores it." }
+  },
+  "allOf": [
+    { "if": { "required": ["vuelta"] }, "then": { "required": ["sueloMinimo"] } }
+  ],
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "\"#rrggbb\"." },
+    "punto": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number", "minimum": -1960, "maximum": 1960 }
+    }
+  }
+}

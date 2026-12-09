@@ -51,7 +51,7 @@ export function montarLlamarIA(o: {
   const aceptar = el("button", { type: "button", id: "llamar-ia-aceptar", className: "principal" });
   const cancelarA = el("button", { type: "button", id: "llamar-ia-cancelar-aviso" });
   const filaAviso = el("div", { className: "gente-botones" }, aceptar, cancelarA);
-  const campo = el("input", { type: "text", id: "llamar-ia-texto", autocomplete: "off", enterkeyhint: "send" });
+  const campo = el("input", { type: "text", id: "llamar-ia-texto", autocomplete: "off", enterKeyHint: "send" });
   const etiqueta = el("label", { htmlFor: "llamar-ia-texto", className: "gente-letra" });
   const ayuda = el("p", { className: "gente-letra", id: "llamar-ia-ayuda" });
   const contador = el("span", { id: "llamar-ia-contador", className: "llamar-contador" });

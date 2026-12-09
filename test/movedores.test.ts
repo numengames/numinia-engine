@@ -116,7 +116,7 @@ test("vaiven: rides A→B over its duration (published a few times a second, not
   assert.ok(vistos - antes < 55, `fewer state changes than ticks (5 Hz, not 20 Hz): got ${vistos - antes}`);
   assert.ok(vistos - antes >= 2, "at least a couple of published poses while it rides");
   assert.deepEqual(oidos, ["plat-llega"]);
-  assert.equal(a.placed.get("movedores:plat1")?.y, 4);
+  assert.equal((a.placed.get("movedores:plat1") as { y?: number } | undefined)?.y, 4);
 
   pump(60); // another 1 s wait + 2 s ride (60 ticks) lands 10 ticks into the pause back at A
   assert.equal(a.m.uno("plat1")!.lado, "a"); assert.equal(a.m.uno("plat1")!.y, 0);

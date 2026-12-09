@@ -17,7 +17,7 @@ import tabla from "../features/pesca/peces.json" with { type: "json" };
 import funciones from "../features/servidor.ts";
 import clientes from "../features/cliente.ts";
 
-const PECES = (tabla as { peces: Pez[] }).peces;
+const PECES = (tabla as unknown as { peces: Pez[] }).peces;
 const SITIO = { id: "estanque", nombre: "Estanque", x: 10, z: 0, y: 0, radio: 3 };
 const sign = signer("una-clave-de-prueba-larga");
 type Keeper = GuestKeeper & { token: string | null };
@@ -66,7 +66,7 @@ test("pesca: tirarPez is deterministic from the seed, respects the table (sizes 
 });
 
 test("pesca: the fight, pure: reeling raises tension and progress, resting lowers both; 100 tension breaks the line; a sensible angler lands the common fish in 8-25 s", () => {
-  const pez = { ...PECES[0], cm: 40, fuerza: PECES[0].fuerza };
+  const pez = { ...PECES[0], cm: 40, fuerza: PECES[0].fuerza } as unknown as Parameters<typeof pasoPelea>[0]["pez"];
   const nuevo = () => ({ pez, tension: PELEA.tensionInicial, progreso: PELEA.progresoInicial, recogiendo: true, t: 0, arrancada: "no" as const, proxima: 99, dura: 0 });
   const f = nuevo();
   for (let i = 0; i < 10; i++) assert.equal(pasoPelea(f, 1 / HZ), null);

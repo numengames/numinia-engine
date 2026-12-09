@@ -8,6 +8,7 @@
 // the rest of aventura/; the page title and GET /status read it. No ficha = the engine's defaults, as before.
 // One folder is the engine's own, agentes/ (agente@1, numinia-archive ADR-080): the outside AIs this world lets in,
 // one file per agent with its PUBLIC key (never a private one: the file travels in the zip). server/puerta.ts reads it.
+import { explicarJson } from "../../core/src/index.ts";
 import type { Issue } from "../../core/src/index.ts";
 import { AGENTE_ID, MARCA_IA } from "../../instance/src/identidad.ts";
 import { clavePublica } from "../../agent/src/llave.ts";
@@ -132,12 +133,12 @@ export function leerFicha(dir: string | null): { ficha: Ficha | null; problemas:
     texto = readFileSync(p, "utf8");
   } catch { return { ficha: null, problemas: [] }; } // no ficha: the world does not say its name
   let o: unknown;
-  try { o = JSON.parse(texto); } catch (e) { return { ficha: null, problemas: [`${FICHA_FICHERO}: JSON roto (${(e as Error).message})`] }; }
+  try { o = JSON.parse(texto); } catch (e) { return { ficha: null, problemas: [`${FICHA_FICHERO}: JSON roto (${explicarJson(texto, e)})`] }; }
   const r = validarFicha(o);
   if (r.ok) { // the world's words in its language: name and description from idiomas/<lang>.ficha.json (a bad translation is said and left out)
     const t = leerTraduccion(dir, r.value.idioma ?? IDIOMA_DEFECTO, FICHA_FICHERO, AVENTURA_FICHERO_MAX);
     if (t !== null) {
-      let o2: unknown; try { o2 = JSON.parse(t); } catch (e) { return { ficha: r.value, problemas: [`idiomas/${r.value.idioma}.${FICHA_FICHERO}: JSON roto (${(e as Error).message})`] }; }
+      let o2: unknown; try { o2 = JSON.parse(t); } catch (e) { return { ficha: r.value, problemas: [`idiomas/${r.value.idioma}.${FICHA_FICHERO}: JSON roto (${explicarJson(t, e)})`] }; }
       const v = validarFicha(o2, `idiomas/${r.value.idioma}.${FICHA_FICHERO}`);
       if (!v.ok) return { ficha: r.value, problemas: v.issues.map((i) => `${i.path}: ${i.message}`) };
       return { ficha: { ...r.value, nombre: v.value.nombre, ...(v.value.descripcion !== undefined ? { descripcion: v.value.descripcion } : {}) }, problemas: [] };
@@ -266,7 +267,7 @@ export function leerAgentes(ficheros: readonly { fichero: string; texto: string 
   for (const f of ficheros) {
     if (!f.fichero.endsWith(".json")) continue;
     let o: unknown;
-    try { o = JSON.parse(f.texto); } catch (e) { problemas.push(`${f.fichero}: JSON roto (${(e as Error).message})`); continue; }
+    try { o = JSON.parse(f.texto); } catch (e) { problemas.push(`${f.fichero}: JSON roto (${explicarJson(f.texto, e)})`); continue; }
     const r = validarAgente(o, f.fichero);
     if (!r.ok) { problemas.push(...r.issues.map((i) => `${i.path}: ${i.message}`)); continue; }
     const id = r.value.id;

@@ -10,6 +10,7 @@
 // each at most TRIANGULOS_MAX_VRM triangles and TOPES_MB.vrm. Validation returns Result-like values and never throws.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
+import { encontrado, quisisteDecir } from "../../core/src/index.ts";
 import type { Issue } from "../../core/src/index.ts";
 import { comprobarFichero, TOPES_MB } from "../../net/src/ficheros.ts";
 import { infoVrm, revisarAvatarDelMundo, TRIANGULOS_MAX_VRM } from "./vrm.ts";
@@ -43,7 +44,7 @@ export function leerAvataresMundo(crudo: unknown, archivoDe: (sha256: string, ex
   if (crudo === undefined) return { lista, problemas };
   const raiz = crudo as { schema?: unknown; avatares?: unknown } | null;
   if (!raiz || typeof raiz !== "object" || Array.isArray(raiz)) return { lista, problemas: [{ path: "avatares.json", message: "debe ser un objeto { schema, avatares: [...] }" }] };
-  if (raiz.schema !== ESQUEMA_AVATARES_MUNDO) problemas.push({ path: "avatares.json.schema", message: `debe ser «${ESQUEMA_AVATARES_MUNDO}»` });
+  if (raiz.schema !== ESQUEMA_AVATARES_MUNDO) problemas.push({ path: "avatares.json.schema", message: `debe ser «${ESQUEMA_AVATARES_MUNDO}»${encontrado(raiz.schema)}` });
   if (!Array.isArray(raiz.avatares)) return { lista, problemas: [...problemas, { path: "avatares.json.avatares", message: "debe ser una lista de avatares" }] };
   const ids = new Set<string>(), vistos = new Set<string>();
   raiz.avatares.forEach((a: unknown, i) => {
@@ -51,14 +52,14 @@ export function leerAvataresMundo(crudo: unknown, archivoDe: (sha256: string, ex
     if (!a || typeof a !== "object" || Array.isArray(a)) return mal("", "debe ser un objeto");
     const x = a as Record<string, unknown>;
     if (lista.length >= AVATARES_MUNDO_MAX) return mal("", `un mundo lleva como mucho ${AVATARES_MUNDO_MAX} avatares`);
-    if (typeof x.id !== "string" || !ID.test(x.id)) return mal("id", "«a-z0-9-», hasta 32 caracteres, empieza por letra o cifra");
+    if (typeof x.id !== "string" || !ID.test(x.id)) return mal("id", `«a-z0-9-», hasta 32 caracteres, empieza por letra o cifra${encontrado(x.id)}`);
     if (ids.has(x.id)) return mal("id", `«${x.id}» está repetido`);
     const nombre = texto(x.nombre, NOMBRE_MAX);
     if (!nombre) return mal("nombre", `texto de 1 a ${NOMBRE_MAX} bytes`);
-    if (typeof x.sha256 !== "string" || !SHA256.test(x.sha256)) return mal("sha256", "los 64 hexadecimales del .vrm (el nombre que tiene en datos/activos/)");
+    if (typeof x.sha256 !== "string" || !SHA256.test(x.sha256)) return mal("sha256", `los 64 hexadecimales del .vrm (el nombre que tiene en datos/activos/)${encontrado(x.sha256)}`);
     if (vistos.has(x.sha256)) return mal("sha256", "ese fichero ya está en la lista con otro id");
     const licencia = typeof x.licencia === "string" ? LICENCIAS[x.licencia] : undefined;
-    if (!licencia) return mal("licencia", "«CC0» o «CC-BY-4.0» (un mundo no lleva otras)");
+    if (!licencia) return mal("licencia", `«CC0» o «CC-BY-4.0» (un mundo no lleva otras)${encontrado(x.licencia)}${quisisteDecir(x.licencia, Object.keys(LICENCIAS))}`);
     const credito = x.credito === undefined ? "" : texto(x.credito, CREDITO_MAX);
     if (credito === null) return mal("credito", `texto de hasta ${CREDITO_MAX} bytes`);
     if (licencia === "CC-BY" && !credito) return mal("credito", "CC BY exige el crédito: quién es el autor y qué se ha cambiado, tal como se verá junto al avatar");

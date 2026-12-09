@@ -68,7 +68,7 @@ function arrancar(c: Condiciones, storage: MemoryStorage, tarjeta: GuestKeeper) 
 test("huellaPunto: the title, the text, mandatory-or-not and the kind move it; the id does not; it is short", () => {
   const p = punto({ id: "a", titulo: "T", texto: "X" });
   assert.match(huellaPunto(p), /^[0-9a-f]{10}$/);
-  assert.equal(huellaPunto(p), huellaPunto({ ...p, id: "otro" }));
+  assert.equal(huellaPunto(p), huellaPunto({ ...p, id: "otro" } as typeof p));
   for (const otro of [{ ...p, titulo: "T2" }, { ...p, texto: "X2" }, { ...p, obligatorio: !p.obligatorio }, { ...p, tipo: "datos" as const }]) assert.notEqual(huellaPunto(otro), huellaPunto(p));
 });
 

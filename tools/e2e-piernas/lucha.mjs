@@ -13,13 +13,12 @@ import { existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync 
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 // CHROME wins; else the newest chrome-headless-shell the Playwright cache has (highest revision), whatever number it is today.
-const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const nuevo = () => { try { return readdirSync(CACHE).filter((d) => /^chromium_headless_shell-\d+$/.test(d)).sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1])).map((d) => join(CACHE, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find((p) => existsSync(p)); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? nuevo() ?? "";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const PVP = process.env.E2E_PVP === "1";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8798), VP = Number(process.env.E2E_VITE_PORT ?? 5180);

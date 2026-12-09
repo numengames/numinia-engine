@@ -13,6 +13,7 @@ Para quien llega nuevo (persona o IA). La versión de una página para máquinas
 | cambiar el bucle del servidor | `packages/instance/src/index.ts` y `packages/server/src/server.ts` |
 | cambiar cómo se dibuja | `packages/render/src/` (único sitio con three.js) |
 | añadir una función de juego (gestos, chat, puertas, misiones…) | `docs/EXTENDER.md`; el código va en `features/<id>/` |
+| encontrar la carpeta de cada función de juego (una línea por `features/<id>/`: para qué, verbos, eventos, interruptor, doc) | `docs/FUNCIONES.md` (generado: `npm run indice:funciones`) |
 | saber qué verbos tiene el mundo (personas y agentes) | `npm run describe -- --catalogo` |
 | ver el mundo sin pantalla | `npm run describe` (JSON: entidades, posiciones, quién ve a quién) |
 | saber un límite | `limits.json` / `docs/FICHA-TECNICA.md` |

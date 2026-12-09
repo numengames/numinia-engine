@@ -22,7 +22,7 @@ export function crearCliente() {
   const estado = { puede: false, seleccionado: "", ultimoRechazo: "" };
   const enviar = (intent: string, msg: Msg) => api?.send(intent, msg) ?? { ok: false as const, why: tx("the page has not started yet", "la página aún no ha arrancado") };
   const aqui = () => api?.view.here?.() ?? { x: 0, y: 0, z: 0 };
-  const lista = () => (api ? api.state.keys().map((id) => ({ id, ...api!.state.get(id)! })) : []);
+  const lista = (): (Msg & { id: string })[] => (api ? api.state.keys().map((id) => ({ id, ...api!.state.get(id)! }) as Msg & { id: string }) : []);
   /** The selected element, or the nearest within 12 m. */
   const seleccion = (): (Msg & { id: string }) | null => {
     const sel = estado.seleccionado && api?.state.get(estado.seleccionado);
@@ -44,7 +44,7 @@ export function crearCliente() {
     /** Put an element at `donde` (metres) or 3 m in front of me (the camera looks along -z). */
     poner: (tipo: string, donde?: { x: number; y?: number; z: number }, extra: Msg = {}) => {
       if (!(TIPOS as readonly string[]).includes(tipo)) return { ok: false as const, why: tx(`no element «${tipo}» (there are: ${TIPOS.join(", ")})`, `no hay ningún elemento «${tipo}» (hay: ${TIPOS.join(", ")})`) };
-      const p = donde ?? (() => { const h = aqui(); return { x: h.x, z: h.z - 3 }; })();
+      const p: { x: number; y?: number; z: number } = donde ?? (() => { const h = aqui(); return { x: h.x, z: h.z - 3 }; })();
       const ini = INICIO[tipo as Tipo];
       return enviar("poner", { tipo, ...ini, x: p.x, z: p.z, y: p.y ?? ini.y, nombre: "", ...extra });
     },

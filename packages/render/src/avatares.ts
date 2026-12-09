@@ -5,7 +5,7 @@
 // hidden from every camera (layers), never `.visible = false`, so those keep working.
 import * as THREE from "three/webgpu";
 import { acercarPeso, pesoManoMeta } from "./mano-pose.ts";
-import { BRAZOS_PEGADOS_RAD, INCLINAR_TAU_S, inclinarMeta, ladearMeta, CABEZA_QUIETA, CABEZA_TAU_S, MARCHA_RITMO, acercarA, esMarcha, levantarSuela, SUELA_BAJA, SUELA_BAJA_MARCHA, PIE_ALCANCE_M, PIE_BAJA, PIE_MAX_M, PIE_SUBE, reboteDe, ATERRIZAJE_S, ATERRIZAJE_SIN_CARRERA_MS, FUNDIDO_PARADA_S, FUNDIDO_SALTO_S, FUNDIDO_S, PARADA_S, nuevoVuelo, ritmoVoltereta, seguirVuelo, cadenciaAnimacion, clipPara, cupoVRM, distanciaVRM, elegirAvatar, elegirCercanos, empezarMovimiento, estadoPor, girarHacia, metaApoyo, movimientoOcupa, nuevaMarcha, pasoDeMovimiento, seguir, suavizarApoyo } from "./avatares-politica.ts";
+import { BRAZOS_PEGADOS_RAD, INCLINAR_TAU_S, inclinarMeta, ladearMeta, CABEZA_QUIETA, CABEZA_TAU_S, MARCHA_RITMO, acercarA, esMarcha, levantarSuela, SUELA_BAJA, SUELA_BAJA_MARCHA, PIE_ALCANCE_M, PIE_BAJA, PIE_BAJA_PIE, PIE_MAX_M, PIE_SUBE, caidaDelCuerpo, seguirCaida, reboteDe, ATERRIZAJE_S, ATERRIZAJE_SIN_CARRERA_MS, FUNDIDO_PARADA_S, FUNDIDO_SALTO_S, FUNDIDO_S, PARADA_S, nuevoVuelo, ritmoVoltereta, seguirVuelo, cadenciaAnimacion, clipPara, cupoVRM, distanciaVRM, elegirAvatar, elegirCercanos, empezarMovimiento, estadoPor, girarHacia, metaApoyo, movimientoOcupa, nuevaMarcha, pasoDeMovimiento, seguir, suavizarApoyo } from "./avatares-politica.ts";
 import { FASE_TALON, clipsDeMezcla, mezclaMarcha, ritmoDe, tiempoDeClip, type Marchas, type Mezcla } from "./marcha-mezcla.ts";
 /** Time constant (s) of turning towards a fixed heading: a person (or an AI) turns to you in about half a second, never snaps. */
 export const GIRO_FIJO_S = 0.15;
@@ -51,6 +51,8 @@ type Avatar = {
 };
 
 export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: () => boolean; catalogo?: CatalogoAvatares; yo?: () => number; /** your own stick/keys are held now (asked every frame): a pause is then a turn round, not a stop */ mando?: () => boolean; compilar?: (raiz: THREE.Object3D) => Promise<unknown>; suelo?: (x: number, z: number, y: number) => number;
+  /** the walkable mesh exactly under a point (no footprint), NaN/-Infinity = none: where the centre of a body and each sole really stand (stairs). */
+  punto?: (x: number, z: number, y: number) => number;
   /** avatares/suelo-relieve: metres to add to the feet so a standing avatar is drawn on the drawn terrain (it walks on the coarser collision mesh); 0 elsewhere. */
   asentar?: (x: number, z: number, y: number) => number;
   /** H10: which house avatar (index into `catalogo.modelos`, possibly grown with uploads by the caller) this player
@@ -282,11 +284,13 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
         const suela = aSuelo ? m.suelaMasBaja(c) : null;
         aj.suela = levantarSuela(aj.suela, suela === null ? 0 : suela, dtp, aj.marcha > 0.5 ? SUELA_BAJA_MARCHA : SUELA_BAJA);
         // the slope under each foot (not the flat floor at the root): the ankle that would be under the surface comes up, the hips stay
+        // a stair: the simulation lifts the body when its footprint touches the step, so it is drawn down to where its centre stands (the feet then reach up onto the tread)
+        aj.caida = seguirCaida(aj.caida, aSuelo && o.punto ? caidaDelCuerpo(altura, o.punto(pos.x, pos.z, altura)) : 0, dtp);
         if (aSuelo && o.suelo) {
-          const sueloF = o.suelo, asentarF = o.asentar;
+          const sueloF = o.suelo, asentarF = o.asentar, puntoF = o.punto;
           const consulta = altura + PIE_ALCANCE_M; // the ray starts above the foot that reaches up a slope
-          if (m.ajustarPies(c, aj, { raizY: altura + aj.suela, dt: dtp, max: PIE_MAX_M, sube: PIE_SUBE, baja: PIE_BAJA, superficie: (x, z) => sueloF(x, z, consulta) + (asentarF ? asentarF(x, z, consulta) : 0) })) c.humanoid.update();
-        }
+          if (m.ajustarPies(c, aj, { raizY: altura + aj.suela - aj.caida, dt: dtp, max: PIE_MAX_M, sube: PIE_SUBE, baja: PIE_BAJA, bajaPie: PIE_BAJA_PIE, superficie: (x, z) => { const p = puntoF?.(x, z, consulta); return (p !== undefined && Number.isFinite(p) ? p : sueloF(x, z, consulta)) + (asentarF ? asentarF(x, z, consulta) : 0); } })) c.humanoid.update();
+        } else aj.cuerpo = 0;
       }
     } else a.pendienteDt = 0;
     // t_3f0e5846: a sitting or crouching body keeps its feet on the floor whatever its leg proportions (two ankle positions, only while the posture plays)
@@ -296,7 +300,7 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
       a.apoyo = suavizarApoyo(a.apoyo ?? 0, pie === null ? 0 : metaApoyo(pie, p.pie), dt);
       if (!a.apoyo && !planta) a.apoyo = undefined;
     }
-    c.raiz.position.y = altura + (a.apoyo ?? 0) + (a.ajuste?.suela ?? 0); // the sole lift: how far the lowest sole point would be under the ground
+    c.raiz.position.y = altura + (a.apoyo ?? 0) + (a.ajuste?.suela ?? 0) + (a.ajuste?.cuerpo ?? 0) - (a.ajuste?.caida ?? 0); // the sole lift: how far the lowest sole point would be under the ground; the body lift: what the legs cannot bring up on a slope; the body drop: a stair's step not yet under the centre
     // U13: your mouth shape is never driven here (you never hear yourself, voz.ts); others' comes from who you hear
     if (c.boca.length && typeof a.clave === "number") {
       const nivel = nivelesVoz.get(a.clave) ?? 0;

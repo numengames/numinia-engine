@@ -7,6 +7,7 @@
 //     `puerta`; MOTOR_CONDICIONES_PUERTA and startServer's `condicionesPuerta` beat the file (then `fija` is true and the switch refuses).
 //     The switch exists only if the world has conditions (its own condiciones.json, a community source, or the gate forced from outside).
 //   · dardos, pesca — f1 keeps and publishes the state (default on, as today); f2: their own servers read it (`api.estadoDe("funciones")`) and refuse + close what ran, their pages draw nothing.
+//   · cerradura, teletransporte, frases (SW1) — as dardos and pesca: on by default; their servers read the state and refuse with a line that says how to turn them on.
 // A world with no funciones.json behaves exactly as before. No folder to write in: the change lasts until the server restarts.
 import { serverPart } from "../../packages/feature/src/index.ts";
 import type { CambioFuncion, EnlaceFunciones, EstadoFuncion, ParteConEnlace, PuenteNormas } from "../../packages/feature/src/index.ts";
@@ -23,7 +24,7 @@ export type OpcionesFunciones = {
 };
 
 const cortar = (t: string, n = 150) => (new TextEncoder().encode(t).length <= n ? t : `${t.slice(0, n - 1)}…`);
-const NOMBRE: Record<Funcion, string> = { normas: "las normas de entrada", dardos: "los dardos", pesca: "la pesca" };
+const NOMBRE: Record<Funcion, string> = { normas: "las normas de entrada", dardos: "los dardos", pesca: "la pesca", cerradura: "las cerraduras", teletransporte: "el ir junto a otros", frases: "las frases fijas" };
 
 export function crearFunciones(opts: OpcionesFunciones = {}): ParteConEnlace {
   // what the file says now (a missing or wrong file says nothing; a wrong one is logged once the piece starts)
@@ -44,7 +45,7 @@ export function crearFunciones(opts: OpcionesFunciones = {}): ParteConEnlace {
     const valor = (f: Funcion): { activa: boolean; fija: boolean } | null => {
       if (!seam) return null;
       if (f === "normas") return seam.normas ? { activa: seam.normas.activa(), fija: seam.normas.fija } : null;
-      return seam.presentes.includes(f) ? { activa: escrito[f] ?? true, fija: false } : null; // dardos, pesca: loaded by default
+      return seam.presentes.includes(f) ? { activa: escrito[f] ?? true, fija: false } : null; // every piece but normas: loaded by default
     };
     const publicar = (f: Funcion) => { const v = valor(f); if (v) api.state.set(f, v); else api.state.delete(f); };
     for (const f of FUNCIONES) publicar(f);

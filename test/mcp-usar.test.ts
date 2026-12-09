@@ -24,7 +24,7 @@ test("the bridge sees, walks to and uses the world's things: a person's dialogue
   assert.equal(nuevo.status, 0, nuevo.stderr);
   const publica = /Clave pública: (ed25519:\S+)/.exec(nuevo.stdout)![1];
   mkdirSync(join(aventura, "agentes"), { recursive: true });
-  writeFileSync(join(aventura, "agentes", "hermes.json"), JSON.stringify({ formato: "agente@1", id: "hermes", nombre: "Hermes", responsable: "Pablo", clave: publica, rol: "administracion" }));
+  writeFileSync(join(aventura, "agentes", "hermes.json"), JSON.stringify({ formato: "agente@1", id: "hermes", nombre: "Hermes", responsable: "Prueba", clave: publica, rol: "administracion" }));
   const leer = lectorAventura(EJEMPLO_DIR);
   const log: string[] = [];
   const srv = await startServer({ port: 0, host: "127.0.0.1", statsMs: 60_000, features: [chatServer, crearObjetos(), ...crearMisiones({ aventura: { misiones: leer("misiones"), pnj: leer("pnj"), cosas: leer("cosas") } })], aventura, admin: "codigo-de-administracion-largo", secret: "una-clave-de-prueba-larga", log: (l) => log.push(l), version: "prueba" });
@@ -55,7 +55,7 @@ test("the bridge sees, walks to and uses the world's things: a person's dialogue
     await pedir("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prueba", version: "0" } });
     hijo.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
     const lista = (await pedir("tools/list")).result.tools as { name: string; description: string }[];
-    assert.deepEqual(lista.map((t) => t.name), ["leeme_ia", "mirar", "decir", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto", "seguir", "parar"]);
+    assert.deepEqual(lista.map((t) => t.name), ["leeme_ia", "mirar", "decir", "hablar", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto", "seguir", "parar"]);
     assert.match(lista.find((t) => t.name === "usar")!.description, /tecla E/);
     // 1. in the world; the server puts it beside Alma (2, −4; she is spoken to within 3 m): what a person at that spot can use
     let mira = await mirarHasta(/Eres «Hermes · IA»/);

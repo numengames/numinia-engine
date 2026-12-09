@@ -9,11 +9,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { triangulosDeGlb } from "../packages/server/src/colision-glb.ts";
 import { fx, FX_ONE } from "../packages/core/src/index.ts";
+import type { Result } from "../packages/core/src/index.ts";
 import { buildBvh, quantizeTriangles } from "../packages/sim/src/bvh.ts";
 import { createSim, spawnAvatar, step, setMesh, groundHeight, getBody, setBody } from "../packages/sim/src/index.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
-const ok = async (r) => { const v = await r; assert.ok(v.ok, v.ok ? "" : JSON.stringify(v.issues)); return v.value; };
+const ok = async <T>(r: Promise<Result<T>> | Result<T>) => { const v = await r; assert.ok(v.ok, v.ok ? "" : JSON.stringify(v.issues)); return v.value; };
 
 async function mundoConLoma() {
   const bytes = readFileSync(join(ROOT, "activos/terreno/loma.glb"));

@@ -215,7 +215,7 @@ test("llamar: a name too short to look for in the chat (under 3 letters) is neve
   const al = W.ia(paseIA("Al"), 0, 0);
   W.pump();
   ana.decir("hola Al, vamos a ver");
-  assert.deepEqual(al.spy.llamadas, []);
+  assert.deepEqual(al.spy.llamadas, [] as Msg[]);
   ana.decir("/al hola");
   assert.equal(al.spy.llamadas.length, 1);
   assert.equal(al.spy.llamadas[0].modo, "barra");
@@ -254,7 +254,7 @@ test("llamar: /name that is nobody's name is left to the chat (it answers «Nadi
   const ada = W.ia(adaPase(), 0, 0);
   W.pump();
   ana.decir("/adam hola");
-  assert.deepEqual(ada.spy.llamadas, []);
+  assert.deepEqual(ada.spy.llamadas, [] as Msg[]);
   assert.match(W.lineas(ana, "aviso")[0] ?? "", /Nadie atiende «\/adam»/);
   W.pump(PAUSA_PERSONA_TICKS);
   ana.decir("/ada");
@@ -272,7 +272,7 @@ test("llamar: the key phrase calls it (mode «frase»), in any case; with no phr
   assert.equal(ada.spy.llamadas.length, 1);
   assert.equal(ada.spy.llamadas[0].modo, "frase");
   assert.equal(ada.spy.llamadas[0].texto, "AGENTE responde: ¿hay alguien?");
-  assert.deepEqual(sin.spy.llamadas, []);
+  assert.deepEqual(sin.spy.llamadas, [] as Msg[]);
   W.pump(PAUSA_PERSONA_TICKS);
   ana.decir("Ada, agente responde");
   assert.equal(ada.spy.llamadas.at(-1)?.modo, "nombre");
@@ -314,7 +314,7 @@ test("llamar: an AI cannot call an AI (a loop of two brains): no call and a noti
   // Bea's page asks for the button on Ada
   assert.deepEqual(bea.spy.pedir(ada.e, "hola"), { ok: true });
   W.pump(2);
-  assert.deepEqual(ada.spy.llamadas, []);
+  assert.deepEqual(ada.spy.llamadas, [] as Msg[]);
   assert.deepEqual(bea.spy.avisos, ["Una IA no puede llamar a otra IA: solo las personas."]);
   assert.equal(W.llamadas().length, 0);
 });
@@ -330,7 +330,7 @@ test("llamar: solo_dentro (the default) — outside the bubble a name in the cha
   assert.deepEqual(ana.spy.avisos, ["Ada solo te oye desde dentro de su burbuja: acércate a ella."]);
   ana.pedir(ada.e, "hola");
   assert.equal(ana.spy.avisos.length, 2);
-  assert.deepEqual(ada.spy.llamadas, []);
+  assert.deepEqual(ada.spy.llamadas, [] as Msg[]);
   W.poner(ana.e, 3, 0); W.pump(); // now inside
   ana.pedir(ada.e, "hola");
   assert.equal(ada.spy.llamadas.length, 1, "the refusals spent no pause: the first call inside goes out at once");
@@ -361,14 +361,14 @@ test("llamar: the switches — name off, /name off, button off: each one stops i
   const cai = W.ia(paseIA("Cai", { c: "ef", llamada: llam({ boton: false }) }), 0, -3);
   W.pump();
   ana.decir("Ada, hola");
-  assert.deepEqual(ada.spy.llamadas, [], "name off: a name in the chat calls nobody");
+  assert.deepEqual(ada.spy.llamadas, [] as Msg[], "name off: a name in the chat calls nobody");
   assert.deepEqual(ana.spy.avisos, []);
   ana.decir("/ada hola");
   W.pump(PAUSA_PERSONA_TICKS);
   ana.pedir(ada.e, "hola");
   assert.equal(ada.spy.llamadas.length, 2, "…but /name and the button still do");
   luis.decir("/bea hola");
-  assert.deepEqual(bea.spy.llamadas, []);
+  assert.deepEqual(bea.spy.llamadas, [] as Msg[]);
   assert.deepEqual(luis.spy.avisos, ["Bea no se deja llamar con «/Bea»."]);
   assert.deepEqual(W.lineas(luis, "aviso"), [], "the chat said nothing about «nadie atiende»");
   luis.decir("Bea, hola");
@@ -376,7 +376,7 @@ test("llamar: the switches — name off, /name off, button off: each one stops i
   luis.pedir(bea.e, "hola");
   assert.equal(bea.spy.llamadas.length, 2, "/name off, the other two ways work");
   eva.pedir(cai.e, "hola");
-  assert.deepEqual(cai.spy.llamadas, []);
+  assert.deepEqual(cai.spy.llamadas, [] as Msg[]);
   assert.deepEqual(eva.spy.avisos, ["Cai no se deja llamar con el botón."]);
   eva.decir("Cai, hola");
   W.pump(PAUSA_PERSONA_TICKS);
@@ -508,7 +508,7 @@ test("llamar: a silenced person calls nobody by /name or button; when they may s
   W.pump(2);
   ana.pedir(ada.e, "hola");
   ana.decir("/ada hola");
-  assert.deepEqual(ada.spy.llamadas, []);
+  assert.deepEqual(ada.spy.llamadas, [] as Msg[]);
   assert.deepEqual(ana.spy.avisos.filter((t) => t.startsWith("Estás")), ["Estás en silencio: ahora no puedes llamar a nadie.", "Estás en silencio: ahora no puedes llamar a nadie."]);
   mod.decir(`/hablar ${W.quienEs(ana.e).nombre}`);
   W.pump(2);

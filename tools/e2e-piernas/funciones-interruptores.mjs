@@ -17,12 +17,12 @@ import { existsSync, readdirSync, readFileSync, mkdtempSync, mkdirSync, rmSync, 
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const nuevo = () => { try { return readdirSync(CACHE).filter((d) => /^chromium_headless_shell-\d+$/.test(d)).sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1])).map((d) => join(CACHE, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find((p) => existsSync(p)); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? nuevo() ?? "";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8871), SP2 = SP + 1, SP3 = SP + 2, VP = Number(process.env.E2E_VITE_PORT ?? 5271);
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
@@ -102,8 +102,8 @@ try {
   const b1 = await bloque(A);
   nota("1 el bloque está en el panel Entorno, debajo de «Espacio base»", b1);
   verifica(b1.titulo === "Funciones de este mundo", `título: ${b1.titulo}`);
-  verifica(JSON.stringify(b1.filas.map((f) => f.etiqueta)) === JSON.stringify(["Normas de entrada", "Dardos", "Pesca"]), `filas: ${JSON.stringify(b1.filas.map((f) => f.etiqueta))}`);
-  verifica(b1.filas.every((f) => f.on === "true" && !f.off), "las tres están encendidas y se pueden pulsar");
+  verifica(JSON.stringify(b1.filas.map((f) => f.etiqueta)) === JSON.stringify(["Normas de entrada", "Dardos", "Pesca", "Cerraduras", "Ir junto a otros", "Frases fijas"]), `filas: ${JSON.stringify(b1.filas.map((f) => f.etiqueta))}`);
+  verifica(b1.filas.every((f) => f.on === "true" && !f.off), "las seis están encendidas y se pueden pulsar");
   verifica(b1.filas[0].nota === "Apagadas, se entra sin aceptar normas. Para demos.", `ayuda de las normas: ${b1.filas[0].nota}`);
   verifica(b1.debajoDeBase, "el bloque va debajo de «Espacio base» en el panel");
   verifica(b1.base && b1.filas.every((f) => f.w === b1.base.w && f.h === b1.base.h), `mismo interruptor que «Espacio base» (${JSON.stringify(b1.base)}): ${JSON.stringify(b1.filas.map((f) => [f.w, f.h]))}`);
@@ -161,7 +161,7 @@ try {
     await abrirEntorno(M, true);
     const m1 = await bloque(M);
     nota("4 móvil: el mismo bloque en el mismo cajón", m1);
-    verifica(m1.titulo === "Funciones de este mundo" && m1.filas.length === 3 && m1.debajoDeBase, "móvil: el bloque y sus tres filas, debajo de «Espacio base»");
+    verifica(m1.titulo === "Funciones de este mundo" && m1.filas.length === b1.filas.length && JSON.stringify(m1.filas.map((f) => f.f)) === JSON.stringify(b1.filas.map((f) => f.f)) && m1.debajoDeBase, `móvil: el bloque y las mismas ${b1.filas.length} filas que en el PC, debajo de «Espacio base»: ${JSON.stringify(m1.filas.map((f) => f.f))}`);
     verifica(!m1.desborda, "móvil: sin desborde horizontal");
     verifica(m1.base && m1.filas.every((f) => f.w === m1.base.w && f.h === m1.base.h && f.h >= 44 && f.ancho >= 300), `móvil: interruptores del mismo tamaño que «Espacio base» (${JSON.stringify(m1.base)}), de 44 px de alto y fila entera: ${JSON.stringify(m1.filas)}`);
     await desplazaHasta(M, "pesca");
@@ -170,7 +170,7 @@ try {
     await esperaActual(M, "pesca", false);
     await sleep(500);
     const m2 = await bloque(M);
-    verifica(m2.filas[2].on === "false" && /Pesca: apagada/.test(m2.estado), `móvil: un toque apaga la pesca y el interruptor lo sigue: ${JSON.stringify([m2.filas[2], m2.estado])}`);
+    verifica(m2.filas[b1.filas.findIndex((f) => f.f === "pesca")].on === "false" && /Pesca: apagada/.test(m2.estado), `móvil: un toque apaga la pesca y el interruptor lo sigue: ${JSON.stringify([m2.filas, m2.estado])}`);
     await foto(M, "movil-2-pesca-apagada");
     await interruptor(M, "pesca").tap();
     await esperaActual(M, "pesca", true);

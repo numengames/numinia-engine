@@ -3,6 +3,7 @@
 // near-black, a night with stars and moon by default (day and night are the ENGINE's: entorno's clock, not a key here). Every key is optional (the file's presence is the switch: `activa` defaults to true);
 // an unknown key or a wrong value is an issue that says how to fix it (never thrown). A wrong file is not used (features/mundo.ts logs why).
 import { SEMILLA_BASE_DEFECTO } from "../../packages/relieve/src/espacio-base.ts";
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 
 export const ESQUEMA = "numinia-engine/espacio-base@1";
@@ -20,23 +21,23 @@ const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" 
 export function leerEspacioBase(json: unknown): Result<EspacioBaseMundo> {
   if (!obj(json)) return { ok: false, issues: [{ path: "espacio-base", message: `un objeto JSON, p. ej. { "schema": "${ESQUEMA}", "activa": true, "semilla": 1234 }` }] };
   const issues: Issue[] = [], v: EspacioBaseMundo = { ...DEFECTOS };
-  for (const k of Object.keys(json)) if (!CLAVES.includes(k)) issues.push({ path: `espacio-base.${k}`, message: `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES.filter((c) => c !== "schema").join(", ")})` });
-  if (json.schema !== undefined && json.schema !== ESQUEMA) issues.push({ path: "espacio-base.schema", message: `debe ser "${ESQUEMA}" (o no estar)` });
-  if (json.activa !== undefined) { if (typeof json.activa === "boolean") v.activa = json.activa; else issues.push({ path: "espacio-base.activa", message: "true o false (false apaga el espacio base y deja el suelo plano)" }); }
+  for (const k of Object.keys(json)) if (!CLAVES.includes(k)) issues.push({ path: `espacio-base.${k}`, message: `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES.filter((c) => c !== "schema").join(", ")})${quisisteDecir(k, CLAVES)}` });
+  if (json.schema !== undefined && json.schema !== ESQUEMA) issues.push({ path: "espacio-base.schema", message: `debe ser "${ESQUEMA}" (o no estar)${encontrado(json.schema)}` });
+  if (json.activa !== undefined) { if (typeof json.activa === "boolean") v.activa = json.activa; else issues.push({ path: "espacio-base.activa", message: `true o false (false apaga el espacio base y deja el suelo plano)${encontrado(json.activa)}` }); }
   if (json.semilla !== undefined) {
     const s = json.semilla;
     if (typeof s === "number" && Number.isInteger(s) && s >= 0 && s <= 2147483647) v.semilla = s;
-    else issues.push({ path: "espacio-base.semilla", message: "un número entero entre 0 y 2147483647 (mismo número = mismo relieve; la meseta del centro es llana para todos)" });
+    else issues.push({ path: "espacio-base.semilla", message: `un número entero entre 0 y 2147483647 (mismo número = mismo relieve; la meseta del centro es llana para todos)${encontrado(s)}` });
   }
   if (json.objeto !== undefined) {
     if (json.objeto === null) v.objeto = null;
     else if (typeof json.objeto === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(json.objeto)) v.objeto = json.objeto;
-    else issues.push({ path: "espacio-base.objeto", message: "el id de un modelo de la biblioteca de la casa (p. ej. \"logo-khepri\"), o null para no poner ninguno" });
+    else issues.push({ path: "espacio-base.objeto", message: `el id de un modelo de la biblioteca de la casa (p. ej. "logo-khepri"), o null para no poner ninguno${encontrado(json.objeto)}` });
   }
   if (json.agentes !== undefined) {
     const n = json.agentes;
     if (typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= AGENTES_MAX) v.agentes = n;
-    else issues.push({ path: "espacio-base.agentes", message: `un número entero de 0 a ${AGENTES_MAX} (cuántos moñonis, las bolas-agente de Alchemist Towers, nacen apagados cerca del inicio; 0 = ninguno)` });
+    else issues.push({ path: "espacio-base.agentes", message: `un número entero de 0 a ${AGENTES_MAX} (cuántos moñonis, las bolas-agente de Alchemist Towers, nacen apagados cerca del inicio; 0 = ninguno)${encontrado(n)}` });
   }
   return issues.length ? { ok: false, issues } : { ok: true, value: v };
 }

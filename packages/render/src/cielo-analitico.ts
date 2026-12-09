@@ -22,19 +22,20 @@
 import * as THREE from "three/webgpu";
 import { Fn, If, uniform, vec3, vec4, float, mix, smoothstep, normalize, positionLocal, modelViewMatrix, cameraProjectionMatrix, dot, max, pow, fract, floor, length, abs, exp } from "three/tsl";
 import { CIELO_E04 } from "./naturaleza/paleta.ts";
+import type { NodoF, NodoV3, NodoV4 } from "./nodos-tipos.ts";
 
 /** A TSL node (three/tsl has no exported node type that `node --test` type-stripping would check: keep it loose). */
-type Nodo = ReturnType<typeof vec3>;
+type Nodo = NodoV3;
 type UColor = { value: THREE.Color } & Nodo;
 /** What entorno.ts hands a sky function: its four stops (already lerped day → night by the hour, with the warm band at sunrise/sunset), the
  *  sun's halo colour, how much day it is (0 night … 1 day) and the sun's direction (unit). */
 export type EntradasCielo = {
   cenit: UColor; alto: UColor; horizonte: UColor; suelo: UColor; sol: UColor;
-  dia: { value: number } & Nodo; solDir: { value: THREE.Vector3 } & Nodo;
+  dia: { value: number } & NodoF; solDir: { value: THREE.Vector3 } & Nodo;
 };
 /** What a sky function gives back: the dome's colour for a unit direction, the colour of the fog's far stop for a unit direction, and the dome's
  *  clip-space vertex (drawn at the far plane). */
-export type NodosCielo = { domo: (dir: Nodo) => Nodo; lejos: (dir: Nodo) => Nodo; vertice: Nodo };
+export type NodosCielo = { domo: (dir: Nodo) => Nodo; lejos: (dir: Nodo) => Nodo; vertice: NodoV4 };
 
 /** The knobs (spec §Cielo «parámetros configurables»: intensidad_halo, estrellas_visibles, luminosidad). Defaults = measured fantasy. */
 export const CIELO_ANALITICO = {
@@ -78,7 +79,7 @@ export function direccionLuna(sol: THREE.Vector3, out = new THREE.Vector3(), gra
 }
 
 /** Hoskins' «hash without sine» (vec3 → float in [0, 1)), as three's SkyMesh writes it. */
-const hash31 = (p: Nodo): Nodo => {
+const hash31 = (p: Nodo): NodoF => {
   let q = fract(p.mul(vec3(0.1031, 0.103, 0.0973)));
   q = q.add(dot(q, q.yzx.add(33.33)));
   return fract(q.x.add(q.y).mul(q.z));
@@ -172,7 +173,7 @@ export function cieloAnalitico(u: EntradasCielo, C: typeof CIELO_E04 = CIELO_E04
     const vista = modelViewMatrix.mul(vec4(positionLocal, 0.0));
     const clip = cameraProjectionMatrix.mul(vec4(vista.xyz, 1.0));
     return clip.setZ(builder.renderer?.reversedDepthBuffer ? clip.w.mul(1e-5) : clip.w.mul(0.99999));
-  })() as Nodo;
+  })() as NodoV4;
 
   return { domo, lejos: base, vertice };
 }

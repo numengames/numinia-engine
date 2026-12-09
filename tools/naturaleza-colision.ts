@@ -12,10 +12,11 @@ const dir = process.argv[2] ?? "/var/home/uruk/arkhitektonian-lab/.hermes/profil
 const segundos = Number(process.argv[3] ?? 120);
 const r = leerNaturaleza(JSON.parse(readFileSync(`${dir}/naturaleza.json`, "utf8")));
 if (!r.ok) throw new Error(JSON.stringify(r.issues));
+const naturaleza = r.value;
 const U = 65536;
 
 function correr(conTerreno: boolean, n: number) {
-  const inst = new Instance({ seed: 42, capacity: n + 8, k: 50, snapshotEvery: 2, features: conTerreno ? [crearNaturaleza(r.value)] : [] });
+  const inst = new Instance({ seed: 42, capacity: n + 8, k: 50, snapshotEvery: 2, features: conTerreno ? [crearNaturaleza(naturaleza)] : [] });
   const bots = Array.from({ length: n }, (_, i) => new Bot(inst.join(i), 1000 + i));
   // a first tick builds the terrain (counted apart: it is the one-time cost), then the walk
   const t0 = performance.now(); inst.tick(); const primero = performance.now() - t0;

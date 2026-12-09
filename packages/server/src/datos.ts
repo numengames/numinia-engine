@@ -49,6 +49,7 @@ export class FileStorage implements FeatureStorage {
   private readonly log: (l: string) => void;
   private readonly mirrors = new Map<string, Mirror>();
   private readonly pending = new Map<string, string[]>();
+  private readonly purgas = new Set<string>();
   private writing: Promise<void> = Promise.resolve();
 
   constructor(dir: string, log: (l: string) => void = () => {}) { this.dir = dir; this.log = log; }
@@ -91,10 +92,14 @@ export class FileStorage implements FeatureStorage {
     this.pending.set(feature, lines);
   }
 
+  /** Fold `feature`'s journal into a fresh snapshot at the next flush, so no replaced or deleted value stays in the files. */
+  purgar(feature: string): void { this.purgas.add(feature); }
+
   /** Append what is waiting; fold long journals into a snapshot. Never throws. */
   flush(): Promise<void> {
-    if (this.pending.size === 0) return this.writing;
+    if (this.pending.size === 0 && this.purgas.size === 0) return this.writing;
     const batch = [...this.pending]; this.pending.clear();
+    const purgar = [...this.purgas]; this.purgas.clear();
     this.writing = this.writing.then(async () => {
       for (const [feature, lines] of batch) {
         try {
@@ -102,8 +107,13 @@ export class FileStorage implements FeatureStorage {
           this.stats.escritas += lines.length;
           const m = this.mirrors.get(feature)!;
           m.lines += lines.length;
-          if (m.lines >= COMPACT_AT) await this.compact(feature, m);
+          if (m.lines >= COMPACT_AT || purgar.includes(feature)) await this.compact(feature, m);
         } catch (e) { this.fail(`no puedo guardar '${feature}' en ${this.dir}`, e); }
+      }
+      for (const feature of purgar) {
+        const m = this.mirrors.get(feature);
+        if (!m || batch.some(([f]) => f === feature)) continue;
+        try { await this.compact(feature, m); } catch (e) { this.fail(`no puedo guardar '${feature}' en ${this.dir}`, e); }
       }
     });
     return this.writing;

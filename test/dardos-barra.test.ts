@@ -23,7 +23,7 @@ test("ZONA_FUERZA: one exported table, narrow for a mouse/keyboard and wider for
   assert.equal(ZONA_AR, ZONA_FUERZA.ar, "packages/render/src/dardos.ts default = the server's number for AR"); assert.equal(IDEAL, FUERZA_IDEAL);
   // ±0.04 of a 1.1 s ramp = ±44 ms: wide enough to be skill, narrow enough not to be rhythm
   cerca(ZONA_FUERZA.raton * CICLO_S * 1000, 44);
-  const v = dardos.intents.lanzar.fields.via as { kind: string; values: readonly string[]; default: string };
+  const v = dardos.intents!.lanzar.fields.via as { kind: string; values: readonly string[]; default: string };
   assert.deepEqual([v.kind, [...v.values], v.default], ["enum", [...VIAS], "raton"]);
   assert.equal(dardos.version, 6); assert.deepEqual(dardos.issues, []);
 });

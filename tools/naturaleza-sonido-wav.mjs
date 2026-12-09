@@ -3,8 +3,9 @@
 // Usage: node tools/naturaleza-sonido-wav.mjs <out-dir> — needs a vite dev server on :5411 serving .run/f5/page.html (see docs F5).
 import { chromium } from "playwright-core";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { resolveChrome } from "./e2e-chrome.mjs";
 const OUT = process.argv[2] ?? "work/naturaleza/audio", URL = process.env.F5_URL ?? "http://127.0.0.1:5411/.run/f5/page.html";
-const EXE = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome";
+const EXE = resolveChrome({ kind: "chrome" });
 mkdirSync(OUT, { recursive: true });
 function wav(pcm, sr) { const h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(sr, 24); h.writeUInt32LE(sr * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); }
 function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const a = -2 * Math.PI / l; for (let i = 0; i < n; i += l) for (let k = 0; k < l / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k), x = i + k, y = x + l / 2, tr = re[y] * c - im[y] * s, ti = re[y] * s + im[y] * c; re[y] = re[x] - tr; im[y] = im[x] - ti; re[x] += tr; im[x] += ti; } } }

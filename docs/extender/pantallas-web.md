@@ -1,0 +1,7 @@
+# Web screens (N17): a panel of the world that shows a real web page
+
+Detail moved out of `llms.txt`, which keeps one short pointer to this page. Nothing was changed in the text below.
+
+## From llms.txt: Web screens (N17) (moved verbatim)
+
+Web screens (N17): features/web — a panel of the world that shows a real web page. On PC and phone the page lays an iframe over the panel with CSS 3D transforms (packages/render/src/web.ts, three.js CSS3DRenderer loaded with the first screen; live only within 16 m, in front, no solid box in between); in VR there is no DOM in the headset's picture, so the panel is a preview card whose «Abrir fuera de VR» (ray + trigger) leaves VR and shows the link (apps/plaza/web.ts). The server asks each site once whether it may be framed (X-Frame-Options / CSP frame-ancestors → state `marco`: «si», «no», «?» or the source list; the page decides with `dejaEnmarcar` and its own origin); a refusing site (numinia.org today) is a card with «Abrir» everywhere. Safety: the world's allow-list `entorno/web.json` (numinia-engine/web@1: `dominios`, `pantallas`), https only (http only for loopback), never the engine's origin, iframe sandbox without top navigation, Permissions Policy with no camera/microphone/geolocation, no referrer. Intents `poner` / `quitar` (owners and the Game Director: action `dirigir`); chat /web, /web <url> [título], /web quitar <id>. Checked by test/web.test.ts and tools/e2e-piernas/web.mjs (serves its own pages: no network).

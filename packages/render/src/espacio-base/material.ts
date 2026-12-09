@@ -11,10 +11,13 @@ import * as THREE from "three/webgpu";
 import { uniform, float, vec3, mix, positionWorld, positionLocal, attribute, smoothstep, abs, max, clamp, select, length, cameraPosition, cameraViewMatrix } from "three/tsl";
 import { ESPACIO_BASE } from "../naturaleza/paleta.ts";
 import { TIPO } from "./malla.ts";
+import type { NodoF, NodoV3, ConFila } from "../nodos-tipos.ts";
 
 export const BORDE_DESDE = 154, BORDE_HASTA = 198; // |x|,|z| (m) where the lines melt into the ground colour
 
-type Nodo = ReturnType<typeof float>;
+type Nodo = NodoF;
+type VistaConFila = typeof cameraViewMatrix & ConFila;
+type Color = THREE.Node<"color">; // a colour expression (the palette uniforms and the mixes of them)
 export function crearMaterialBase(dia: Nodo): THREE.LineBasicNodeMaterial {
   const col = (h: number) => uniform(new THREE.Color(h));
   const E = ESPACIO_BASE, N = E.linea, D = E.lineaDia;
@@ -24,13 +27,13 @@ export function crearMaterialBase(dia: Nodo): THREE.LineBasicNodeMaterial {
   const diaC = mix(mix(col(D.baja), col(D.alta), alto), col(D.hendidura), hondo);
   const es = (t: number) => abs(tipo.sub(t)).lessThan(0.5);
   // each kind: [night, day]
-  const por = (t: number, n: Nodo, d: Nodo) => ({ es: es(t), color: mix(n, d, dia) });
+  const por = (t: number, n: Color, d: Color) => ({ es: es(t), color: mix(n, d, dia) });
   const curva = por(TIPO.curva, col(E.curva), col(E.curvaDia)), anillo = por(TIPO.anillo, col(E.anillo), col(E.curvaDia));
   const acento = (t: number, h: number) => por(t, col(h), col(E.acentosDia[h] ?? h));
   const coral = acento(TIPO.coral, E.acentos.coral), ambar = acento(TIPO.ambar, E.acentos.ambar), morado = acento(TIPO.morado, E.acentos.morado), verde = acento(TIPO.verde, E.acentos.verde);
-  let c: Nodo = mix(noche, diaC, dia);
-  for (const k of [curva, anillo]) c = select(k.es, k.color, c) as Nodo;
-  for (const k of [coral, ambar, morado, verde]) c = select(k.es, k.color.mul(1.35), c) as Nodo; // the accents shine a little more
+  let c: NodoV3 = mix(noche, diaC, dia);
+  for (const k of [curva, anillo]) c = select(k.es, k.color, c) as NodoV3;
+  for (const k of [coral, ambar, morado, verde]) c = select(k.es, k.color.mul(1.35), c) as NodoV3; // the accents shine a little more
   const sueloC = mix(col(E.noche.suelo), col(E.dia.suelo), dia);
   const borde = float(1).sub(smoothstep(BORDE_DESDE, BORDE_HASTA, max(abs(positionWorld.x), abs(positionWorld.z))));
   const m = new THREE.LineBasicNodeMaterial();
@@ -46,12 +49,12 @@ export function crearMaterialPuntos(dia: Nodo): THREE.MeshBasicNodeMaterial {
   const col = (h: number) => uniform(new THREE.Color(h));
   const E = ESPACIO_BASE, tipo = attribute("tipo", "float"), esq = attribute("esquina", "vec2");
   const de = (t: number, h: number) => ({ es: abs(tipo.sub(t)).lessThan(0.5), color: mix(col(h), col(E.acentosDia[h] ?? h), dia) });
-  let c: Nodo = col(E.acentos.verde) as Nodo;
-  c = mix(col(E.acentos.verde), col(E.acentosDia[E.acentos.verde] ?? E.acentos.verde), dia) as Nodo;
-  for (const [t, h] of [[TIPO.coral, E.acentos.coral], [TIPO.ambar, E.acentos.ambar], [TIPO.morado, E.acentos.morado]] as const) { const k = de(t, h); c = select(k.es, k.color, c) as Nodo; }
+  let c: NodoV3 | Color = col(E.acentos.verde);
+  c = mix(col(E.acentos.verde), col(E.acentosDia[E.acentos.verde] ?? E.acentos.verde), dia) as NodoV3;
+  for (const [t, h] of [[TIPO.coral, E.acentos.coral], [TIPO.ambar, E.acentos.ambar], [TIPO.morado, E.acentos.morado]] as const) { const k = de(t, h); c = select(k.es, k.color, c) as NodoV3; }
   const m = new THREE.MeshBasicNodeMaterial();
   const lejos = length(positionLocal.sub(cameraPosition)), tam = clamp(lejos.mul(PUNTO.px), PUNTO.min, PUNTO.max);
-  const dir = (c: "x" | "y") => vec3(cameraViewMatrix.element(0)[c], cameraViewMatrix.element(1)[c], cameraViewMatrix.element(2)[c]); // a row of the view matrix = the camera's right / up in the world
+  const dir = (c: "x" | "y") => vec3((cameraViewMatrix as VistaConFila).element(0)[c], (cameraViewMatrix as VistaConFila).element(1)[c], (cameraViewMatrix as VistaConFila).element(2)[c]); // a row of the view matrix = the camera's right / up in the world
   m.positionNode = positionLocal.add(dir("x").mul(esq.x).add(dir("y").mul(esq.y)).mul(tam));
   const r = length(esq), nucleo = float(1).sub(smoothstep(0.3, 0.55, r)), halo = float(1).sub(smoothstep(0.55, 1.0, r));
   m.colorNode = mix(c, float(1), nucleo.mul(mix(float(0.55), float(0.0), dia)));

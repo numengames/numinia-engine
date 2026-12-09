@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:evento@1",
+  "title": "evento@1 — one line of the world's book of facts",
+  "description": "One line of <datos>/eventos-YYYY-MM-DD.jsonl (packages/server/src/eventos.ts). The book is written by the engine, not by hand (MOTOR_EVENTOS=si switches it on): this schema is for tools that READ it. There is no field for a person: people appear only as a count (`participantes`). Each type carries only the keys listed for it; anything else is refused by the engine and by this schema.",
+  "type": "object",
+  "required": ["v", "t", "tipo", "datos"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": "evento@1" },
+    "t": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", "description": "UTC, ISO 8601." },
+    "tipo": { "enum": ["aventura.empezada", "aventura.terminada", "aventura.abandonada", "aventura.paso", "combate.inicio", "combate.fin", "criatura.abatida", "persona.cae"] },
+    "datos": {
+      "type": "object",
+      "properties": {
+        "aventura": { "$ref": "#/$defs/texto" },
+        "paso": { "$ref": "#/$defs/texto" },
+        "zona": { "$ref": "#/$defs/texto" },
+        "resultado": { "$ref": "#/$defs/texto" },
+        "especie": { "$ref": "#/$defs/texto" },
+        "arma": { "$ref": "#/$defs/texto" },
+        "duracion_s": { "type": "number", "minimum": 0, "maximum": 10000000, "description": "Seconds." },
+        "participantes": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "A count of people, never who." }
+      }
+    }
+  },
+  "$defs": {
+    "texto": { "type": "string", "minLength": 1, "maxLength": 64, "not": { "pattern": "[\\u0000-\\u001f]" }, "description": "1–64 characters, no control characters (the world's own words: an adventure id, a zone, a species)." }
+  },
+  "allOf": [
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "aventura.empezada" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["aventura", "zona", "participantes"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "aventura.terminada" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["aventura", "resultado", "duracion_s", "participantes"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "aventura.abandonada" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["aventura", "paso", "duracion_s", "participantes"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "aventura.paso" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["aventura", "paso", "zona"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "combate.inicio" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["zona", "especie", "participantes"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "combate.fin" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["zona", "especie", "resultado", "duracion_s", "participantes"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "criatura.abatida" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["zona", "especie", "arma"] } } } } },
+    { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "persona.cae" } } }, "then": { "properties": { "datos": { "propertyNames": { "enum": ["zona", "participantes"] } } } } }
+  ]
+}

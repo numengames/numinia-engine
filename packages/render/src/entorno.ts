@@ -11,6 +11,7 @@ import { horizonteAtmosfera } from "./cielo-horizonte.ts";
 import { direccionLuna, LUNA_CRECIENTE } from "./cielo-analitico.ts";
 import type { PosicionLuna } from "./cielo-analitico.ts";
 import { ocultarSuelo } from "./suelo-compartido.ts";
+import type { NodoF, NodoV3, NodoV4 } from "./nodos-tipos.ts";
 
 /** The environment as features/entorno sends it (flat fields) plus the ground's files resolved by its client part. */
 export type EntornoDatos = Record<string, unknown>;
@@ -64,11 +65,11 @@ export type Atmosfera = {
    * With it the dome is drawn LIVE on every tier and LAST (after the opaque scene, depth-tested): only the sky left visible is shaded, and
    * B–D bake no cube for the background. Absent = R7.1 as it was.
    */
-  cielo?: (u: UniformesCielo) => { domo: (dir: Nodo) => Nodo; lejos: (dir: Nodo) => Nodo; vertice: Nodo };
+  cielo?: (u: UniformesCielo) => { domo: (dir: Nodo) => Nodo; lejos: (dir: Nodo) => Nodo; vertice: NodoV4 };
 };
-type Nodo = ReturnType<typeof normalize>;
+type Nodo = NodoV3;
 /** What a sky function receives (E04): the atmosphere's uniforms (colours lerped by the hour, day amount) and the sun's direction. */
-export type UniformesCielo = { cenit: Nodo; alto: Nodo; horizonte: Nodo; suelo: Nodo; sol: Nodo; dia: Nodo; solDir: Nodo };
+export type UniformesCielo = { cenit: Nodo; alto: Nodo; horizonte: Nodo; suelo: Nodo; sol: Nodo; dia: NodoF; solDir: Nodo };
 /** E04: render order of a sky drawn last (after every opaque object; transparent ones are drawn after anyway). */
 const CIELO_AL_FINAL = 1000;
 const PARADAS = ["cenit", "alto", "horizonte", "suelo"] as const;
@@ -140,7 +141,7 @@ export function crearEntorno(h: EntornoHooks) {
   let atmClave = "";
   const atmNodosPor = new Map<Atmosfera["cielo"] | null, { domo: THREE.MeshBasicNodeMaterial; niebla: unknown }>(); // E04: one set per sky function
   /** The sky colour for a unit direction: horizon → upper sky → zenith above, horizon → ground haze below, plus the sun's halo by day. Shared by the dome and the fog. */
-  const cielo4 = (dir: ReturnType<typeof normalize>) => {
+  const cielo4 = (dir: Nodo) => {
     const y = dir.y;
     let c = mix(atmU.horizonte, atmU.alto, smoothstep(0.0, 0.2, y));
     c = mix(c, atmU.cenit, smoothstep(0.2, 0.85, y));
@@ -161,7 +162,7 @@ export function crearEntorno(h: EntornoHooks) {
     const alturaU = uniform(0).onRenderUpdate(() => atm?.bruma.altura ?? 0);
     const densU = uniform(0).onRenderUpdate(() => { const g = f(); return atm && g && g.far < 1e4 ? atm.bruma.densidad : 0; });
     const dir = normalize(positionWorld.sub(cameraPosition));
-    const fDist = rangeFogFactor(cercaU, lejosU), fAlt = exponentialHeightFogFactor(densU, alturaU);
+    const fDist = rangeFogFactor(cercaU, lejosU), fAlt = exponentialHeightFogFactor(densU, alturaU) as NodoF; // three types it as an untyped node: it is a float
     const rampa = mix(atmU.velo, propio ? propio.lejos(dir) : cielo4(dir), smoothstep(0.3, 1.0, fDist)); // Firewatch ramp: mid-distance veil → the sky behind
     const color = mix(rampa, atmU.bruma, fAlt.mul(fDist.oneMinus()));              // the hollows' haze where the distance fog is still thin
     const nodos = { domo: domoAtm, niebla: fog(color, max(fDist, fAlt.mul(0.8))) };

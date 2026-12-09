@@ -23,11 +23,12 @@
 //    without antialias) we fall back to an alpha test (`discard`), as three's own `shapeCircle` does.
 import { Fn, float, vec2, vec3, vec4, uv, rotateUV, fwidth, length, atan, cos, sin, max, min, clamp, log2, cameraWorldMatrix } from "three/tsl";
 import { crearAzar } from "./semilla.ts";
+import type { NodoF, NodoV2, NodoV3 } from "../nodos-tipos.ts";
 
 type V3 = [number, number, number];
-type N = ReturnType<typeof float>;
-type V2N = ReturnType<typeof vec2>;
-type V3N = ReturnType<typeof vec3>;
+type N = NodoF;
+type V2N = NodoV2;
+type V3N = NodoV3;
 
 /** One lobe of a crown: an ellipsoid (centre and radii in metres, tree space) and its share of the cards. */
 export type Lobulo = { c: V3; r: V3; peso: number };

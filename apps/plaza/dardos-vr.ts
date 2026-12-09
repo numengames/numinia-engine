@@ -26,7 +26,7 @@ type Lado = "izq" | "der";
 type Dardo = { quien: number; sitio: string; numero: number; x: number; y: number };
 type Estado = { sitio: string; dardos: number; aviso: string; tirada: number; ultimo: { texto: string; puntos: number } | null; fin: { dardos: number; puntos: number; cuando: number } | null };
 type Res = { ok: true } | { ok: false; why: string };
-type Controlador = { estado(): Readonly<Estado>; duelo(): DueloV | null; sitios(): { id: string; rondas?: number }[]; jugar(sitio?: string): Res; cambiar(): Res; empezar(): Res; clavados(sitio?: string): Dardo[]; lanzar(x: number, y: number, fuerza: number, sitio?: string, via?: "vr"): Res; alCambiar(fn: (que: "estado" | "sitios" | "clavados") => void): () => void };
+type Controlador = { estado(): Readonly<Estado>; duelo(): DueloV | null; sitios(): { id: string; rondas?: number }[]; jugar(sitio?: string): Res; cambiar(): Res; empezar(): Res; clavados(sitio?: string): Dardo[]; lanzar(x: number, y: number, fuerza: number, sitio?: string, via?: "vr"): Res; alCambiar(fn: (que: "estado" | "sitios" | "clavados" | "duelo") => void): () => void };
 type Vuelo = { resolver(como: "clavado" | "caido", donde?: V3): void };
 type Vista = {
   vr: { active: boolean; nota?(t: string): void };

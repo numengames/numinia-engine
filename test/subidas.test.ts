@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { comprobarFichero, comprobarGlb, sha256Hex, SUBIDAS_TOTAL_MB, TIPOS, TOPES_MB } from "../packages/net/src/ficheros.ts";
+import { comprobarFichero, comprobarGlb, sha256Hex, SUBIDAS_POR_PERSONA_MB, SUBIDAS_TOTAL_MB, TIPOS, TOPES_MB, TRAZO_SCHEMA } from "../packages/net/src/ficheros.ts";
 import { webSocketClient } from "../packages/net/src/index.ts";
 import { startServer } from "../packages/server/src/server.ts";
 import type { RunningServer, ServerOptions } from "../packages/server/src/server.ts";
@@ -50,7 +50,7 @@ async function servidor(extra: Partial<ServerOptions> = {}) {
   const url = (h: string, ext = "glb") => `http://127.0.0.1:${srv.port}/a/${h}.${ext}`;
   const subir = (b: Uint8Array, opts: { ext?: string; h?: string; billete?: string | null; fichero?: string } = {}) =>
     fetch(url(opts.h ?? sha(b), opts.ext), {
-      method: "PUT", body: b,
+      method: "PUT", body: b as BodyInit,
       headers: { ...(opts.billete === null ? {} : { authorization: `Bearer ${opts.billete ?? BILLETE}` }), "x-nombre-fichero": encodeURIComponent(opts.fichero ?? "Mi silla.glb") },
     });
   return { srv, dir, log, url, subir };
@@ -98,6 +98,9 @@ test("limits.json publishes the upload caps the code enforces (upload_max_<kind>
     assert.equal(e.test, "test/subidas.test.ts");
   }
   assert.equal(lim.find((x) => x.key === "upload_total_max")?.value, SUBIDAS_TOTAL_MB);
+  const persona = lim.find((x) => x.key === "upload_per_person_max");
+  assert.equal(persona?.value, SUBIDAS_POR_PERSONA_MB);
+  assert.equal(persona?.state, "measured"); assert.equal(persona?.test, "test/subidas.test.ts");
 });
 
 test("upload: stored once by its sha256, served like the library, the second time says it was there; who uploaded stays on the server", async () => {
@@ -225,4 +228,50 @@ test("over a real server: upload, place it, restart — the file and the thing a
     const r = await colocar(b.srv, h);
     assert.equal(r.modelos.filter((m) => m === h).length, 2, "the thing placed before the restart is still there (and a new one)");
   } finally { await b.srv.close(); }
+});
+
+// SUB1 (slice of H9b): one guest identity cannot fill the shared total. The sums come from subidas.jsonl, so they survive a restart.
+const OTRO_BILLETE = emitir(signer(SECRETO), "mnpqrstv2367", today());
+const png = (k: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...randomBytes(k)]);
+
+test("per-identity cap: one identity is refused (507, says the cap and what it used) while another still uploads; the sum survives a restart", async () => {
+  const CAP_MB = 0.003; // 3,145 bytes per identity; the total is far away
+  const a = await servidor({ subir: { porPersonaMB: CAP_MB, totalMB: 1 } });
+  const dir = a.dir;
+  let suyo: Uint8Array[] = [];
+  try {
+    suyo = [png(1000), png(1000), png(1000)]; // 3 × 1,008 = 3,024 ≤ 3,145
+    for (const b of suyo) assert.equal((await a.subir(b, { ext: "png" })).status, 201);
+    const r = await a.subir(png(1000), { ext: "png" });
+    assert.equal(r.status, 507, "the fourth would pass the cap");
+    const j = await r.json();
+    assert.match(j.error, /cupo de subidas/); assert.match(j.error, /upload quota/);
+    assert.match(j.error, /llevas 0\.003 MB de 0\.003 MB/, "says the cap and how much is used (3,024 bytes of 3,145 = 0.003 MB each)");
+    assert.equal(j.usado, 3024); assert.equal(j.tope, Math.floor(CAP_MB * 1024 * 1024));
+    assert.equal((await a.subir(png(1000), { ext: "png", billete: OTRO_BILLETE })).status, 201, "another identity still uploads");
+    assert.equal((await a.subir(suyo[0], { ext: "png" })).status, 200, "a file that is already there is no new use");
+    assert.equal((await a.subir(suyo[1], { ext: "png", billete: OTRO_BILLETE })).status, 200, "nor for someone else repeating it");
+    assert.equal(readdirSync(dir).filter((f) => f.endsWith(".png")).length, 4, "the refused one was not stored");
+  } finally { await a.srv.close(); }
+  // restart on the same folder: a second Subidas rebuilds the sums from subidas.jsonl
+  const b = await servidor({ subidas: dir, subir: { porPersonaMB: CAP_MB, totalMB: 1 } });
+  try {
+    assert.equal((await b.subir(png(1000), { ext: "png" })).status, 507, "the first identity is still at its cap after the restart");
+    assert.equal((await b.subir(png(1000), { ext: "png", billete: OTRO_BILLETE })).status, 201, "the other one had one file: room for a second and a third (3 × 1,008 ≤ 3,145)");
+    assert.equal((await b.subir(png(1000), { ext: "png", billete: OTRO_BILLETE })).status, 201);
+    assert.equal((await b.subir(png(1000), { ext: "png", billete: OTRO_BILLETE })).status, 507, "and a fourth does not fit");
+  } finally { await b.srv.close(); }
+});
+
+test("per-identity cap: a failed or swept file gives its bytes back (an unplaced stroke removed by the sweep frees its owner's cap)", async () => {
+  const trazo = (n: number, color: number) => new TextEncoder().encode(JSON.stringify({ schema: TRAZO_SCHEMA, pincel: "tubo", color, grosor: 0.02, puntos: Array.from({ length: n }, (_, i) => [Math.round(i * 0.5) / 1000, 0.001, -0.001, 0.5]) }));
+  const uno = trazo(20, 1), dos = trazo(20, 2);
+  const s = await servidor({ subir: { porPersonaMB: (uno.length + 20) / (1024 * 1024), trazoSinColocarMs: 300, barridoTrazosMs: 50 } });
+  try {
+    assert.equal((await s.subir(uno, { ext: "trazo" })).status, 201);
+    assert.equal((await s.subir(dos, { ext: "trazo" })).status, 507, "room for one stroke only");
+    for (let i = 0; i < 100 && existsSync(join(s.dir, `${sha(uno)}.trazo`)); i++) await new Promise((r) => setTimeout(r, 30));
+    assert.equal(existsSync(join(s.dir, `${sha(uno)}.trazo`)), false, "the unplaced stroke was swept");
+    assert.equal((await s.subir(dos, { ext: "trazo" })).status, 201, "its bytes went back to its owner");
+  } finally { await s.srv.close(); }
 });

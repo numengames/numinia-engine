@@ -18,6 +18,10 @@ export const SOLIDOS_TOPE = 512;
 export const TRAZOS = { porConstructor: 40, triangulosPorPunto: 16, triangulosMundo: 300_000, puntosMax: 600 } as const;
 /** Changes each builder can undo. */
 export const DESHACER_MAX = 50;
+/** IA4: an inhabitant AI builds on a person's request (intent `encargo`): how long one lasts (ticks, 20 Hz; the AI renews it), the farthest the person may stand from the AI (m) and the most things a day the world's file may allow per person. */
+export const ENCARGO_TICKS = 200;
+export const ENCARGO_DISTANCIA_M = 60;
+export const ENCARGO_TOPE_MAX = 1000;
 
 const X = { kind: "fixed", min: -2000, max: 2000, step: PASO.pos } as const;
 const Y = { kind: "fixed", min: -100, max: 500, step: PASO.pos, default: 0 } as const;
@@ -66,7 +70,7 @@ const CAJA: Fields = { bx0: CAJA_V, by0: CAJA_V, bz0: CAJA_V, bx1: CAJA_V, by1: 
 export const COLISIONES = ["ninguna", "caja", "malla"] as const;
 export type Colision = (typeof COLISIONES)[number];
 const COLISION = { kind: "enum", values: COLISIONES, default: "ninguna" } as const;
-export function colisionDe(o: { colision?: unknown; solido?: unknown } | undefined | null): Colision {
+export function colisionDe(o: { colision?: unknown; solido?: unknown } | Record<string, unknown> | undefined | null): Colision {
   const c = String(o?.colision ?? "");
   if (c === "caja" || c === "malla") return c;
   return o?.solido === true ? "caja" : "ninguna";
@@ -124,7 +128,7 @@ export const objetos = defineFeature({
   id: "objetos",
   version: 8, // J18b: + tipo «trazo» and ext up to 5 bytes (the enum and the text grew: new wire layout); T1 (no bump: a server-only event, nothing on the wire or in the saved state): + event hizo; U10: + tipo/ext, oculto, volumen, solido + world box, intent ajustar; U11: + alcance, radio; H5: + grupo (additive); U12: + holes; M6: + colision (additive: solido stays); M22c: + lote (deshacer agrupado); J4: + enlace; giraEje/giraVpm (additive state fields, no bump: a thing that turns by itself, client only); J18b `cupo` + event `cabe` (additive, no bump: the page asks before it uploads a stroke); moverCon (additive intent: one message moves a thing and its companion, no bump)
   describe: "Cosas colocadas en el mundo que se quedan (un modelo 3D con su sitio, giro, escala y nombre). Quien tiene permiso de construir las coloca, mueve, duplica, fija, borra y deshace en directo; todos lo ven al momento y sobrevive a los reinicios. Un hueco es un cuadro que espera su obra: se pincha, se elige una imagen y el servidor la encaja.",
-  store: { describe: "Por objeto, quién lo colocó y cuándo (`a:<id>`), su caja propia si es sólido (`c:<id>`) y, si es un hueco, el cartel al que vuelve al vaciarlo (`v:<id>`); y el contador de ids (`siguiente`). Nunca va a las páginas." },
+  store: { describe: "Por objeto, quién lo colocó y cuándo (`a:<id>`), por persona lo que la IA le colocó hoy (`e:<id>`, IA4), su caja propia si es sólido (`c:<id>`) y, si es un hueco, el cartel al que vuelve al vaciarlo (`v:<id>`); y el contador de ids (`siguiente`). Nunca va a las páginas." },
   state: {
     describe: "Una entrada por objeto (clave = su id). modelo = sha256 del .glb (el fichero está en /a/<sha256>.glb). Giros en grados. decorado = sin nombre a propósito (como alt=\"\"); fijado = no se mueve ni se borra hasta soltarlo. tipo = modelo, imagen, video o sonido (una esfera: dentro se oye el fichero; su radio es la escala); ext = la extensión del fichero (/a/<sha256>.<ext>); oculto = la esfera no se ve al jugar (sí al construir); volumen 0-1; alcance = quién oye un sonido o un vídeo (burbuja, zona, todos); grupo = en qué grupo del mezclador suena (auto, musica, efectos, ambiente; H5); radio = la burbuja de sonido de un vídeo (m); colision = cómo chocan las personas con él (ninguna: se atraviesa; caja: su caja en el mundo; malla: los triángulos del modelo, M6); solido = colision distinta de ninguna (bx0…bz1: su caja en el mundo, la calcula el servidor); huecoAncho × huecoAlto > 0 = es un hueco (U12): una imagen en un marco de ese tamaño (m) que espera su obra; huecoLleno = ya la tiene; giraEje (ninguno, x, y, z) y giraVpm (vueltas por minuto, negativo = al revés) = gira sola sobre ese eje suyo, solo en la página de quien la mira: ni red ni simulación, y quieta con «reducir movimiento», lejos o a tu espalda.",
     fields: { modelo: { kind: "text", maxBytes: 64 }, ...DONDE, nombre: NOMBRE, decorado: { kind: "bool", default: true }, fijado: { kind: "bool", default: false }, animar: { kind: "bool", default: true },
@@ -167,11 +171,17 @@ export const objetos = defineFeature({
     asentar: { describe: "B4: posar todos los objetos en el suelo que hay ahora, a la misma altura sobre él que tenían (se hace solo al cambiar el suelo; esto lo fuerza). Solo quien puede construir.", spoken: "asentar los objetos en el suelo", fields: {}, rate: { perSecond: 1, burst: 2 } },
     cupo: { describe: "J18b: antes de subir un trazo, preguntar si cabe: el servidor contesta `cabe` o, si ya no hay sitio (tus 40 trazos, o los triángulos del mundo), `rechazado` con el porqué. No coloca nada. `puntos` = los del trazo que se iba a subir.", spoken: "preguntar si cabe un trazo", fields: { puntos: { kind: "int", min: 1, max: 600 } }, rate: { perSecond: 10, burst: 20 } },
     deshacer: { describe: "Deshacer el último cambio que hiciste en el mundo.", spoken: "deshacer", fields: {} },
+    encargo: {
+      describe: "IA4: solo para una IA habitante que construye (escalón 4): empezar (por = la entidad de la persona que se lo pide, tope = lo más que le coloca a esa persona por día UTC, 1–1000) o terminar (por = -1) un encargo. Mientras dura (10 s, se renueva), lo que esa IA coloca, mueve o borra lo comprueba el servidor con el permiso de la persona (además del suyo), queda firmado por la persona y entra en SU pila de deshacer: la persona lo puede deshacer. Contesta `hecho` (accion encargo) o `rechazado`. Nadie más puede usarlo.",
+      spoken: "construir a petición de una persona",
+      fields: { por: { kind: "int", min: -1, max: 65535, default: -1 }, tope: { kind: "int", min: 0, max: ENCARGO_TOPE_MAX, default: 0 } },
+      rate: { perSecond: 4, burst: 8 },
+    },
     rehacer: { describe: "Volver a hacer lo último que deshiciste (hasta que hagas un cambio nuevo).", spoken: "rehacer", fields: {} },
   },
   events: {
     permiso: { describe: "Lo que puedes hacer aquí (llega al entrar y al identificarte).", fields: { construir: { kind: "bool" } }, announce: "silent" },
-    hecho: { describe: "Tu cambio se hizo: el objeto que tocó (para seleccionarlo).", fields: { id: ID, accion: { kind: "enum", values: ["colocar", "mover", "girar", "duplicar", "borrar", "fijar", "nombrar", "deshacer", "rehacer", "ajustar", "hueco", "rellenar", "vaciar", "reiniciar", "asentar"] } }, announce: "silent" },
+    hecho: { describe: "Tu cambio se hizo: el objeto que tocó (para seleccionarlo).", fields: { id: ID, accion: { kind: "enum", values: ["colocar", "mover", "girar", "duplicar", "borrar", "fijar", "nombrar", "deshacer", "rehacer", "ajustar", "hueco", "rellenar", "vaciar", "reiniciar", "asentar", "encargo"] } }, announce: "silent" },
     hizo: { describe: "Solo para las funciones del servidor (alcance «server»): quién (quien = su entidad) hizo qué con qué objeto, a la vez que se le dice a él con `hecho`. Para un mover, mueve/gira/escala dicen qué cambió de verdad; para un ajustar, oculto = que el objeto quedó oculto al jugar. Ninguna página lo recibe.", fields: { quien: { kind: "int", min: 0, max: 65535 }, id: ID, accion: { kind: "enum", values: ["colocar", "mover", "girar", "duplicar", "borrar", "fijar", "nombrar", "deshacer", "rehacer", "ajustar", "hueco", "rellenar", "vaciar", "reiniciar"] }, mueve: { kind: "bool", default: false }, gira: { kind: "bool", default: false }, escala: { kind: "bool", default: false }, oculto: { kind: "bool", default: false } }, announce: "silent" },
     cabe: { describe: "J18b: contesta a `cupo`: el trazo cabe (puedes subir su fichero y colocarlo).", fields: { puntos: { kind: "int", min: 1, max: 600 } }, announce: "silent" },
     aviso: { describe: "SOL1: tu cambio SÍ se hizo, pero tiene un efecto que no esperabas: hay más cosas sólidas que las que respeta la simulación (se atraviesan). Dice cuántas y cómo arreglarlo.", fields: { motivo: { kind: "text", maxBytes: 160 } }, announce: { text: "{motivo}", sound: "aviso", importance: 1 } },

@@ -14,6 +14,7 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, writeFi
 import { createHash } from "node:crypto";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -74,7 +75,7 @@ const avatarDir = join(ROOT, "activos/avatares");
 const VRMS = (arg("--vrm", null)?.split(",").map((f) => resolve(f))) ?? (existsSync(avatarDir) ? readdirSync(avatarDir).filter((f) => f.endsWith(".vrm")).map((f) => join(avatarDir, f)) : []);
 
 const PW = process.env.PW_CORE ?? join(ROOT, "node_modules/playwright-core");
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
 if (!SOLO && !existsSync(FBX)) { console.error(`no encuentro el FBX de Quaternius en ${FBX} (--fbx <ruta>)`); process.exit(2); }
 const { chromium } = createRequire(import.meta.url)(PW);

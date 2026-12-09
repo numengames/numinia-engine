@@ -12,7 +12,7 @@ test("a session without enabledFeatures (Chrome < 107) gets an empty list, and i
   const r = completarSesionXR(s);
   assert.equal(r, s);
   assert.deepEqual(s.enabledFeatures, []);
-  assert.equal(s.enabledFeatures!.includes("layers"), false, "three then keeps the plain projection-layer path");
+  assert.equal((s.enabledFeatures as string[]).includes("layers"), false, "three then keeps the plain projection-layer path");
 });
 
 test("a session that already reports its features is left alone", () => {

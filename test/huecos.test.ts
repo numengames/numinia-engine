@@ -1,4 +1,4 @@
-// U12: holes (huecos) — «pinchas el hueco, eliges tu imagen y se encaja sola» (Pablo, 16-10). A picture becomes a hole
+// U12: holes (huecos) — «pinchas el hueco, eliges tu imagen y se encaja sola» (16-10). A picture becomes a hole
 // with its frame's size; an uploaded image goes in and the server measures it (its header, never the page's word) and
 // fits it whole, centred, never distorted; emptying brings the card back. Headless: the page's picker is
 // tools/e2e-piernas/huecos.mjs.
@@ -120,7 +120,7 @@ test("U12: what is not a hole, not uploaded, not a picture or too big is refused
   assert.match(w.ultimo(), /al menos 0,1 m/);
   // only a picture can be a hole
   assert.ok(w.b.colocarFichero(SHA.modelo, "glb", "Un modelo", { x: 0, y: 0, z: 0 }).ok); w.pump();
-  const modelo = w.b.lista().find((x) => x.tipo === "modelo")!.id;
+  const modelo = (w.b.lista() as { id: string; tipo?: string }[]).find((x) => x.tipo === "modelo")!.id;
   w.b.hueco(modelo, 1, 1); w.pump();
   assert.match(w.ultimo(), /Un hueco es una imagen/);
 });

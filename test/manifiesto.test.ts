@@ -104,7 +104,7 @@ function mundoFalso(ficheros: Record<string, Uint8Array>, tocar: (ruta: string, 
     const ruta = new URL(u).pathname;
     if (ruta === "/manifiesto.json") { red.manifiestos++; return new Response(JSON.stringify(manifiesto)); }
     const b = ficheros[ruta]; if (!b) return new Response("no", { status: 404 });
-    red.ficheros.push(ruta); const dado = tocar(ruta, b); red.bytes += dado.length; return new Response(dado);
+    red.ficheros.push(ruta); const dado = tocar(ruta, b); red.bytes += dado.length; return new Response(dado as BodyInit);
   }) as unknown as typeof fetch;
   const guardado = new Map<string, ArrayBuffer>();
   const caches: CachesLike = { open: async () => ({ match: async (k: string) => (guardado.has(k) ? { arrayBuffer: async () => guardado.get(k)!.slice(0) } : undefined), put: async (k: string, r: unknown) => { guardado.set(k, await (r as Response).arrayBuffer()); } }) };
@@ -248,7 +248,7 @@ test("over a real server: upload a heavy model, place it, /manifiesto.json lists
   const base = `http://127.0.0.1:${srv.port}`;
   try {
     assert.equal((await fetch(`${base}/manifiesto.json`)).status, 200, "an empty zone has a manifest too");
-    assert.equal((await fetch(`${base}/a/${h}.glb`, { method: "PUT", body: glb, headers: { authorization: `Bearer ${BILLETE}`, "x-nombre-fichero": "colina.glb" } })).status, 201);
+    assert.equal((await fetch(`${base}/a/${h}.glb`, { method: "PUT", body: glb as BodyInit, headers: { authorization: `Bearer ${BILLETE}`, "x-nombre-fichero": "colina.glb" } })).status, 201);
     assert.ok(await espera(async () => (await fetch(`${base}/a/${h}.lod2.glb`)).status === 200), `levels made: ${log.join(" | ")}`);
     let token: string | null = BILLETE;
     const t = webSocketClient(`ws://127.0.0.1:${srv.port}`), cli = crearCliente();

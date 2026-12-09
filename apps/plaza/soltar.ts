@@ -111,13 +111,13 @@ export function montarSoltar(o: OpcionesSoltar) {
   };
   const no = (fichero: string, por: string) => { cuenta.rechazadas++; decir(tx(`Could not upload "${fichero}": ${por}.`, `No se pudo subir «${fichero}»: ${por}.`)); };
 
-  const huella = async (b: Uint8Array): Promise<string> => {
+  const huella = async (b: Uint8Array<ArrayBuffer>): Promise<string> => {
     const sutil = (globalThis.crypto as Crypto | undefined)?.subtle; // only in secure contexts (https, localhost)
     if (!sutil) return sha256Hex(b);
     const d = new Uint8Array(await sutil.digest("SHA-256", b));
     return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
   };
-  const put = (url: string, b: Uint8Array, billete: string, fichero: string, tipo: string, avance: (f: number) => void) =>
+  const put = (url: string, b: Uint8Array<ArrayBuffer>, billete: string, fichero: string, tipo: string, avance: (f: number) => void) =>
     new Promise<{ status: number; error: string }>((ok) => {
       const x = new XMLHttpRequest(); // fetch() has no upload progress
       x.open("PUT", url);

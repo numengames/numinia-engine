@@ -28,6 +28,7 @@ export const PERSONA_MAX = 1500;                        // bytes: who it is, for
 export const SABER_MAX = 16 * 1024;                     // bytes: the knowledge file (cerebro.saber), ≈ 4–5 k tokens of the model's context
 export const SABER_CARPETA = "saber";                   // the adventure's folder for it (aventura/saber/<nombre>.md|txt)
 export const TOPE_MAX = 10_000;                         // cerebro.tope: calls per UTC day for one inhabitant
+export const OBRA_PERSONA_MAX = 1000;                   // cerebro.obraPorPersona: things it may place per person per UTC day (features/objetos ENCARGO_TOPE_MAX)
 export const MODELO = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{1,63}$/; // a model id («claude-sonnet-5», «anthropic/claude-x:beta»)
 /** Text that looks like a provider key (sk-…, or a long unbroken token): never in a world file. */
 export const pareceClave = (t: string): boolean => /\bsk-[A-Za-z0-9]/.test(t) || /[A-Za-z0-9_+=-]{40,}/.test(t);
@@ -40,7 +41,7 @@ export type Habitante = {
   descripcion: string;        // one line: who it is (its card; also what it says when asked who it is)
   responsable: string;        // the person or team that answers for it (D5)
   escalon: (typeof ESCALONES)[number]; // 0 script · 2 talks with a model · 4 and builds (DISENO-IAS-MOTOR.md §4)
-  cerebro?: { persona: string; modelo?: string; tope?: number; saber?: string }; // with escalón 2 or 4: who it is for the model (trusted: the admin writes it); its model and daily cap; `saber` = «saber/<nombre>.md|txt» in its adventure: reference knowledge for the prompt
+  cerebro?: { persona: string; modelo?: string; tope?: number; saber?: string; obraPorPersona?: number }; // with escalón 2 or 4: who it is for the model (trusted: the admin writes it); its model and daily cap; `saber` = «saber/<nombre>.md|txt» in its adventure: reference knowledge for the prompt; `obraPorPersona` (escalón 4, IA4): switch ON «build by talking» (absent = off) and the most things it places per person per UTC day
   ruta: Punto[];              // where it walks, in order, in a loop (one point = it stays there)
   pausa: number;              // seconds it stays at each point (0–120)
   saludo: { radio: number; cada: number; frases: string[]; gesto?: (typeof GESTOS)[number] }; // greets who comes near; {nombre} = their name
@@ -86,11 +87,12 @@ export function validarHabitante(o: unknown, donde = "habitante"): Result<Habita
   texto("descripcion", FRASE_MAX); texto("responsable", 80); texto("siNoEntiende", FRASE_MAX);
   if (!ESCALONES.includes(h.escalon as never)) bad("escalon", "0 (guion sin LLM), 2 (contesta con un modelo) o 4 (y construye)");
   const ce = h.cerebro as Record<string, unknown> | undefined;
-  if (ce !== undefined && (!ce || typeof ce !== "object" || typeof ce.persona !== "string" || !ce.persona.trim() || bytes(ce.persona) > PERSONA_MAX || Object.keys(ce).some((k) => !["persona", "modelo", "tope", "saber"].includes(k)))) bad("cerebro", `{persona: texto de hasta ${PERSONA_MAX} bytes, modelo?, tope?, saber?} y nada más (la clave va en cerebro.env, nunca en el mundo)`);
+  if (ce !== undefined && (!ce || typeof ce !== "object" || typeof ce.persona !== "string" || !ce.persona.trim() || bytes(ce.persona) > PERSONA_MAX || Object.keys(ce).some((k) => !["persona", "modelo", "tope", "saber", "obraPorPersona"].includes(k)))) bad("cerebro", `{persona: texto de hasta ${PERSONA_MAX} bytes, modelo?, tope?, saber?, obraPorPersona?} y nada más (la clave va en cerebro.env, nunca en el mundo)`);
   else if (ce) {
     if (ce.modelo !== undefined && (typeof ce.modelo !== "string" || !MODELO.test(ce.modelo) || pareceClave(ce.modelo))) bad("cerebro.modelo", "el id de un modelo (2–64: letras, cifras y . _ : @ / -), no una clave");
     if (ce.tope !== undefined && !(Number.isInteger(ce.tope) && (ce.tope as number) >= 1 && (ce.tope as number) <= TOPE_MAX)) bad("cerebro.tope", `llamadas al día (UTC) de este habitante: un entero de 1 a ${TOPE_MAX}`);
     if (ce.saber !== undefined) { const p = problemaRutaSaber(ce.saber); if (p) bad("cerebro.saber", p); }
+    if (ce.obraPorPersona !== undefined && !(Number.isInteger(ce.obraPorPersona) && (ce.obraPorPersona as number) >= 1 && (ce.obraPorPersona as number) <= OBRA_PERSONA_MAX && h.escalon === 4)) bad("cerebro.obraPorPersona", `construir a petición de cada persona (con SU permiso, y ella lo puede deshacer): un entero de 1 a ${OBRA_PERSONA_MAX} cosas por persona y día (UTC), y solo con escalón 4. Sin este campo está apagado`);
   }
   if (typeof h.escalon === "number" && h.escalon > 0 && ce === undefined) bad("cerebro", "con escalón 2 o 4 hace falta {persona}: quién es para el modelo");
   const punto = (p: unknown) => !!p && typeof p === "object" && [(p as Punto).x, (p as Punto).z].every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LADO_M);

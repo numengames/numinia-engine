@@ -2,11 +2,11 @@
 // Uso: TMPDIR=/tmp node medir.mjs [salida.json]   (bajo flock cache/scratch/fotos.lock). Swiftshader: valen calls/triángulos/ms de JS/objetos/bytes, NO fps ni GPU.
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { resolveChrome } from "./e2e-chrome.mjs";
 const P = process.env.P ?? "/var/home/uruk/arkhitektonian-lab/.hermes/profiles/ursa/work";
 const MOTOR = process.env.MOTOR ?? `${P}/numinia-engine-wt-coherencia/`;
 const PW = `${MOTOR}node_modules/playwright-core`;
-const CACHES = ["/var/home/uruk/arkhitektonian-lab/.hermes/profiles/ursa/home/.cache/ms-playwright", "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright"];
-const CHROME = CACHES.map((c) => `${c}/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell`).find(existsSync);
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5335/?webgl2&pulso=2000&server=ws://127.0.0.1:8895";
 const FOTOS = process.env.FOTOS ?? `${P}/coherencia-base/fotos/`; mkdirSync(FOTOS, { recursive: true });
 const SALIDA = process.argv[2] ?? `${P}/coherencia-base/medir.json`;

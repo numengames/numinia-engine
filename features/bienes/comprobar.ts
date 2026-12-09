@@ -13,7 +13,7 @@ export function canonico(v: unknown): string {
   if (v && typeof v === "object") return `{${Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonico((v as Record<string, unknown>)[k])}`).join(",")}}`;
   return JSON.stringify(v);
 }
-const deB64 = (s: string): Uint8Array => { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const deB64 = (s: string): Uint8Array<ArrayBuffer> => { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 const t = (v: unknown, max: number): boolean => typeof v === "string" && v.length <= max;
 function forma(v: unknown): v is ReciboPagina {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;

@@ -237,6 +237,7 @@ test("menu: the list changes section (asking the page), a disabled one does not,
   const e = m.estado();
   assert.equal(e.secciones.length, 8); assert.equal(e.secciones.find((s) => s.id === "construir")!.activa, false);
   assert.deepEqual(e.filas, ["Ana"]);
+  assert.deepEqual(e.filasBotones, ["Ana"], "each list button says which row it belongs to (the checks find «Dardos» by its row, not its place)");
   pulsa(m, idBoton(0)); assert.equal(hecho.ir, 1, "«Ir a su lado» runs the page's action");
   assert.ok(hecho.pulsados >= 3, "every press asks for the click sound");
   pulsa(m, ID_CERRAR); assert.equal(m.abierto, false);

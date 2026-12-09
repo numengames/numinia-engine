@@ -82,7 +82,7 @@ test("asientos.json: a wrong line is left out with its reason; the rest is used"
     { id: "a", x: 1, z: 2, y: 0, mira: -90, etiqueta: "Asiento 1", dibujo: false },
     { id: "s2", x: 3, z: 4, y: 1, mira: 0, etiqueta: "Dos", dibujo: false }]);
   const ko = leerAsientos({ sitios: [{ id: "a", x: 1 }, { id: "malo id!", x: 1, z: 1 }, { id: "b", x: 1, z: 1 }, { id: "b", x: 2, z: 2 }] })!;
-  assert.deepEqual(ko.valor.sitios.map((s) => s.id), ["b"]);
+  assert.deepEqual(ko.valor.sitios!.map((s) => s.id), ["b"]);
   assert.match(ko.problemas.join("\n"), /sitios\[0\].*x y z/);
   assert.match(ko.problemas.join("\n"), /no vale/);
   assert.match(ko.problemas.join("\n"), /repetido/);
@@ -260,7 +260,7 @@ test("asiento: a world without asientos.json keeps the simulation fingerprint â€
     const inst = new Instance({ seed: 9, capacity: 8, k: 50, snapshotEvery: 2, features: lista, log: (l) => log.push(l), identitySign: sign });
     const t = inst.join(0), s = new ClientSession(t, { identity: keeper(), features: paginas });
     for (let i = 0; i < 40; i++) { t.flush(); inst.tick(); t.flush(); }
-    return { hash: inst.hash(), keys: s.features.stateKeys?.("asiento") ?? [], log };
+    return { hash: inst.hash(), keys: (s.features as unknown as { stateKeys?: (f: string) => string[] }).stateKeys?.("asiento") ?? [], log };
   };
   const con = sinElla(true), sin = sinElla(false);
   assert.equal(con.hash, sin.hash, "the seats' piece leaves the simulation fingerprint alone");

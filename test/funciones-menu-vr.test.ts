@@ -55,7 +55,7 @@ function menuConFunciones(o: { puede: boolean; actual: Record<string, boolean>; 
   const vr = { iconos() {}, nota: (t: string) => notas.push(t), relojEstado() {}, onPulsa() {}, onReloj() {}, menu: { cerrar() {} }, exit: async () => {}, menuProveedor: (p: typeof proveedor) => { proveedor = p; } };
   const f = { estado: { ultimoRechazo: "" }, actual: () => o.actual, fija: (x: string) => o.fija?.[x] === true, ponerFuncion: (x: string, si: boolean) => { pedidos.push([x, si]); return { ok: true }; } };
   const n = { ajustes: { lista: () => [], set() {} }, funciones: f };
-  montarMenuVR({ vr: vr as never, n: () => n, ciudadUrl: null, linea: () => "", retrato: () => null, puedeConstruir: () => o.puede, nombre: () => "Tú" });
+  montarMenuVR({ vr: vr as never, n: () => n, ciudadUrl: null, linea: () => "", retrato: () => null, puedeConstruir: () => o.puede, nombre: () => "Tú" } as never);
   return { filas: () => proveedor!.contenido("ajustes").filas, notas, pedidos };
 }
 

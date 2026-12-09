@@ -25,12 +25,11 @@ import { existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFil
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir, loadavg } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
-const MS = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright"; // the installed headless shell may be any revision
-const hallar = () => { try { return readdirSync(MS).filter((d) => d.startsWith("chromium_headless_shell-")).sort().reverse().map((d) => join(MS, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find(existsSync); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? hallar() ?? "";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8799), VP = Number(process.env.E2E_VITE_PORT ?? 5181);
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }

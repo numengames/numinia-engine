@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { NIVELES_CONFORT, nombreConfort, siguienteConfort } from "../packages/render/src/vr.ts";
 
 test("siguienteConfort: cycles bajo -> medio -> alto -> bajo, never stalling", () => {
-  let v = NIVELES_CONFORT[0];
+  let v: number = NIVELES_CONFORT[0];
   const vistos = [v];
   for (let i = 0; i < NIVELES_CONFORT.length; i++) { v = siguienteConfort(v); vistos.push(v); }
   assert.deepEqual(vistos, [...NIVELES_CONFORT, NIVELES_CONFORT[0]]);

@@ -10,6 +10,7 @@ import { fuerzaRelleno, actualizarRelleno, GANANCIA_RELLENO } from "../packages/
 import { crearTerreno } from "../packages/render/src/naturaleza/terreno.ts";
 import { crearArboles } from "../packages/render/src/naturaleza/arboles.ts";
 import { esparcirArboles } from "../packages/render/src/naturaleza/esparcir.ts";
+const emisivo = (m: object) => (m as { emissiveNode?: unknown }).emissiveNode; // three's node-material typings omit this node slot
 
 test("R5.1 fill colours are mixes of house tokens (cool sea-green below, warm sand above)", () => {
   assert.equal(RELLENO.abajo, mezcla(CASA.verdemar, VERDES.verdin, 0.15));
@@ -35,13 +36,13 @@ test("R5.1 terrain and both tree materials carry the fill; no new light, mesh or
   const escena = new THREE.Scene(), grupo = new THREE.Group(); escena.add(grupo);
   const t = crearTerreno({ semilla: 1234, nivel: "A", escena: grupo });
   const mt = t.malla.material as THREE.MeshLambertNodeMaterial;
-  assert.ok(mt.isMeshLambertNodeMaterial && mt.emissiveNode, "terrain: Lambert node material with the fill as emissive");
+  assert.ok(mt.isMeshLambertNodeMaterial && emisivo(mt), "terrain: Lambert node material with the fill as emissive");
   assert.equal(mt.flatShading, false); assert.ok(mt.colorNode, "R7.2: smooth-shaded; the vertex colour is read by the ground node (terreno.ts nodoSuelo)");
   const puntos = esparcirArboles(t, { semilla: 1234, tamano: 200, plaza: 12, densidad: 1, nivel: "A", paleta: "verano", estanque: t.estanque });
   const a = crearArboles({ vientoU: uniform(new THREE.Vector3()) as never, nivel: "A", camara: new THREE.Object3D() }, puntos);
   grupo.add(a.grupo);
   let mallas = 0;
-  a.grupo.traverse((o) => { if ((o as THREE.Mesh).isMesh) { mallas++; assert.ok(((o as THREE.Mesh).material as THREE.MeshLambertNodeMaterial).emissiveNode, `${o.name} carries the fill`); } });
+  a.grupo.traverse((o) => { if ((o as THREE.Mesh).isMesh) { mallas++; assert.ok(emisivo(((o as THREE.Mesh).material as THREE.MeshLambertNodeMaterial)), `${o.name} carries the fill`); } });
   assert.ok(mallas > 0);
   let luces = 0; escena.traverse((o) => { if ((o as THREE.Light).isLight) luces++; });
   assert.equal(luces, 0, "the nature adds no light");

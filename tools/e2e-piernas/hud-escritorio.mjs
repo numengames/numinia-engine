@@ -3,9 +3,10 @@
 // action bar share one axis and width, and no two HUD pieces overlap. Gets BASE (?webgl2&server=…) from tools/auto.sh e2e.
 // Prints JSON; exit 0 only when nothing is found.
 import { createRequire } from "node:module";
+import { resolveChrome } from "../e2e-chrome.mjs";
 import { existsSync } from "node:fs";
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 const { chromium } = createRequire(import.meta.url)(PW);

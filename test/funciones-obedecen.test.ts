@@ -61,8 +61,8 @@ const estadoDe = (c: Pagina, feature: string, id: string) => { for (const [k, v]
 
 test("f2 pure: «encendida» is on unless the entry says activa false; «verSi» keeps every thing while on and none while off", () => {
   assert.equal(encendida(undefined), true, "no entry (a server without the switches, a world without the piece) = on, as before");
-  assert.equal(encendida({ activa: true, fija: false }), true);
-  assert.equal(encendida({ activa: false, fija: false }), false);
+  assert.equal(encendida({ activa: true, fija: false } as { activa?: unknown }), true);
+  assert.equal(encendida({ activa: false, fija: false } as { activa?: unknown }), false);
   const l = [{ id: "diana" }, { id: "otra" }];
   assert.deepEqual(verSi(l, undefined), l); assert.deepEqual(verSi(l, { activa: true }), l); assert.deepEqual(verSi(l, { activa: false }), []);
   assert.notEqual(verSi(l, undefined), l, "a copy, never the caller's array");

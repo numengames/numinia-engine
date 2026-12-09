@@ -35,6 +35,7 @@ import { HIERBA_POR_NIVEL } from "./niveles.ts";
 import type { HierbaNivel } from "./niveles.ts";
 import type { Nivel } from "../calidad.ts";
 import type { Zona, Franjas } from "./terreno.ts";
+import type { NodoF } from "../nodos-tipos.ts";
 
 /** R5.2: the season's colours for this source: its `estacion` when given, else the legacy meadow hex mapped to the nearest season. */
 const estacionFuente = (f: { estacion?: Estacion; colores?: { prado?: number } }) => (f.estacion ? ESTACIONES[f.estacion] : estacionDe(f.colores?.prado));
@@ -209,7 +210,7 @@ export const FLOR_MARCA = 10;
 export const CERCA_MARCA = 100;
 
 // ---------------------------------------------------------------- material (TSL)
-type N = ReturnType<typeof float>;
+type N = NodoF;
 type Entrada = {
   viento: ReturnType<typeof uniform>; tiempo: ReturnType<typeof uniform>; camara: ReturnType<typeof uniform>; radio: number; radioCerca: number;
   empuja: ReturnType<typeof uniform>[]; aleteo: boolean; tam: number; flor: boolean;

@@ -6,7 +6,6 @@ import { t as tr } from "../../packages/client/src/idioma.ts";
 import { armazon, el, etiqueta, fila } from "./libro-base.ts";
 import { mapaLibro } from "./libro-contexto.ts";
 import type { Seccion } from "./libro-seccion.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for cerrar.css and foto.css)
 import "./libro-mapa.css";
 
 /** An icon per layer of the map (the list's own order comes from the map); an unknown layer gets the pin. */

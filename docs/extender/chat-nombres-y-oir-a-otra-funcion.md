@@ -18,3 +18,7 @@
   La línea propia vuelve al momento y no cuenta. `listen("chat", "dicho")` sigue oyendo cada línea una sola vez.
   Para repartir a una lista elegida, el alcance `{ only: number[], silent?: true }` de `api.emit` manda un solo
   mensaje codificado a esos jugadores; `silent` evita que las funciones del servidor lo oigan otra vez.
+
+## From llms.txt: Chat, bubbles and names (J3) (moved verbatim)
+
+Chat, bubbles and names (J3): features/chat, apps/plaza/chat.ts. Typing never moves: every page key listener asks apps/plaza/escribiendo.ts.

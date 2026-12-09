@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:mision@1",
+  "title": "mision@1 — a quest",
+  "description": "<world>/aventura/misiones/<id>.json (features/misiones/formato.ts, leerMision). A quest: steps with conditions, rewards and texts. Recipe for authors: docs/extender/misiones-y-personas-pnj.md. Lengths are UTF-8 BYTES in the engine (a letter with an accent counts 2); `maxLength` here counts characters, so a text this schema rejects is always rejected by the engine too, and the exact byte limit is in `x-maxBytes`. No unknown field is accepted anywhere (the engine says «campo desconocido»). Engine-only rules, checked when the whole adventure loads (`node tools/aventura.ts <folder>`): every person, thing, quest, sequence and `otorga` object a step names must exist; a step that delivers a thing needs an earlier step that gets it; consecutive steps with the same `grupo` form ONE block (the same name again further on is refused); `antes` is useless on the steps of the first block; `evaluacion` cross-rules (`minimo` ≤ `base`, every counter that takes points must be in `muestra`, an unknown counter needs a label in `etiquetas`, each phase `hasta` names a step of this quest in order).",
+  "type": "object",
+  "required": ["formato", "id", "titulo", "descripcion", "pasos"],
+  "additionalProperties": false,
+  "properties": {
+    "formato": { "const": "mision@1", "description": "The first line says what the file is." },
+    "id": { "$ref": "#/$defs/id", "description": "The quest's id; the file is called <id>.json." },
+    "titulo": { "$ref": "#/$defs/texto", "maxLength": 80, "x-maxBytes": 80 },
+    "descripcion": { "$ref": "#/$defs/texto", "maxLength": 300, "x-maxBytes": 300 },
+    "requisitos": {
+      "type": "object", "additionalProperties": false,
+      "description": "What must be done first.",
+      "properties": { "misiones": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/id" }, "description": "Ids of quests that must be done before this one is offered." } }
+    },
+    "pasos": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/paso" }, "description": "The steps, in order. Each step has its own `id`, unique in the quest." },
+    "recompensas": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/recompensa" }, "description": "What completing it gives." },
+    "textos": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "aceptada": { "type": "string", "maxLength": 200, "x-maxBytes": 200, "description": "Said when the quest is accepted." },
+        "completada": { "type": "string", "maxLength": 200, "x-maxBytes": 200, "description": "Said when it is completed." }
+      }
+    },
+    "repetible": { "type": "boolean", "description": "Default false." },
+    "pistas": { "type": "boolean", "description": "false = this quest points at nothing (no marks, map star, arrow or nearest target). Default true." },
+    "evaluacion": { "$ref": "#/$defs/evaluacion" },
+    "notas": { "type": "string", "description": "For the person who writes the file; not shown." }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "Lowercase letters, digits and dashes, 1–32 (e.g. \"primeros-pasos\")." },
+    "texto": { "type": "string", "pattern": "\\S", "description": "A non-blank text." },
+    "paso": {
+      "type": "object",
+      "required": ["id", "tipo", "texto"],
+      "description": "One step. `tipo` decides which other fields it takes.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tipo": { "enum": ["llega_a", "habla_con", "usa", "coge", "entrega", "recibe", "hace", "marca", "foto"] },
+        "texto": { "$ref": "#/$defs/texto", "maxLength": 160, "x-maxBytes": 160, "description": "What the player reads." },
+        "grupo": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40, "description": "CONSECUTIVE steps with the same grupo form a block done in any order; the grupo also names the counter the player sees." },
+        "secuencia": { "$ref": "#/$defs/id", "description": "The id of a secuencia@1 played for that player when the step is done." },
+        "espera": { "type": "number", "minimum": 1, "maximum": 60, "description": "Seconds before it can be done, counted from when it became the step to do." },
+        "senala": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$", "description": "The id of the page's button the arrow points at." },
+        "antes": { "$ref": "#/$defs/texto", "maxLength": 80, "x-maxBytes": 80, "description": "The notice when the player tries this step while an earlier one is not done." }
+      },
+      "allOf": [
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "llega_a" } } },
+          "then": { "required": ["x", "z", "lugar"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "x", "z", "radio", "lugar", "y"] },
+            "properties": {
+              "x": { "type": "number", "minimum": -2000, "maximum": 2000 }, "z": { "type": "number", "minimum": -2000, "maximum": 2000 },
+              "radio": { "type": "number", "minimum": 1, "maximum": 50, "description": "Metres; default 4." },
+              "lugar": { "$ref": "#/$defs/texto", "maxLength": 60, "x-maxBytes": 60, "description": "The name of the place." },
+              "y": { "type": "number", "minimum": 0, "maximum": 30, "description": "The floor to reach it from (metres, absolute)." } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "habla_con" } } },
+          "then": { "required": ["pnj"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "pnj"] }, "properties": { "pnj": { "$ref": "#/$defs/id" } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "recibe" } } },
+          "then": { "required": ["pnj", "cosa"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "pnj", "cosa"] }, "properties": { "pnj": { "$ref": "#/$defs/id" }, "cosa": { "$ref": "#/$defs/id" } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "usa" } } },
+          "then": { "required": ["cosa"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "cosa"] }, "properties": { "cosa": { "$ref": "#/$defs/id" } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "coge" } } },
+          "then": { "required": ["cosa"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "cosa", "otorga", "abreLibro"] },
+            "properties": { "cosa": { "$ref": "#/$defs/id" }, "otorga": { "$ref": "#/$defs/id", "description": "The id of an objeto@1 of the adventure that picking it up hands over." }, "abreLibro": { "type": "boolean", "description": "true = the page opens the mission book when this is done." } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "entrega" } } },
+          "then": { "required": ["pnj"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "cosa", "cosas", "pnj"] },
+            "properties": { "pnj": { "$ref": "#/$defs/id" }, "cosa": { "$ref": "#/$defs/id" }, "cosas": { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } } },
+            "if": { "required": ["cosas"] }, "then": { "not": { "required": ["cosa"] } }, "else": { "required": ["cosa"] },
+            "description": "Give ONE thing (`cosa`) or several at once (`cosas`, 1–8), never both." } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "hace" } } },
+          "then": { "required": ["accion"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "accion", "modelo", "disparador"] },
+            "properties": {
+              "accion": { "enum": ["coloca", "mueve", "gira", "escala", "oculta", "borra", "crea_cable", "edita_cable", "borra_cable", "dispara_cable", "abre_construir", "abre_cable", "abre_biblioteca"], "description": "What the builder does." },
+              "modelo": { "enum": ["bloque", "farolillo", "baculo", "robot", "loma", "logo-khepri", "bolita-rica-ambar", "bolita-rica-turquesa", "bolita-rica-coral", "bolita-rica-verde", "bolita-rica-verdemar", "bolita-rica-mayor", "bolita-rica-boca", "bolita-bn"], "description": "A library model id (not its sha256); only with accion \"coloca\"." },
+              "disparador": { "$ref": "#/$defs/id", "description": "A cable's id; only with crea_cable, edita_cable, borra_cable or dispara_cable." } },
+            "allOf": [
+              { "if": { "required": ["accion"], "properties": { "accion": { "not": { "const": "coloca" } } } }, "then": { "properties": { "modelo": false } } },
+              { "if": { "required": ["accion"], "properties": { "accion": { "not": { "enum": ["crea_cable", "edita_cable", "borra_cable", "dispara_cable"] } } } }, "then": { "properties": { "disparador": false } } } ] } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "marca" } } },
+          "then": { "required": ["cosas"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "cosas"] },
+            "properties": { "cosas": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "Done when the things the player has marked are EXACTLY these (each must be `marcable`)." } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "foto" } } },
+          "then": { "required": ["objetivo"], "propertyNames": { "enum": ["id", "tipo", "texto", "grupo", "secuencia", "espera", "senala", "antes", "objetivo", "distancia"] },
+            "properties": {
+              "objetivo": { "type": "object", "required": ["x", "y", "z", "radio"], "additionalProperties": false, "description": "The corner to photograph, a sphere in metres.",
+                "properties": { "x": { "type": "number", "minimum": -2000, "maximum": 2000 }, "y": { "type": "number", "minimum": -30, "maximum": 30 }, "z": { "type": "number", "minimum": -2000, "maximum": 2000 }, "radio": { "type": "number", "minimum": 0.1, "maximum": 20 } } },
+              "distancia": { "type": "number", "minimum": 1, "maximum": 60, "description": "The most metres from the camera." } } } }
+      ]
+    },
+    "recompensa": {
+      "type": "object",
+      "required": ["tipo"],
+      "description": "A reward: an `insignia` (a memory of what you did), a `semilla` (a Semilla del Conocimiento, to the inventory) or an `objeto` (a digital good that becomes yours: the world signs a receipt).",
+      "properties": { "tipo": { "enum": ["insignia", "semilla", "objeto"] } },
+      "allOf": [
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "insignia" } } },
+          "then": { "required": ["id", "nombre"], "propertyNames": { "enum": ["tipo", "id", "nombre"] }, "properties": { "id": { "$ref": "#/$defs/id" }, "nombre": { "$ref": "#/$defs/texto", "maxLength": 60, "x-maxBytes": 60 } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "semilla" } } },
+          "then": { "required": ["color"], "propertyNames": { "enum": ["tipo", "color", "n"] }, "properties": { "color": { "enum": ["verde", "azul", "plateada", "dorada", "roja"] }, "n": { "type": "integer", "minimum": 1, "maximum": 99, "description": "How many seeds; default 1." } } } },
+        { "if": { "required": ["tipo"], "properties": { "tipo": { "const": "objeto" } } },
+          "then": { "required": ["id", "nombre"], "propertyNames": { "enum": ["tipo", "id", "nombre", "descripcion", "modelo", "licencia"] },
+            "properties": {
+              "id": { "$ref": "#/$defs/id" }, "nombre": { "$ref": "#/$defs/texto", "maxLength": 60, "x-maxBytes": 60 },
+              "descripcion": { "type": "string", "maxLength": 140, "x-maxBytes": 140 },
+              "modelo": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The sha256 of the .glb of how the object looks." },
+              "licencia": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,39}$", "description": "The licence of its art as a short id («CC0-1.0», «CC-BY-4.0»): owning the object does not give the rights to its work." } } } }
+      ]
+    },
+    "evaluacion": {
+      "type": "object", "additionalProperties": false,
+      "description": "The card the player gets when the quest is completed: the time, any counter by name, and a score (base minus integer weights; whole numbers only).",
+      "properties": {
+        "titulo": { "$ref": "#/$defs/texto", "maxLength": 80, "x-maxBytes": 80 },
+        "base": { "type": "integer", "minimum": 1, "maximum": 9999, "description": "Starting points; default 100." },
+        "minimo": { "type": "integer", "minimum": 0, "maximum": 9999, "description": "The lowest possible score (not above `base`); default 0." },
+        "resta": { "type": "object", "maxProperties": 12, "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}$", "not": { "const": "tiempo" } }, "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 9999 }, "description": "Points taken for each unit of a counter: { \"fotos_erroneas\": 5 }. Time is taken off with `tiempo`, not here." },
+        "tiempo": { "type": "object", "required": ["referencia_min", "resta_por_minuto"], "additionalProperties": false, "description": "From `referencia_min` minutes on, `resta_por_minuto` points for each whole minute over.",
+          "properties": { "referencia_min": { "type": "integer", "minimum": 0, "maximum": 999 }, "resta_por_minuto": { "type": "integer", "minimum": 1, "maximum": 9999 } } },
+        "muestra": { "type": "array", "minItems": 1, "maxItems": 13, "uniqueItems": true, "items": { "type": "string", "pattern": "^(tiempo|[a-z][a-z0-9_]{0,31})$" }, "description": "The rows of the card, in order: \"tiempo\" or a counter." },
+        "etiquetas": { "type": "object", "propertyNames": { "pattern": "^(tiempo|[a-z][a-z0-9_]{0,31})$" }, "additionalProperties": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40 }, "description": "The author's own wording of a row; needed for a counter the engine does not know (known: marcas, marcas_erroneas, desmarcados, desmarcados_correctos, fotos_erroneas)." },
+        "fases": { "type": "array", "minItems": 1, "maxItems": 8, "description": "Named phases, each closed by the step `hasta`.",
+          "items": { "type": "object", "required": ["nombre", "hasta"], "additionalProperties": false, "properties": { "nombre": { "$ref": "#/$defs/texto", "maxLength": 60, "x-maxBytes": 60 }, "hasta": { "type": "string", "description": "The id of the step that closes this phase." } } } }
+      }
+    }
+  }
+}

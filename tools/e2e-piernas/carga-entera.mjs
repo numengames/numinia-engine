@@ -13,10 +13,11 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } fro
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = process.env.MOTOR_DIR ?? new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const WORLD = process.env.WORLD ?? "/var/home/uruk/arkhitektonian-lab/.hermes/profiles/ursa/work/plantillas/eventos/mundo";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8812), VP = Number(process.env.E2E_VITE_PORT ?? 5332);

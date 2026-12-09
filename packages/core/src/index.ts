@@ -46,3 +46,7 @@ export const hex = (n: number): string => (n >>> 0).toString(16).padStart(8, "0"
 // ---- Result: validation never throws ----
 export type Issue = { path: string; message: string };
 export type Result<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
+
+// ---- Errors that say how to fix (world files): closest valid word, the value found, a hint for broken JSON ----
+export { distancia, sugerir, quisisteDecir, encontrado } from "./sugerir.ts";
+export { explicarJson } from "./json-roto.ts";

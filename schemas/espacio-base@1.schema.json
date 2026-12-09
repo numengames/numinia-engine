@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:espacio-base@1",
+  "title": "espacio-base@1 — the «base space»: an empty world over a luminous line mesh",
+  "description": "<world>/entorno/espacio-base.json, written `\"schema\": \"numinia-engine/espacio-base@1\"` (features/espaciobase/esquema.ts, leerEspacioBase). The place every character is born in: no grass, trees or fauna, a ground of light lines over near-black. The file's presence is the switch: `activa` defaults to true. Every key is optional; an unknown key is an error (as in the engine). Engine-only rule: `objeto` must be the id of a model of the house library; this schema only checks the id's shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "numinia-engine/espacio-base@1", "description": "The format tag; may be left out." },
+    "activa": { "type": "boolean", "description": "false switches the base space off and leaves the flat ground." },
+    "semilla": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Same number, same relief (the plateau at the centre is flat for everybody)." },
+    "objeto": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "description": "Id of a model of the house library placed at the centre; null = none; absent = the engine's default logo." },
+    "agentes": { "type": "integer", "minimum": 0, "maximum": 5, "description": "How many round agents are born switched off near the start; 0 = none." }
+  }
+}

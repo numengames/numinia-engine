@@ -58,7 +58,7 @@ function mundo(n: number, o: { cantidad?: number; sitios?: { x: number; z: numbe
   const ultimo = (p: (typeof gente)[number]) => avisos(p).at(-1) ?? "";
   const decir = (p: (typeof gente)[number], texto: string) => { assert.deepEqual(p.chat.decir(texto), { ok: true }, texto); pump(TICK_HZ + 2); };
   /** Who holds each staff, as the SERVER says (not a page): [key, holder entity]. */
-  const portadores = () => Object.fromEntries(inst.features.stateOf?.("baculo") ?? []);
+  const portadores = () => Object.fromEntries((inst.features as unknown as { stateOf?: (f: string) => Iterable<[string, unknown]> }).stateOf?.("baculo") ?? []);
   return { inst, gente, pump, poner, nombre, ultimo, avisos, decir, log, roles, entrar, reloj, portadores };
 }
 const portador = (p: { baculo: ReturnType<typeof crearCliente>["baculo"] }, k = "b1") => p.baculo.lista().find((b) => b.id === k)?.portador;
@@ -207,7 +207,7 @@ test("baculo: one staff per person; two staffs; the owner picks how many (1–5)
   assert.equal(B.dj.estado.puede, false, "the extra staff is gone and so is its loan");
   assert.equal(A.dj.estado.puede, true);
   assert.equal(portador(A, "b1"), A.s.entity);
-  assert.equal(W.inst.features.storeOf?.("baculo", "cantidad") ?? 1, 1);
+  assert.equal((W.inst.features as unknown as { storeOf?: (f: string, k: string) => unknown }).storeOf?.("baculo", "cantidad") ?? 1, 1);
 });
 
 test("baculo: /baculos <n> and /baculo recuperar are only for who rules the world (administrator or owner), and recuperar takes it from the holder", () => {
@@ -339,7 +339,7 @@ test("baculo: a world without baculos.json does not change — same simulation f
     const inst = new Instance({ seed: 9, capacity: 8, k: 50, snapshotEvery: 2, features: lista, log: (l) => log.push(l), identitySign: sign });
     const t = inst.join(0), s = new ClientSession(t, { identity: keeper(), features: paginas });
     for (let i = 0; i < 40; i++) { t.flush(); inst.tick(); t.flush(); }
-    return { hash: inst.hash(), keys: s.features.stateKeys?.("baculo") ?? [], log };
+    return { hash: inst.hash(), keys: (s.features as unknown as { stateKeys?: (f: string) => string[] }).stateKeys?.("baculo") ?? [], log };
   };
   const con = sinElla(true), sin = sinElla(false);
   assert.equal(con.hash, sin.hash, "the staff's piece on the list leaves the simulation fingerprint alone");
@@ -373,7 +373,7 @@ test("baculo: what a page draws (pure): the pedestal stands on the ground, the s
   assert.equal(flotando({ ...v, modelo: "" }).model.length, 64, "no model on this server: a plain rod, never nothing");
 });
 
-// ---- the switch (Pablo, 2026-10-21): every piece is on/off from the Entorno panel; the server decides who and keeps the state in the world ----
+// ---- the switch (2026-10-21): every piece is on/off from the Entorno panel; the server decides who and keeps the state in the world ----
 type Archivos = Map<string, unknown>;
 function mundoInterruptor(n: number, archivos: Archivos = new Map(), o: { iniciales?: Record<string, unknown> } = {}) {
   for (const [k, v] of Object.entries(o.iniciales ?? {})) archivos.set(k, v);

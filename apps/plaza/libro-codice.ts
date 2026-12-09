@@ -9,7 +9,6 @@ import type { Lamina } from "./libro-codice-datos.ts";
 import { guardarVistos, vistosCodice } from "./libro-codice-vigia.ts";
 import { dondeEstoy, sesionLibro } from "./libro-contexto.ts";
 import type { Seccion } from "./libro-seccion.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for cerrar.css and foto.css)
 import "./libro-codice.css";
 
 let elegida = "";

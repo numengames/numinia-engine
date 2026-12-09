@@ -2,12 +2,14 @@
 // (features/mundo.ts). A missing file is not an error (the house default is used); a broken one is logged and skipped.
 import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { explicarJson } from "../../core/src/index.ts";
 
 export const leerMundo = (dir: string, log: (l: string) => void = console.log) => (fichero: string): unknown => {
   const ruta = join(dir, fichero);
   if (!existsSync(ruta)) return undefined;
-  try { return JSON.parse(readFileSync(ruta, "utf8")); }
-  catch (e) { log(`[mundo] ${ruta} no es JSON válido (${(e as Error).message}): uso el de la casa`); return undefined; }
+  let texto: string | null = null;
+  try { texto = readFileSync(ruta, "utf8"); return JSON.parse(texto); }
+  catch (e) { log(`[mundo] ${ruta} no es JSON válido (${texto === null ? (e as Error).message : explicarJson(texto, e)}): uso el de la casa`); return undefined; }
 };
 
 /** D-041 historias 5-6: reescribe un fichero del mundo mientras la instancia corre (editar_receptores del cable).

@@ -11,6 +11,7 @@
 // for tests and local worlds); a time-out and a size cap on every answer.
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { explicarJson } from "../../core/src/index.ts";
 import { CONDICIONES, CONDICIONES_FICHERO, validarCondiciones } from "./condiciones.ts";
 import type { Capa, Condiciones } from "./condiciones.ts";
 
@@ -88,7 +89,7 @@ export function leerCopia(dir: string | null, casa: Condiciones, fuente: string)
     const v = validarCondiciones({ formato: CONDICIONES, capas: [casa.capas[0], o.capa] });
     if (!v.ok) return { copia: null, problema: `${COPIA_FICHERO}: ${v.issues.join("; ")}` };
     return { copia: { fuente, descargadoEn: String(o.descargadoEn ?? ""), publicadoEn: typeof o.publicadoEn === "string" ? o.publicadoEn : null, capa: v.value.capas[1] } };
-  } catch (e) { return { copia: null, problema: `${COPIA_FICHERO}: JSON roto (${(e as Error).message})` }; }
+  } catch (e) { return { copia: null, problema: `${COPIA_FICHERO}: JSON roto (${explicarJson(texto, e)})` }; }
 }
 
 /** The house layer + this community layer, the world's own `puerta` kept. */

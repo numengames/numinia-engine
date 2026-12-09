@@ -33,6 +33,7 @@
     "puente": "node tools/empaquetar-puente.mjs",
     "deploy": "node tools/build-deploy.mjs",
     "enlaces": "node tools/enlaces.ts",
+    "indice:funciones": "node tools/indice-funciones.ts",
     "bench": "node packages/server/src/bench.ts",
     "banco": "node tools/banco.mjs",
     "ci:gates": "node tools/ci-gates.mjs",
@@ -40,7 +41,8 @@
     "concesiones": "node packages/server/src/concesiones.ts",
     "bienes": "node packages/server/src/bienes.ts",
     "optimizar": "node packages/server/src/optimizar-cli.ts",
-    "sonidos": "node tools/sonidos-catalogo.ts"
+    "sonidos": "node tools/sonidos-catalogo.ts",
+    "variables:entorno": "node tools/variables-entorno.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "4.5.1",

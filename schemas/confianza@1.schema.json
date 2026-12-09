@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:confianza@1",
+  "title": "confianza@1 — the world signers a world trusts for goods",
+  "description": "<world>/aventura/bienes/confianza.json (features/bienes/server.ts, leerConfianza). A goods receipt signed by one of these issuers, brought by a person from their inventory, also becomes theirs here. An empty list = this world trusts nobody. Each issuer is the PUBLIC key of a world. The engine also reads a bare list of key texts and ignores a wrong `nombre` type; this schema asks for the canonical form (an object with `formato` and `emisores`, each issuer an object), which the engine always reads the same way. Keys this engine does not know are kept.",
+  "type": "object",
+  "required": ["formato", "emisores"],
+  "properties": {
+    "formato": { "const": "confianza@1" },
+    "describe": { "type": "string", "description": "For people; the engine ignores it." },
+    "emisores": {
+      "type": "array",
+      "description": "The trusted issuers; empty = trusts nobody.",
+      "items": {
+        "type": "object",
+        "required": ["emisor"],
+        "properties": {
+          "emisor": { "type": "string", "pattern": "^ed25519:[A-Za-z0-9_-]{43}$", "description": "«ed25519:» + the 43 characters of the PUBLIC key of the world that signs (its sheet in the Inventory, or POST /bienes/comprobar, says it)." },
+          "nombre": { "type": "string", "description": "What people call that world; the engine keeps its first 60 characters." },
+          "nota": { "type": "string", "description": "For people; the engine ignores it." }
+        }
+      }
+    }
+  }
+}

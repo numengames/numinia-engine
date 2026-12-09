@@ -51,7 +51,7 @@ function mundo(n: number, lista: unknown[] = [BOTON, ZONA], opts: { puede?: (e: 
   return { inst, pages, pump, place, log, problemas: leido.problemas };
 }
 const eventos = (s: ClientSession, f: string, ev: string) => s.features.log.filter((l) => l.feature === f && l.event === ev);
-const farola = (s: ClientSession) => { for (const [k, v] of s.features.stateOf("objetos")) if (v.nombre === "Farola") return { id: k, ...v }; return null; };
+const farola = (s: ClientSession): { id: string; oculto?: boolean } | null => { for (const [k, v] of s.features.stateOf("objetos")) if (v.nombre === "Farola") return { id: k, ...v }; return null; };
 
 test("D-041: the declaration meets the plug's rules, is in both lists, and limits.json publishes the piece", () => {
   assert.deepEqual(disparadores.issues, []);
@@ -194,7 +194,7 @@ test("D-041 historia 4: da_paso starts and jumps a mission, abre_enlace asks the
     identitySign: sign,
   });
   const t = inst.join(0);
-  inst.sim.tf.cols.x[t.id ?? 0] = fx(0); inst.sim.tf.cols.z[t.id ?? 0] = fx(0); // next to the button (default spawn is far off)
+  const yo = (t as unknown as { id?: number }).id ?? 0; inst.sim.tf.cols.x[yo] = fx(0); inst.sim.tf.cols.z[yo] = fx(0); // next to the button (default spawn is far off)
   const d = clienteDisparadores(), son = clienteSonido();
   const s = new ClientSession(t, { identity: keeper(), features: [...d.parts, son.part], view: { label() {}, bounce() {}, place() {}, here: () => ({ x: 0, y: 0, z: 0 }) } });
   const pump = (n = 2) => { for (let i = 0; i < n; i++) { t.flush(); inst.tick(); t.flush(); } };
@@ -278,7 +278,7 @@ test("D-041 h5: the receiver «mueve» drives an interruptor movedor from a butt
   const log: string[] = [];
   const inst = new Instance({ seed: 1, capacity: 8, k: 50, snapshotEvery: 2, features: [chatServer, crearMovedores({ movedores: [PUERTA] }), crearDisparadores({ disparadores: leido.disparadores })], log: (l) => log.push(l), identitySign: sign });
   const t = inst.join(0);
-  inst.sim.tf.cols.x[t.id ?? 0] = fx(0); inst.sim.tf.cols.z[t.id ?? 0] = fx(0); // next to the button; the movedor itself is 10 m away
+  const yo = (t as unknown as { id?: number }).id ?? 0; inst.sim.tf.cols.x[yo] = fx(0); inst.sim.tf.cols.z[yo] = fx(0); // next to the button; the movedor itself is 10 m away
   const d = clienteDisparadores(), m = clienteMovedores();
   const s = new ClientSession(t, { identity: keeper(), features: [...d.parts, ...m.parts], view: { label() {}, bounce() {}, place() {}, here: () => ({ x: 0, y: 0, z: 0 }) } });
   const pump = (n = 2) => { for (let i = 0; i < n; i++) { t.flush(); inst.tick(); t.flush(); } };
@@ -490,7 +490,7 @@ test("cable sin JSON C: changing the kind rebuilds the bookkeeping (zone ↔ but
   assert.match(ultimoRechazo(a.s), /senal debe ser/);
   a.d.editarDisparador({ ...CAMBIO, tipo: "senal", senal: "puerta-abierta" }); pump(3);
   assert.equal(a.d.lista().find((x) => x.id === "rojo")?.tipo, "senal");
-  assert.equal(a.d.lista().find((x) => x.id === "rojo")?.senal, "puerta-abierta");
+  assert.equal((a.d.lista().find((x) => x.id === "rojo") as { senal?: string } | undefined)?.senal, "puerta-abierta");
 });
 
 test("cable sin JSON C: editing is refused without permission, for an unknown id, a bad receiver, too many, an oversized list; nothing changes and nothing is written", () => {
@@ -499,7 +499,7 @@ test("cable sin JSON C: editing is refused without permission, for an unknown id
   const { pages: [a], pump } = mundo(1, [BOTON], { puede: () => puede, escribir: (ds) => escrituras.push(ds) });
   pump(3);
   const antes = JSON.stringify(a.d.lista());
-  const malo = (c: Partial<typeof CAMBIO> & { receptores?: unknown }, re: RegExp) => { a.d.editarDisparador({ ...CAMBIO, ...c } as never); pump(25); assert.match(ultimoRechazo(a.s), re); assert.equal(JSON.stringify(a.d.lista()), antes, "unchanged"); assert.equal(escrituras.length, 0); };
+  const malo = (c: Omit<Partial<typeof CAMBIO>, "receptores"> & { receptores?: unknown }, re: RegExp) => { a.d.editarDisparador({ ...CAMBIO, ...c } as never); pump(25); assert.match(ultimoRechazo(a.s), re); assert.equal(JSON.stringify(a.d.lista()), antes, "unchanged"); assert.equal(escrituras.length, 0); };
   malo({ id: "no-existe" }, /No hay ningún cable «no-existe» que editar/);
   malo({ receptores: [{ accion: "muestra", objeto: "" }] }, /receptor 1: muestra: falta «objeto»/);
   malo({ receptores: [{ accion: "abre_enlace", enlace: "http://x.org" }] }, /https:\/\//);

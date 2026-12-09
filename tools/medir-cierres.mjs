@@ -8,10 +8,11 @@ import { existsSync, mkdtempSync, cpSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "./e2e-chrome.mjs";
 
 const REPO = new URL("../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
-const CHROME = process.env.CHROME;
+const CHROME = resolveChrome();
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8922), VP = Number(process.env.E2E_VITE_PORT ?? 5322), ESPERA_S = Number(process.env.CONGELADA_S ?? 18);
 if (!existsSync(PW) || !CHROME || !existsSync(CHROME)) { console.error("set CHROME (headless shell) and PW_CORE"); process.exit(2); }
 const { chromium } = createRequire(import.meta.url)(PW);

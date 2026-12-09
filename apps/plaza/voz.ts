@@ -85,7 +85,7 @@ export function montarVoz(o: { session: Sesion; view: Vista; escribiendo(e: Keyb
   // M17: a stage voice (`escenario`, moderation's /escenario) is a sound system, not a mouth: unpanned, straight to the bus
   type Voz = { salida: AudioNode; panner: PannerNode | null; escenario: boolean; siguiente: number; dec?: AudioDecoder; marca: number; ts: number; rmsPendiente: number | null; nivelBoca: number };
   const voces = new Map<number, Voz>();
-  const reproducir = (v: Voz, pcm: Float32Array, hz: number) => {
+  const reproducir = (v: Voz, pcm: Float32Array<ArrayBuffer>, hz: number) => {
     const c = contexto();
     if (!c) return; // this browser gave no AudioContext: you still see them talk (the mouth moves with the RMS)
     const buf = c.createBuffer(1, pcm.length, hz); buf.copyToChannel(pcm, 0);

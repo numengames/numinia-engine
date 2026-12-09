@@ -83,7 +83,7 @@ const donante = serverPart(DONANTE, (api) => { api.on("dame", (e, m) => { api.em
 type Pagina = { s: ClientSession; t: ReturnType<Instance["join"]>; i: ReturnType<typeof crearCliente>["inventario"]; pide: (objeto: string) => void; lleva: Map<number, string> };
 function mundo(objetos: { fichero: string; texto: string }[], activos: string[] = [MODELO]) {
   const registro: string[] = [];
-  const inst = new Instance({ seed: 1, capacity: 8, k: 50, snapshotEvery: 2, features: [donante, crearInventario({ donantes: [["regalo", "otorga"]], objetos: () => objetos })], identitySign: sign, activo: (sha) => activos.includes(sha), log: (m: string) => registro.push(m) } as never);
+  const inst = new Instance({ seed: 1, capacity: 8, k: 50, snapshotEvery: 2, features: [donante, crearInventario({ donantes: [["regalo", "otorga"]], objetos: () => objetos })], identitySign: sign, activo: (sha: string) => activos.includes(sha), log: (m: string) => registro.push(m) } as never);
   const pages: Pagina[] = [];
   const add = (k: Keeper = keeper()): Pagina => {
     let A: ClientApi | null = null;

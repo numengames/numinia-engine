@@ -92,7 +92,7 @@ export type ServerOptions = {
   voz?: boolean;                 // U10: whether microphones are relayed in a NEW world (stored after that; /voz); default: env MOTOR_VOZ, on unless "no"
   biblioteca?: string | null;    // H1: the house library served at /a/<sha256>.<ext>; default the repo's activos/ (null = none)
   subidas?: string | null;       // H1/H9: folder of uploaded files named <sha256>.<ext>; default null (= no uploads)
-  subir?: { topesMB?: Partial<Record<string, number>>; totalMB?: number; trazoSinColocarMs?: number; barridoTrazosMs?: number }; // H9: smaller caps (tests); default ficheros.ts. J18b: how long an unplaced stroke file stays, and how often the server looks (tests)
+  subir?: { topesMB?: Partial<Record<string, number>>; totalMB?: number; porPersonaMB?: number; trazoSinColocarMs?: number; barridoTrazosMs?: number }; // H9: smaller caps (tests); default ficheros.ts. J18b: how long an unplaced stroke file stays, and how often the server looks (tests)
   optimizar?: boolean;           // N22: lighter copies of uploaded .glb in the background (optimizar-cola.ts); default MOTOR_OPTIMIZAR !== "no"
   apps?: string | null;          // M19: the world's apps/ folder (one folder per app: app.json, main.ts, assets/); default null = none. Read at start; GET /apps lists them; their files join /a/; each main.ts runs in the SES sandbox (M20)
   vigilarApps?: boolean;         // M20: reload an app's script when its main.ts changes on disk; default true
@@ -336,7 +336,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const primeraFuente = !fuenteCondiciones.activa ? Promise.resolve() : fuenteCondiciones.conCopia ? (void fuenteCondiciones.actualizar(), Promise.resolve()) : fuenteCondiciones.actualizar(ESPERA_ARRANQUE_MS).then(() => {}); // with no copy yet the first listening waits a few seconds for the first answer
   // H9: uploads (PUT /a/<sha256>.<ext>) by whoever may build; the page shows its guest token (I1) to say who it is
   const subidas = new Subidas({
-    dir: o.subidas ?? null, activos, log, topesMB: o.subir?.topesMB, totalMB: o.subir?.totalMB,
+    dir: o.subidas ?? null, activos, log, topesMB: o.subir?.topesMB, totalMB: o.subir?.totalMB, porPersonaMB: o.subir?.porPersonaMB,
     quien: (token) => {
       const v = verificar(identitySign, token, today());
       if (!v) return null;

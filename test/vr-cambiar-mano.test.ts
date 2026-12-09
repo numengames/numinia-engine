@@ -12,7 +12,7 @@ function montar() {
   const ctrl = [0, 1].map(() => new THREE.Group()), grip = [0, 1].map(() => new THREE.Group()), mano = [0, 1].map(() => new THREE.Group());
   const renderer = { xr: { getController: (i: number) => ctrl[i], getControllerGrip: (i: number) => grip[i], getHand: (i: number) => mano[i] } };
   const avisos: string[] = [];
-  const m = createManos({ renderer: renderer as never, objetos: () => [], paneles: () => [], nota: (t) => avisos.push(t) } as never);
+  const m = createManos({ renderer: renderer as never, objetos: () => [], paneles: () => [], nota: (t: string) => avisos.push(t) } as never);
   m.montar(scene);
   const botones = [0, 1].map(() => [0, 1, 2, 3].map(() => ({ value: 0, pressed: false, touched: false }))); // trigger, grip, (touchpad), thumbstick
   const pulsos: [number, number][] = [];
@@ -239,7 +239,7 @@ test("el dardo: el botón pasa el dardo; con el reloj en la otra mano o sin dard
   } finally { e.restaurar(); }
 });
 
-// ── N3: let go of what you carry (Pablo, 18-10: «estas cosas se deberían de poder tirar y dejar ahí») ───────────────────
+// ── N3: let go of what you carry (18-10: «estas cosas se deberían de poder tirar y dejar ahí») ───────────────────
 
 /** A fake held thing with the rules of a piece that can be let go. */
 function cosaSoltable(f: ReturnType<typeof montar>, lado0: Lado, nombre = "cosa", que = "la cosa", rechaza: string | true = true) {

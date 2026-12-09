@@ -16,6 +16,8 @@ import tabla from "./peces.json" with { type: "json" };
 
 export type Rareza = (typeof RAREZAS)[number];
 export type Pez = { id: string; nombre: string; rareza: Rareza; peso: number; cm: [number, number]; fuerza: number; heft: number; aguante: number; arrancadas: [number, number]; /** v5: the fish's body colour as \"#RRGGBB\" (a world's own table; the house fish have none and keep the page's colours) */ color?: string };
+/** A fish as rolled: the species with its own size in cm (not the species' range) and its strength scaled to that size. */
+export type PezTirado = Omit<Pez, "cm"> & { cm: number };
 export type Sitio = { id: string; nombre: string; x: number; z: number; y?: number; radio?: number };
 /** The server's tick rate (Hz) and its length (s): the fight integrates with it. */
 export const HZ = 20, DT = 1 / HZ;
@@ -52,8 +54,8 @@ export function textoPesca(idioma: string, clave: string, vars: Readonly<Record<
   return t.replace(/\{(\w+)\}/g, (_, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : `{${k}}`));
 }
 
-type Pelea = { pez: Pez & { cm: number; fuerza: number }; tension: number; progreso: number; recogiendo: boolean; t: number; arrancada: "no" | "aviso" | "si"; proxima: number; dura: number };
-type Partida = { sitio: string; fase: "espera" | "picada" | "pelea"; t0: number; espera: number; mordisqueo: number; picadaEn: number; ventana: number; pez: Pez & { cm: number; fuerza: number }; pelea: Pelea | null };
+type Pelea = { pez: PezTirado; tension: number; progreso: number; recogiendo: boolean; t: number; arrancada: "no" | "aviso" | "si"; proxima: number; dura: number };
+type Partida = { sitio: string; fase: "espera" | "picada" | "pelea"; t0: number; espera: number; mordisqueo: number; picadaEn: number; ventana: number; pez: PezTirado; pelea: Pelea | null };
 
 /** Pure helpers (tests use them): a uniform in [0,1) from the engine's PRNG, a weighted pick, the size roll. */
 export const azar = (rng: Uint32Array): number => rngNext(rng) / 4294967296;
@@ -65,7 +67,7 @@ export function elegirPez(rng: Uint32Array, peces: readonly Pez[]): Pez {
   return peces[peces.length - 1];
 }
 /** Roll one fish: species by weight, size skewed to small (tideline: random^1.8), strength grows with size (0.85-1.2 ×). */
-export function tirarPez(rng: Uint32Array, peces: readonly Pez[]): Pez & { cm: number; fuerza: number } {
+export function tirarPez(rng: Uint32Array, peces: readonly Pez[]): PezTirado {
   const sp = elegirPez(rng, peces);
   const roll = Math.pow(azar(rng), 1.8), [a, b] = sp.cm;
   const cm = Math.round((a + (b - a) * roll) * 10) / 10, norm = (cm - a) / (b - a);
@@ -96,7 +98,7 @@ export function pasoPelea(p: Pelea, dt: number): "captura" | "rota" | "escapa" |
 export const crearPesca = (opts: { sitios?: Sitio[]; peces?: Pez[]; semilla?: number; /** the WORLD's language (ficha.json `idioma`); omitted = Spanish */ idioma?: string } = {}) => serverPart(pesca, (api: ServerApi) => {
   const idioma = opts.idioma ?? IDIOMA_PESCA;
   const tx = (clave: string, vars?: Record<string, string | number>) => textoPesca(idioma, clave, vars);
-  const peces: Pez[] = (opts.peces ?? (tabla as { peces: Pez[] }).peces).filter((p) => RAREZAS.includes(p.rareza) && p.peso > 0 && p.cm[0] < p.cm[1]);
+  const peces: Pez[] = (opts.peces ?? (tabla as unknown as { peces: Pez[] }).peces).filter((p) => RAREZAS.includes(p.rareza) && p.peso > 0 && p.cm[0] < p.cm[1]);
   if (!peces.length) { api.log("pesca: la tabla de peces está vacía; la función no hace nada"); return; }
   const rng = new Uint32Array([(opts.semilla ?? 0x5e5ca) >>> 0]);
   const partidas = new Map<number, Partida>();
@@ -122,7 +124,7 @@ export const crearPesca = (opts: { sitios?: Sitio[]; peces?: Pez[]; semilla?: nu
     for (const r of Object.values(c)) { peces += r.n; if (r.mejor > mejorCm) { mejorCm = r.mejor; mejor = r.nombre; } }
     api.emit("cesta", { peces, clases: Object.keys(c).length, mejor, mejorCm }, { to: e });
   };
-  const anotar = (e: number, pez: Pez & { cm: number }): number => {
+  const anotar = (e: number, pez: PezTirado): number => {
     const w = api.who(e); if (!w) return 1;
     const k = `c:${w.id}`, c = (api.store.get(k) as { peces?: Record<string, { n: number; mejor: number; nombre: string }> } | undefined) ?? { peces: {} };
     const r = c.peces![pez.id] ?? { n: 0, mejor: 0, nombre: pez.nombre };

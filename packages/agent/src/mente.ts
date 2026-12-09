@@ -53,6 +53,8 @@ export class Mente {
   }
 
   get construye(): boolean { return this.h.escalon >= 4 && this.puedeConstruir; }
+  /** IA4: the switch (habitante@1 `cerebro.obraPorPersona`): things it may place per person per UTC day; 0 = off (the default). */
+  get obraPorPersona(): number { return this.h.escalon >= 4 ? this.h.cerebro?.obraPorPersona ?? 0 : 0; }
 
   private evento(feature: string, event: string, m: Msg): void {
     if (feature !== "objetos") return;
@@ -71,21 +73,38 @@ export class Mente {
 
   /** One question, one answer: ask the model, do what it proposes (checked), then say it. */
   async turno(o: Oido): Promise<void> {
-    const construye = this.construye;
+    // IA4 (build by talking): with the switch on, it builds only for the PERSON who asks — the world checks the person's own permission, signs
+    // what is placed as theirs and puts it on THEIR undo stack (objetos `encargo`). Asked BEFORE the model, so a person who may not build (or
+    // whose cap is spent) costs no building tools and the refusal is code, never the model's idea. Switch off (the default): nothing changes.
+    const tope = this.obraPorPersona;
+    let construye = this.construye, sinPermiso = "", encargo = false;
+    if (tope > 0 && construye) {
+      const r = await this.obra.encargo(o.quien, tope);
+      if (r.ok) encargo = true; else { construye = false; sinPermiso = r.motivo ?? "ahora no puedo construir para ti"; }
+    }
+    try { await this.turnoCon(o, construye, sinPermiso, encargo, tope); } finally { if (encargo) await this.obra.cerrarEncargo().catch(() => {}); }
+  }
+
+  private async turnoCon(o: Oido, construye: boolean, sinPermiso: string, encargo: boolean, tope: number): Promise<void> {
     const charla = this.charla(o.nombre);
     const pregunta = `${limpia(sinMarca(o.nombre))} te dice: «${limpia(o.texto)}»`;
     let r;
     try {
-      r = await this.cerebro.pensar({ sistema: this.reglas(construye), herramientas: this.herramientas(construye), mensajes: [...charla.m, { role: "user", content: `${this.material(o)}\n\n${pregunta}` }], modelo: this.h.cerebro?.modelo }, AbortSignal.timeout(ESPERA_MS));
+      r = await this.cerebro.pensar({ sistema: this.reglas(construye, sinPermiso, tope > 0), herramientas: this.herramientas(construye), mensajes: [...charla.m, { role: "user", content: `${this.material(o)}\n\n${pregunta}` }], modelo: this.h.cerebro?.modelo }, AbortSignal.timeout(ESPERA_MS));
     } catch (e) {
       this.log(`${this.h.id}: el cerebro no contestó (${String((e as Error)?.message ?? e).slice(0, 120)}); contesta el guion`);
       await this.turnoDeHablar(); this.g.responderGuion(o); return;
     }
     this.topes.gastado(r.uso);
-    const hechos = await this.actuar(r.acciones, o, construye);
+    if (encargo && r.acciones.some((l) => ["colocar", "mover", "borrar", "deshacer"].includes(l.nombre))) { // the model took a while: renew the request, and say so if the world no longer lets
+      const r2 = await this.obra.encargo(o.quien, tope);
+      if (!r2.ok) { construye = false; sinPermiso = r2.motivo ?? "ahora no puedo construir para ti"; }
+    }
+    const hechos = await this.actuar(r.acciones, o, construye, sinPermiso);
     const fallo = hechos.find((x) => !x.ok);
     let texto = limpiarRespuesta(r.texto);
-    if (fallo) texto = limpiarRespuesta(`${texto} (No pude ${fallo.accion}: ${fallo.motivo})`.trim());
+    if (fallo && sinPermiso && fallo.motivo === sinPermiso) texto = limpiarRespuesta(`Lo siento, ${limpia(sinMarca(o.nombre))}. ${sinPermiso}`); // refused by the world: the world's words, polite, not the model's promise
+    else if (fallo) texto = limpiarRespuesta(`${texto} (No pude ${fallo.accion}: ${fallo.motivo})`.trim());
     if (!texto) texto = hechos.length ? "Hecho." : this.h.siNoEntiende;
     this.log(`${this.h.id}: ${this.cerebro.nombre}${this.h.cerebro?.modelo ? ` (su modelo: ${this.h.cerebro.modelo})` : ""} · ${r.uso.entrada}+${r.uso.cache} entrada (caché) · ${r.uso.salida} salida · acciones ${hechos.map((x) => `${x.accion}${x.ok ? (x.id ? ` → ${x.id}` : "") : " NO"}`).join(", ") || "ninguna"}`);
     await this.turnoDeHablar();
@@ -110,7 +129,8 @@ export class Mente {
 
   // ---------- what the model reads ----------
 
-  reglas(construye: boolean): string {
+  /** `sinPermiso`: why it cannot build for THIS person right now (the world's own words); `porPersona`: the switch is on. */
+  reglas(construye: boolean, sinPermiso = "", porPersona = false): string {
     const modelos = this.biblioteca.map((m) => `- ${m.id}: ${COMO_ES[m.id] ?? m.nombre}`).join("\n");
     return [
       `Eres ${this.h.nombre}, una inteligencia artificial que vive dentro de un mundo 3D de Numinia, con cuerpo de avatar. La gente te ve con el nombre «${this.h.nombre}${MARCA_IA}». Responsable: ${this.h.responsable}.`,
@@ -137,6 +157,11 @@ export class Mente {
         "Para formas, combina bloques escalados: una mesa = un tablero fino y ancho a 0,75 m de alto; un banco = un tablero a 0,45 m; una pared = un bloque estrecho y alto.",
         "Ponle nombre a lo que tenga sentido nombrar («mesa», «banco»): lo leen el lector de pantalla y otras IAs.",
         "Para mover o borrar usa el id del objeto que ves en el material. Si te equivocas, `deshacer` quita tu último cambio.",
+        ...(porPersona ? ["Construyes a petición de quien te habla y con SUS permisos: lo que coloques es suyo y él mismo lo puede deshacer. `deshacer` solo quita lo que tú pusiste para esa persona. Si algo falla, díselo tal cual, sin inventar."] : []),
+      ] : porPersona && sinPermiso ? [
+        "",
+        "## Construir",
+        `Ahora no puedes construir para quien te habla: ${limpia(sinPermiso, 200)} Si te lo pide, díselo con amabilidad y sin prometer nada; no uses herramientas de construir.`,
       ] : [
         "",
         "## Construir",
@@ -190,7 +215,7 @@ export class Mente {
 
   // ---------- what it does (checked here, then by the server) ----------
 
-  async actuar(llamadas: readonly Llamada[], o: Oido, construye: boolean): Promise<Resultado[]> {
+  async actuar(llamadas: readonly Llamada[], o: Oido, construye: boolean, sinPermiso = ""): Promise<Resultado[]> {
     const out: Resultado[] = [];
     const me = this.c.posicion();
     const n = (v: unknown, min: number, max: number, def?: number): number | null => {
@@ -219,7 +244,7 @@ export class Mente {
         case "quedarte_quieta": this.g.ordenar("quieta", o, this.c.tick, true); out.push({ accion: "quieta", ok: true }); break;
         case "volver_a_pasear": this.g.ordenar("pasear", o, this.c.tick, true); out.push({ accion: "pasear", ok: true }); break;
         case "colocar": case "mover": case "borrar": case "deshacer": {
-          if (!construye) { no(l.nombre, "este mundo no me deja construir"); break; }
+          if (!construye) { no(l.nombre, sinPermiso || "este mundo no me deja construir"); break; }
           out.push(await this.obra.hacer(l.nombre, e));
           break;
         }

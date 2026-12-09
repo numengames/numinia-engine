@@ -61,7 +61,7 @@ function mundo(c: Condiciones, o: { ahora?: () => number; pase?: boolean } = {})
     const p = { s, t, chat: cl.chat }; gente.push(p);
     const conn = inst.conns.find((c) => c.transport && c.who === undefined && !(c as { espiada?: true }).espiada)!, enviar = conn.transport.send.bind(conn.transport);
     (conn as { espiada?: true }).espiada = true;
-    conn.transport.send = (b: Uint8Array, fiable?: boolean) => { if (b[0] === MSG.IDENTITY) identidades.push(new TextDecoder().decode(b.subarray(1))); return enviar(b, fiable); };
+    conn.transport.send = (b: Uint8Array, fiable?: boolean) => { if (b[0] === MSG.IDENTITY) identidades.push(new TextDecoder().decode(b.subarray(1))); return enviar(b, fiable as boolean); };
     pump(2); inst.identificar(s.entity, "", token); pump(3);
     return p;
   };

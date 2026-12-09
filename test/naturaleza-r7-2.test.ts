@@ -9,6 +9,7 @@ import { campo } from "../packages/relieve/src/relieve.ts";
 import { construirResiduos } from "../packages/render/src/naturaleza/residuos.ts";
 import { SUELO_R72 } from "../packages/render/src/naturaleza/paleta.ts";
 import type { Nivel } from "../packages/render/src/calidad.ts";
+const emisivo = (m: object) => (m as { emissiveNode?: unknown }).emissiveNode; // three's node-material typings omit this node slot
 
 const S = 1234, NIVELES: Nivel[] = ["A", "B", "C", "D"];
 const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -67,7 +68,7 @@ test("R7.2: smooth normals — unit, up-facing, from the heightfield's central d
 test("R7.2: material — smooth (no flatShading), colour from the ground node, one mesh, no texture", () => {
   const t = crearTerreno({ semilla: S, nivel: "B" }), m = t.malla.material as THREE.MeshLambertNodeMaterial;
   assert.equal(m.flatShading, false);
-  assert.ok(m.colorNode && m.emissiveNode, "ground node + the R5.1 fill");
+  assert.ok(m.colorNode && emisivo(m), "ground node + the R5.1 fill");
   assert.equal(m.map, null);
   assert.equal(t.malla.children.length, 0);
   assert.equal(OCTAVAS_SUELO.B, 1, "Quest pays one noise octave");

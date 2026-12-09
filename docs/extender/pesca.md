@@ -83,3 +83,7 @@ página solo pide tres cosas (`lanzar { sitio }`, `recoger { activo }`, `soltar`
 - **Después (v3)**: pantalán sólido (que el avatar suba a las tablas: hoy son un suelo a ras), mochila/cesta visible,
   sedal verlet (river-morning `Rope.ts`, MIT), varios sitios y tablas por hora/clima, sombras de peces,
   cebos y cañas, ficha de colección, paso de misión `pesca`, predicción local de la tensión, AR/VR.
+
+## From llms.txt: Fishing (pesca v2), summary (moved verbatim)
+
+Fishing (pesca v2): features/pesca (server-owned cycle cast → wait → nibble → bite window → tension fight at 20 Hz → catch; `fin` carries the fish to whoever is near; fish table peces.json; per-guest basket in the store; a world's spots in MUNDO_DIR/pesca.json `sitios` and its OWN fish in `peces` [≤ 40, same shape as peces.json + optional `color` "#RRGGBB"; replaces the house table, read strictly by features/pesca/esquema.ts `leerPeces`, a wrong one refuses the whole file]; `captura`/`fin` carry the fish's `color`, shown in the «¡Pescado!» panel and on the fish in the hand); page apps/plaza/pesca.ts (HUD, big «Recoger», «¡Pescado!» panel with chime) and packages/render/src/pesca.ts (pond with 1-draw-call TSL water + ripples, bank, boardwalk, «Pesca» sign, rod in the avatar's hand, low-poly fish that jumps to the hand; lazy). docs/extender/pesca.md.

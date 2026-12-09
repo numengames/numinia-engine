@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { ServidorMcp } from "../packages/agent/src/mcp.ts";
 import { ANOTACIONES, PuenteMundo } from "../packages/agent/src/mcp-mundo.ts";
 
-const NOMBRES = ["leeme_ia", "mirar", "decir", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto", "seguir", "parar"];
+const NOMBRES = ["leeme_ia", "mirar", "decir", "hablar", "ir_a", "usar", "colocar", "mover", "borrar", "deshacer", "oir", "llamadas", "esperar_llamada", "gesto", "seguir", "parar"];
 const LECTURAS = ["leeme_ia", "mirar", "oir", "llamadas", "esperar_llamada"];
 
 async function lista(): Promise<{ name: string; annotations?: Record<string, unknown> }[]> {
@@ -16,7 +16,7 @@ async function lista(): Promise<{ name: string; annotations?: Record<string, unk
   return r.result.tools;
 }
 
-test("tools/list marks all 15 tools: readings are read-only, only «borrar» and «deshacer» may destroy, nothing reaches outside the world", async () => {
+test("tools/list marks all 16 tools: readings are read-only, only «borrar» and «deshacer» may destroy, nothing reaches outside the world", async () => {
   const tools = await lista();
   assert.deepEqual(tools.map((t) => t.name), NOMBRES);
   for (const t of tools) {
@@ -36,7 +36,7 @@ test("tools/list marks all 15 tools: readings are read-only, only «borrar» and
   // repeating the same call leaves the same world: walking to a spot, stopping, setting an object's pose, removing an object by id
   for (const n of ["ir_a", "mover", "borrar", "parar"]) assert.equal(por(n).idempotentHint, true, n);
   // each call adds something: a line said, a new object, a thing used, a step undone, a gesture, a new person followed
-  for (const n of ["decir", "usar", "colocar", "deshacer", "gesto", "seguir"]) assert.equal(por(n).idempotentHint, false, n);
+  for (const n of ["decir", "hablar", "usar", "colocar", "deshacer", "gesto", "seguir"]) assert.equal(por(n).idempotentHint, false, n);
 });
 
 test("every tool the bridge builds has an entry in ANOTACIONES, and no entry is left over", () => {

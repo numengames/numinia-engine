@@ -6,7 +6,6 @@
 import { frases, inicios, situar, letraHablada, LETRAS_POR_SEGUNDO, duracion, reloj, siguienteRitmo, RITMOS, palabraEn, palabrasAtras, inicioDeFrase } from "./lector-logica.ts";
 import { icono } from "./iconos.ts";
 import { tx } from "../../packages/feature/src/idioma.ts";
-// @ts-expect-error CSS side-effect import: Vite handles it (no type declaration, as for cerrar.css)
 import "./lector.css";
 
 export type EstadoLector = "parado" | "leyendo" | "pausa";

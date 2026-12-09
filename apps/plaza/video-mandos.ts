@@ -18,7 +18,8 @@
 import type { ControlVideo } from "../../packages/render/src/index.ts";
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
 
-type Obj = { id: string; tipo?: string; nombre?: string; x: number; y: number; z: number };
+type Obj = Record<string, unknown> & { id: string }; // as the builder lists them (fields read with Number()/typeof below)
+const nombreDe = (v: Obj): string | undefined => (typeof v.nombre === "string" ? v.nombre : undefined);
 type Res = { ok: true } | { ok: false; why: string };
 /** What interactuar.ts offers: a thing in reach whose use runs here, on the page (`local`), instead of an intent. */
 export type Oferta = { feature: string; key: string; intent: string; prompt: string; name: string; distance: number; local: () => Res };
@@ -72,18 +73,18 @@ export function montarVideoMandos(o: OpcionesVideoMandos) {
    * click or — in VR — the controller's own trigger (xr.ts) toggle Pausar/Reanudar: the same action everywhere. */
   const cerca = (x: number, z: number): Oferta[] => o.lista()
     .filter((v) => v.tipo === "video")
-    .map((v) => ({ v, d: Math.hypot(v.x - x, v.z - z) }))
+    .map((v) => ({ v, d: Math.hypot(Number(v.x) - x, Number(v.z) - z) }))
     .filter(({ d }) => d <= VIDEO_ALCANCE_M)
     .sort((a, b) => a.d - b.d)
     .map(({ v, d }) => ({
-      feature: "medios", key: v.id, intent: "", name: v.nombre ?? tx("video", "vídeo"), distance: d,
+      feature: "medios", key: v.id, intent: "", name: nombreDe(v) ?? tx("video", "vídeo"), distance: d,
       prompt: o.controlVideo(v.id)?.pausado() ? tx("resume the video", "reanudar el vídeo") : tx("pause the video", "pausar el vídeo"),
       local: (): Res => {
         actualId = v.id;
         const c = o.controlVideo(v.id);
         if (!c) return { ok: false, why: tx("the video has not loaded yet", "el vídeo aún no se ha cargado") };
         c.alternarPausa();
-        nombre.textContent = v.nombre || tx("Video", "Vídeo"); refrescar();
+        nombre.textContent = nombreDe(v) || tx("Video", "Vídeo"); refrescar();
         return { ok: true };
       },
     }));

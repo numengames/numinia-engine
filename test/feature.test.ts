@@ -75,7 +75,7 @@ test("catalog: fixed numbering, schemas and descriptions inside; what agents rea
 });
 
 test("a broken declaration is skipped with a reason; the other features still load", () => {
-  const rota = defineFeature({ id: "Mal Nombre", version: 0, describe: "", intents: { "X-y": { describe: "", fields: { n: { kind: "int", min: 5, max: 1 } } } } });
+  const rota = defineFeature({ id: "Mal Nombre", version: 0, describe: "", intents: { "X-y": { describe: "", fields: { n: { kind: "int", min: 5, max: 1 } } } as never } });
   assert.ok(rota.issues.length >= 4);
   const { clients, pump, log } = world([serverPart(rota, () => {}), gestosServer], 1, [gestosClient]);
   pump();

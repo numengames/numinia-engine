@@ -35,7 +35,7 @@ type Keeper = GuestKeeper & { token: string | null };
 const keeper = (): Keeper => { const k = { token: null as string | null, load: () => k.token, save: (t: string) => { k.token = t; } }; return k; };
 
 /** A headless plaza with the example adventure, misiones and inventario; each page has its own controllers. */
-function world(opts: { storage?: FileStorage } = {}) {
+function world(opts: { storage?: FeatureStorage } = {}) {
   const log: string[] = [];
   const inst = new Instance({ seed: 1, capacity: 32, k: 50, snapshotEvery: 2, features: [...crearMisiones({ aventura: EJEMPLO }), crearInventario()], log: (l) => log.push(l), storage: opts.storage, identitySign: sign, now: () => Date.parse("2026-10-18T12:00:00Z") });
   const pages: { s: ClientSession; t: ReturnType<Instance["join"]>; m: ReturnType<typeof crearMisionesCliente>["misiones"]; i: ReturnType<typeof crearCliente>["inventario"]; k: Keeper; cambios: number }[] = [];

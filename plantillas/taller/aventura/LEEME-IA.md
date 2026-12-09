@@ -35,6 +35,7 @@ that teach how to build. _(Owner: replace this with two or three sentences about
 - Before building, look (`mirar`) and, if people are nearby, greet them with `decir` and tell them what you are about to do.
 - If you are asked for something that clashes with this, say so and do not do it; if in doubt, ask with `decir`.
 - If something goes wrong, `deshacer` and say so.
+- If you write or edit a world file (`aventura/`), check it first against the public JSON Schema of its format: `schemas/<format>.schema.json` in the engine (`node tools/aventura.ts --esquemas` lists them).
 
 ## Whom to ask
 The world's owner (the one who brought you). Name and contact: _(Owner: write it here.)_

@@ -273,7 +273,7 @@ registrar({
 
 registrar({
   id: "nat-agua", nombre: "Agua del estanque de la naturaleza (en D va pintada en el terreno: 0)", origen: "naturaleza/naturaleza.ts + agua-estilo.ts",
-  async montar(c) {
+  async montar(c): Promise<Montada> {
     if (c.nivel === "D") return { quitar() {}, cuenta: { agua: "pintada en el terreno" } };
     const [, , , , P, AG] = await modsNat();
     const t = await terreno(c, false, null);
@@ -435,7 +435,7 @@ async function materialE03(c: Contexto, v: AguaE03, luz: unknown, corriente: { v
 
 for (const [k, variante, binarios] of VARIANTES_E03) registrar({
   id: `e03-agua-${k}`, nombre: `E03 · estanque solo, agua de orilla «${variante}»${binarios ? " + binarios" : ""} (frente a nat-agua)`, origen: "agua-estilo.ts (orilla, binarios)",
-  async montar(c) {
+  async montar(c): Promise<Montada> {
     if (c.nivel === "D") return { quitar() {}, cuenta: { agua: "pintada en el terreno" } };
     const [, , , , , AG] = await modsNat();
     const t = await terreno(c, false, null);
@@ -548,10 +548,10 @@ registrar({
     const x = 0, z = -8, y = Math.max(alturaEnNat(x, z), -0.2) + 1.7, r = rumbo * Math.PI / 180, p = cabeceo * Math.PI / 180;
     const objetivo = new THREE.Vector3(x + Math.cos(p) * Math.sin(r) * 10, y + Math.sin(p) * 10, z - Math.cos(p) * Math.cos(r) * 10);
     const lookAt = THREE.Object3D.prototype.lookAt;
-    c.camera.lookAt = function (this: THREE.Object3D) { this.position.set(x, y, z); lookAt.call(this, objetivo); } as typeof c.camera.lookAt;
+    c.camera.lookAt = function (this: THREE.Object3D) { this.position.set(x, y, z); lookAt.call(this, objetivo.x, objetivo.y, objetivo.z); } as typeof c.camera.lookAt;
     // ?solo=cielo: only the sky (every other mesh hidden) — to read the sky's own colours
     const soloCielo = () => c.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && !/cielo/.test(o.name)) o.visible = false; });
-    return { cuadro: q.get("solo") === "cielo" ? (dt, t) => { m.cuadro(dt, t); soloCielo(); } : m.cuadro, quitar() { m.quitar(); }, get cuenta() { return { ...m.cuenta, hora, rumbo, cabeceo }; } };
+    return { cuadro: q.get("solo") === "cielo" ? (dt, t) => { m.cuadro?.(dt, t); soloCielo(); } : m.cuadro, quitar() { m.quitar(); }, get cuenta() { return { ...m.cuenta, hora, rumbo, cabeceo }; } };
   },
 });
 
@@ -615,7 +615,7 @@ registrar({
     }
     if (q.get("fov")) { (c.camera as THREE.PerspectiveCamera).fov = Number(q.get("fov")); (c.camera as THREE.PerspectiveCamera).updateProjectionMatrix(); }
     const P = pos, M = mira, lookAt = THREE.Object3D.prototype.lookAt;
-    c.camera.lookAt = function (this: THREE.Object3D) { this.position.copy(P); lookAt.call(this, M); } as typeof c.camera.lookAt;
+    c.camera.lookAt = function (this: THREE.Object3D) { this.position.copy(P); lookAt.call(this, M.x, M.y, M.z); } as typeof c.camera.lookAt;
     const noche = A.nocheArbolesU as { value: number } | undefined;
     return { cuadro: m.cuadro, quitar: m.quitar, get cuenta() { return { ...m.cuenta, hora, pos: P.toArray().map((v) => +v.toFixed(2)).join(","), mira: M.toArray().map((v) => +v.toFixed(2)).join(","), noche: noche ? +noche.value.toFixed(3) : "—", ...(elegido ? { arbol: JSON.stringify(elegido) } : {}) }; } };
   },

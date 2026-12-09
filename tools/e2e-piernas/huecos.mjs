@@ -8,9 +8,10 @@
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 const SERVER_HTTP = process.env.SERVER_HTTP ?? "http://127.0.0.1:8790";
 const ENGINES = (process.env.BROWSERS ?? "chromium,firefox").split(",");
