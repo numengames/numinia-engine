@@ -43,7 +43,7 @@ test("cover: only a path of this server or an https URL with CSS-safe characters
     assert.equal(portadaSegura(malo), null, malo);
   assert.equal(portadaSegura(undefined), null);
   const r = conGemela(min, { nombre: "n", portada: '/a/x.png");}</style><script>' });
-  assert.doesNotMatch(r, /carga-gemela|<script>/, "an unsafe cover leaves the plain colour");
+  assert.doesNotMatch(r, /carga-gemela|<script>/i, "an unsafe cover leaves the plain colour");
 });
 
 test("nothing to say, or no loading screen / no </head>: the page as it is", () => {
