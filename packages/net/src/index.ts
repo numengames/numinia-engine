@@ -630,7 +630,7 @@ export function webSocketClient(url: string): Transport & { opened: Promise<void
     sentBytes: 0,
     opened: new Promise<void>((ok, ko) => { ws.addEventListener("open", () => ok()); ws.addEventListener("error", () => ko(new Error(`cannot reach ${url}`))); }),
     closed: new Promise<{ code: number; reason: string }>((ok) => ws.addEventListener("close", (ev) => ok({ code: ev.code, reason: ev.reason }))),
-    send(bytes: Uint8Array) { if (ws.readyState === 1) { ws.send(bytes); t.sentBytes += bytes.length; } },
+    send(bytes: Uint8Array) { if (ws.readyState === 1) { ws.send(bytes as Uint8Array<ArrayBuffer>); t.sentBytes += bytes.length; } },
     buffered: () => ws.bufferedAmount,
     onMessage(f: (b: Uint8Array) => void) { cb = f; for (const b of espera.splice(0)) f(b); },
     close() { ws.close(); },

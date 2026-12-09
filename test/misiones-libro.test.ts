@@ -29,7 +29,7 @@ const estadosDe = (m: MisionVista, otras: MisionVista[] = []): EstadoPaso[] => {
   const ahoras = ahorasDe([m, ...otras].flatMap((x) => ahoraDe(x).map((s) => ({ mision: x.id, paso: s.n }))));
   return m.lista.map((s) => estadoPaso(m, s, ahoras));
 };
-const paso = (n: number, texto: string, o: Partial<PasoVista> = {}): PasoVista => ({ n, texto, tipo: "recibe", hecho: false, x: 0, z: 0, donde: "", que: "", grupo: "", ...o });
+const paso = (n: number, texto: string, o: Partial<PasoVista> = {}): PasoVista => ({ n, texto, tipo: "recibe", hecho: false, x: 0, z: 0, donde: "", que: "", grupo: "", ...o } as PasoVista);
 const TRG = [paso(0, "bastidor", { grupo: G }), paso(1, "telas", { grupo: G }), paso(2, "plano", { grupo: G }), paso(3, "entrega", { tipo: "entrega" }), paso(4, "cofre", { tipo: "usa" })];
 /** A quest as the book holds it: `paso` = the first step still to do (the server's), `hechos` = the steps done. */
 const vista = (pasos: PasoVista[], primero: number, hechos: number[], estado: "activa" | "hecha" = "activa", id = "vuelo"): MisionVista => ({
@@ -144,7 +144,7 @@ test("the TRG26 quest over the plug: the states at each moment, the VR panel's m
   });
   m.alCambiar((que) => { if (que === "dialogo") quizas("al cerrarse el diálogo"); });
   const vrVista = { vr: { active: true, pagina: "mision" as const, dialogo() {}, nota() {}, onElegir() {}, onAtras() {} }, ar: { state: "off" }, manos: { reglas() {}, on() {}, vibrar() {} }, llevar() {}, llevando: () => ({}) };
-  const xr = montarXR({ session: { features: { use: () => ({ ok: true as const }) } }, view: vrVista, misiones: m, interaccion: { actual: () => null, usar: () => ({ ok: true as const }), mirar() {} } });
+  const xr = montarXR({ session: { features: { use: () => ({ ok: true as const }) } }, view: vrVista, misiones: m, interaccion: { actual: () => null, usar: () => ({ ok: true as const }), mirar() {} } as never });
   const ahora = () => { const v = m.libro()[0]; return estadosDe(v); };
   const marcasVR = () => xr.lineasPanel().slice(1).map((l) => l.split(" ")[0]).join("");
 

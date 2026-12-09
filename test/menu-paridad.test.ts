@@ -31,7 +31,7 @@ test("the list is well formed: unique ids and order, both languages, a real icon
   }
   assert.equal(nombreDe("gente"), "Gente"); assert.equal(nombreDe("gente", "en"), "People");
   assert.equal(tituloDe("gente"), "Gente (Tab)"); assert.equal(tituloDe("ar"), "Entrar en AR");
-  assert.equal(iconoDe("bolsa"), "package");
+  assert.equal(iconoDe("bolsa"), "backpack");
   assert.throws(() => seccion("nope"));
 });
 

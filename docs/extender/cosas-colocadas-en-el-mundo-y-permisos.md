@@ -54,7 +54,7 @@
   `sales` son el aviso de pantalla «Entras en la burbuja de Ada (IA).» solo para esa persona, una vez por entrada y no más de una
   vez cada 10 s por IA (un borde que parpadea no habla); el aviso de salida solo si hubo el de entrada. El estado público
   (`session.features.stateOf("burbuja")`, clave = entidad de la IA) lleva `{forma, radio, visible, mira}` para dibujarla (S9); la lista de
-  quién está dentro **no** se publica. **Presencia** (v2, Pablo 2026-11-11: «que te mire, que note tu presencia»): `mira` = la entidad
+  quién está dentro **no** se publica. **Presencia** (v2, 2026-11-11: «que te mire, que note tu presencia»): `mira` = la entidad
   de la PERSONA con la que está (la primera que entró, mientras siga dentro; luego la más cercana de dentro; −1 = nadie; nunca otra IA).
   Las páginas giran su cuerpo hacia ella mientras está quieta (`apps/plaza/ia-presencia.ts` → `view.orientar`, con giro suave en
   `avatares.ts`); un habitante deja su paseo y se queda mientras tiene a alguien, y 3 s después de quedarse sola sigue
@@ -100,3 +100,7 @@
   (`seleccionar`, `modo`, `escuchar`), así el gizmo de la página, su inspector y un agente comparten un solo estado;
   `transformar(id, { x, ry, … })` mueve por id (acotado a `LIMITES`, giros en [-180, 180]) y `rehacer` vuelve a
   hacer lo deshecho. Las manos en 3D (`pick`, `puntoBajo`, gizmo) están en `packages/render/src/gizmo.ts`.
+
+## From llms.txt: Placed things and holes (H1, M22, U12) (moved verbatim)
+
+Things placed in the world (H1, M22): features/objetos (place, move, turn, duplicate, pin, name, delete, undo, redo; whether @todos builds is stored in the world's roles: MOTOR_CONSTRUIR=todos only seeds a new world, then an owner's /construir todos|nadie), models in activos/ listed in features/objetos/biblioteca.json; the builder panel and keys in apps/plaza/constructor.ts. Holes (U12): a picture in a frame that waits for a work — verbs hueco/rellenar/vaciar; the server measures an uploaded image (api.medidas) and fits it (encajar); click or E opens the file picker: apps/plaza/huecos.ts.

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:habitante@1",
+  "title": "habitante@1 — an AI inhabitant of a world",
+  "description": "One file of <world>/aventura/habitantes/<id>.json (packages/agent/src/formato.ts, validarHabitante). Escalón 0 = a script with no language model; 2 = it answers freely with a model when called; 4 = and it builds with the world's tools when the world lets it. Text limits are in UTF-8 BYTES in the engine (a letter with an accent counts 2); `maxLength` here counts characters, so a text this schema rejects is always rejected by the engine too, and the exact byte limit is in `x-maxBytes`. Engine-only rules the schema cannot say: any text that looks like a provider key is refused anywhere in the file (keys live in the server's cerebro.env, never in a world), `cerebro.saber` must name a file that exists and weighs at most 16 KiB, and the id must be unique in the world.",
+  "type": "object",
+  "required": ["formato", "id", "nombre", "descripcion", "responsable", "escalon", "ruta", "pausa", "saludo", "respuestas", "siNoEntiende"],
+  "additionalProperties": false,
+  "properties": {
+    "formato": { "const": "habitante@1", "description": "The first line says what the file is." },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,23}$", "description": "2–24 characters: a-z, 0-9 and dash, starting with a letter. It becomes the identity «ia-<id>»." },
+    "nombre": { "type": "string", "pattern": "\\S", "maxLength": 32, "x-maxBytes": 32, "not": { "pattern": "\\bIA\\b|[<>{}]" }, "description": "What people see; the server adds « · IA». So no «IA» in it, and no < > { }." },
+    "descripcion": { "type": "string", "pattern": "\\S", "maxLength": 200, "x-maxBytes": 200, "description": "One line: who it is (its card; also what it says when asked)." },
+    "responsable": { "type": "string", "pattern": "\\S", "maxLength": 80, "x-maxBytes": 80, "description": "The person or team that answers for it." },
+    "escalon": { "enum": [0, 2, 4], "description": "0 = script with no model, 2 = talks with a model, 4 = and builds. With 2 or 4, `cerebro` is required." },
+    "cerebro": {
+      "type": "object",
+      "required": ["persona"],
+      "additionalProperties": false,
+      "description": "Its brain, for escalón 2 or 4. Nothing else is accepted here: a key never lives in a world file.",
+      "properties": {
+        "persona": { "type": "string", "pattern": "\\S", "maxLength": 1500, "x-maxBytes": 1500, "description": "Who it is, told to the model (written by the world's admin)." },
+        "modelo": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{1,63}$", "description": "The model id it thinks with (else the installer's default). 2–64 characters: letters, digits and . _ : @ / -" },
+        "tope": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Its own calls per UTC day (on top of the service's caps)." },
+        "topeDiario": { "type": "integer", "minimum": 0, "maximum": 10000, "description": "Its daily budget of model turns (UTC day), counted on disk: 0 = it never calls a model, N = at most N turns, then it says so once and stays quiet. With it the inhabitant always introduces itself as an AI on first contact. Absent = no such budget." },
+        "saber": { "type": "string", "pattern": "^saber/[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\\.(md|txt)$", "description": "Reference knowledge: a path «saber/<name>.md|txt» inside the adventure folder, put in the prompt after the persona (up to 16 KiB)." },
+        "obraPorPersona": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Switches ON «build by talking» (escalón 4 only; absent = off): the most things it places per person per UTC day, each with that person's permission and undoable by them." }
+      }
+    },
+    "verbos": {
+      "type": "array", "maxItems": 11, "uniqueItems": true,
+      "items": { "enum": ["gesto", "ir_a", "seguir_a_quien_habla", "quedarte_quieta", "volver_a_pasear", "usar", "ordenar", "colocar", "mover", "borrar", "deshacer"] },
+      "description": "Optional (P4b): the catalogue verbs this inhabitant may use. It can only NARROW what its `escalon` already gives: `usar` and `ordenar` (sort your own Bag: it moves an object to another slot, never anything in the world; not the builder's `mover`) need escalón 2 or 4; `colocar`, `mover`, `borrar` and `deshacer` need escalón 4 (and, to build, the world's switch and the person's permission). Absent = every verb of its tier; [] = it only talks. The engine refuses a verb above the tier (verbos.ts); this schema checks names and repeats."
+    },
+    "ruta": {
+      "type": "array", "minItems": 1, "maxItems": 32,
+      "description": "Where it walks, in order, in a loop (one point = it stays there). Metres, every point within ±60 of the centre.",
+      "items": {
+        "type": "object", "required": ["x", "z"],
+        "properties": {
+          "x": { "type": "number", "minimum": -60, "maximum": 60 },
+          "z": { "type": "number", "minimum": -60, "maximum": 60 }
+        }
+      }
+    },
+    "pausa": { "type": "number", "minimum": 0, "maximum": 120, "description": "Seconds it stays at each point." },
+    "saludo": {
+      "type": "object",
+      "required": ["radio", "cada", "frases"],
+      "description": "It greets whoever comes near; {nombre} in a phrase = their name.",
+      "properties": {
+        "radio": { "type": "number", "minimum": 1, "maximum": 15, "description": "Metres." },
+        "cada": { "type": "number", "minimum": 30, "maximum": 3600, "description": "Seconds before it greets the same person again." },
+        "frases": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "pattern": "\\S", "maxLength": 160, "x-maxBytes": 160 } },
+        "gesto": { "enum": ["saludar", "bailar"] }
+      }
+    },
+    "respuestas": {
+      "type": "array", "maxItems": 16,
+      "description": "When called by its name: the first entry whose word appears in what was said answers.",
+      "items": {
+        "type": "object", "required": ["si", "dice"],
+        "properties": {
+          "si": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "\\S[\\s\\S]*\\S", "maxLength": 40, "x-maxBytes": 40 }, "description": "Words or phrases (2–40 bytes each, once trimmed)." },
+          "dice": { "type": "string", "pattern": "\\S", "maxLength": 200, "x-maxBytes": 200 }
+        }
+      }
+    },
+    "siNoEntiende": { "type": "string", "pattern": "\\S", "maxLength": 200, "x-maxBytes": 200, "description": "What it says when called and nothing matched." },
+    "apariencia": {
+      "type": "object",
+      "required": ["modelo"],
+      "additionalProperties": false,
+      "description": "Its own body (the house robot when absent).",
+      "properties": {
+        "modelo": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The sha256 of a .glb the world carries (it faces +z)." },
+        "escala": { "type": "number", "minimum": 0.05, "maximum": 50, "description": "1 = the model as it comes." },
+        "objeto": { "type": "string", "pattern": "^\\S([\\s\\S]*\\S)?$", "maxLength": 60, "x-maxBytes": 60, "description": "The exact name of an object planted in the world: while this AI is connected that object is hidden." }
+      }
+    },
+    "notas": { "type": "string", "description": "For the people who write the file; not shown." }
+  },
+  "if": { "required": ["escalon"], "properties": { "escalon": { "enum": [2, 4] } } },
+  "then": { "required": ["cerebro"] }
+}

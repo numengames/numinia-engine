@@ -90,7 +90,7 @@ test("over a real server without MOTOR_SECRET: guests work, and the log says the
     const got = await new Promise<string>((ok, ko) => {
       ws.onmessage = (ev) => {
         const b = new Uint8Array(ev.data as ArrayBuffer);
-        if (b[0] === MSG.WELCOME) ws.send(encodeIdentityRequest(""));
+        if (b[0] === MSG.WELCOME) ws.send(encodeIdentityRequest("") as BufferSource);
         if (b[0] === MSG.IDENTITY) ok(new TextDecoder().decode(b.subarray(1)));
       };
       ws.onerror = () => ko(new Error("ws"));

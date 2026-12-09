@@ -1,0 +1,32 @@
+/* «Códice» (libro-codice.ts): the plates. The frame is libro-secciones.css. */
+.lb-codice-cuenta { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 12px 4px; font-size: 13px; color: var(--n-texto2, #C4B5A6); }
+.lb-codice-mono { font: 500 12px var(--lb-mono); color: var(--lb-texto3); }
+.lb-codice-cuenta .lb-codice-mono { color: var(--n-texto, #F9EBDC); font-size: 13px; }
+.lb-codice-medidor { height: 4px; margin: 0 12px 8px; border-radius: 2px; background: var(--n-linea, #3A332D); overflow: hidden; }
+.lb-codice-medidor i { display: block; height: 100%; background: var(--n-verdemar, #A6DAD5); border-radius: 2px; }
+.lb-codice-cab-n { margin-left: auto; order: 2; }
+.lb-codice-izq .lb-grupo::after { order: 1; }
+.lb-codice-vela .lb-fila-n { color: var(--n-texto2, #C4B5A6); }
+.lb-codice-pag { padding-top: 24px; }
+.lb-codice-abierta, .lb-codice-velada { position: relative; }
+.lb-codice-lam { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lb-codice-fig { position: relative; margin: 0; }
+.lb-codice-dib { display: block; width: 216px; height: 259px; background: var(--lb-papel2); border-radius: 8px; }
+.lb-codice-f { fill: none; stroke: var(--lb-tinta2); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; }
+.lb-codice-f1 { stroke: var(--lb-tinta); stroke-width: 1.6; }
+.lb-codice-f3 { stroke: var(--lb-tinta3); stroke-width: .9; }
+.lb-codice-num { font: italic 400 13px var(--lb-libro); fill: var(--lb-tinta2); }
+.lb-codice-etq { position: relative; display: block; width: max-content; max-width: 200px; margin: -28px auto 0; padding: 4px 12px; transform: rotate(-3deg); text-align: center;
+  background: var(--lb-papel2); border: 1px solid var(--lb-tinta3); font: italic 400 17px/1.2 var(--lb-libro); color: var(--lb-tinta); overflow-wrap: anywhere; }
+.lb-codice-relato { margin: 0; font: 400 17px/1.5 var(--lb-libro); color: var(--lb-tinta); overflow-wrap: anywhere; }
+.lb-codice-notas dl { margin: 12px 0; }
+.lb-codice-notas dt { margin-top: 12px; }
+.lb-codice-notas dt:first-child { margin-top: 0; }
+.lb-codice-notas dd { margin: 4px 0 0; font: 400 16px/1.4 var(--lb-libro); color: var(--lb-tinta2); overflow-wrap: anywhere; }
+.lb-codice-borrosa { filter: blur(2.2px); pointer-events: none; user-select: none; }
+.lb-codice-velo { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: min(296px, 100%); display: grid; justify-items: center; gap: 8px; padding: 16px 24px; text-align: center;
+  border-radius: 8px; border: 1px solid var(--lb-papel-linea); background: rgba(253, 246, 238, .94); color: var(--lb-tinta); }
+.lb-codice-velo .lb-ic { color: var(--lb-tinta2); }
+.lb-codice-velo p { margin: 0; font: 400 16px/1.4 var(--lb-libro); color: var(--lb-tinta2); }
+.lb-codice-velo .lb-codice-donde { color: var(--lb-tinta); }
+@media (max-width: 720px) { .lb-codice-lam { grid-template-columns: minmax(0, 1fr); justify-items: center; } .lb-codice-notas { width: 100%; } .lb-codice-velo { position: static; transform: none; margin-top: 12px; width: 100%; } }

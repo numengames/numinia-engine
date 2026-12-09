@@ -169,7 +169,7 @@ export async function extraer(ruta: string, e: EntradaLeida, destino: string, ca
   let n = 0, c = 0;
   try {
     const crudo = () => createReadStream(ruta, { start: inicio, end: inicio + e.comprimido - 1, highWaterMark: 1 << 20 });
-    const fuente: AsyncIterable<Buffer> = e.comprimido === 0 ? [] : e.metodo === 8 ? crudo().pipe(createInflateRaw()) : crudo();
+    const fuente: AsyncIterable<Buffer> | Iterable<Buffer> = e.comprimido === 0 ? [] : e.metodo === 8 ? crudo().pipe(createInflateRaw()) : crudo();
     for await (const t of fuente) {
       n += t.length;
       if (n > e.tamano) throw new ErrorZip("grande", `«${e.nombre}» es más grande de lo que dice`);

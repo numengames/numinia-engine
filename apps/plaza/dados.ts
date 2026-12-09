@@ -18,7 +18,7 @@ export const CARTA_MS = 7000;
 /** The dice buttons beside a tower. */
 export const BOTONES = ["1d6", "2d6", "3d6", "4d6", "5d6", "6d6", "1d20", "1d100"] as const; // the house system rolls pools of d6
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...hijos: (Node | string)[]) => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...hijos: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e;
 };
 

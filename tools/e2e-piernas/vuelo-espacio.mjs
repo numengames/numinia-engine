@@ -5,10 +5,11 @@ import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 const PW = process.env.PW_CORE ?? REPO + "/node_modules/playwright-core";
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const { chromium } = createRequire(import.meta.url)(PW);
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8950), VP = Number(process.env.E2E_VITE_PORT ?? 5350), DIR = `${process.env.TMPDIR ?? tmpdir()}/vuelo-espacio-${process.pid}`;
 rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR + "/entorno", { recursive: true }); mkdirSync(DIR + "/datos", { recursive: true });

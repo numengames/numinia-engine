@@ -80,8 +80,8 @@ test("over a real WebSocket: the server answers GET /sesiones and writes the day
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`);
     ws.binaryType = "arraybuffer";
     await new Promise<void>((ok, ko) => { ws.onmessage = (ev) => { if (new Uint8Array(ev.data as ArrayBuffer)[0] === MSG.WELCOME) ok(); }; ws.onerror = () => ko(new Error("ws")); });
-    ws.send(encodeReport({ k: "entrada", clase: "visor", navegador: "Quest Browser 41.2", backend: "WebGL2", xr: { vr: true, ar: true } })!);
-    ws.send(encodeReport({ k: "pulso", modo: "vr", hzXR: 72, cuadros: 720, perdidos: 0 })!);
+    ws.send(encodeReport({ k: "entrada", clase: "visor", navegador: "Quest Browser 41.2", backend: "WebGL2", xr: { vr: true, ar: true } })! as BufferSource);
+    ws.send(encodeReport({ k: "pulso", modo: "vr", hzXR: 72, cuadros: 720, perdidos: 0 })! as BufferSource);
     let r: any = null;
     for (let i = 0; i < 40 && !(r?.ahora?.[0]?.pulso); i++) { await new Promise((ok) => setTimeout(ok, 25)); r = await (await fetch(`http://127.0.0.1:${srv.port}/sesiones`)).json(); }
     assert.equal(r.schema, "numinia-engine/sesiones@1");

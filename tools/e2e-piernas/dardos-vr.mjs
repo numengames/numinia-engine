@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { loadavg, cpus } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 // A hand throw is read from ~30 ms of frames; on a machine with other sessions' browsers running (load above the cores) a
 // stalled frame in the middle of a swing fails the leg for reasons that are not the code (SKILL: «flaky legs under load: A/B
@@ -30,7 +31,7 @@ if (!process.env.DARDOS_VR_INTENTO && !process.env.SOLO_COSTE) {
 }
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE0 = process.env.BASE ?? "http://127.0.0.1:5173/?server=ws://127.0.0.1:8790";
 const BASE = BASE0.includes("webgl2") ? BASE0 : BASE0.replace("?", "?webgl2&"); // IWER draws through WebGL
 const SHOTS = process.env.SHOTS ?? "";

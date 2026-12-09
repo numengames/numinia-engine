@@ -1,4 +1,4 @@
-// mundo-zip: the whole world in one zip — download it, upload it (Pablo: «la bajada del zip o subir un zip»), and run
+// mundo-zip: the whole world in one zip — download it, upload it (live QA: «la bajada del zip o subir un zip»), and run
 // it yourself (16-10: «que esté todo contenido en el mismo mundo: me lo descargo y arranco el motor en local»).
 // numinia-engine/mundo@2 (C5) — at the zip's root:
 //   mundo.json   esquema, motor {build, commit, imagen}, creado (UTC), ficheros [{ruta, bytes, sha256}]
@@ -29,6 +29,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Writable } from "node:stream";
 import { comprobarFichero, motivo, SUBIDAS_TOTAL_MB, TIPOS } from "../../net/src/ficheros.ts";
+import { explicarJson } from "../../core/src/index.ts";
 import { AVENTURA_CARPETA, AVENTURA_FICHERO_MAX, AVENTURA_NOMBRE } from "./aventura.ts";
 import { EXTRAS, extrasDelZip } from "./mundo-extras.ts";
 import { ADMIN_MIN } from "./secret.ts";
@@ -138,7 +139,8 @@ export async function importarMundo(zip: string, destino: string, topes: TopesZi
     if (manifiestos[0].tamano > 8 * MB) throw new ErrorZip("grande", "mundo.json es demasiado grande");
     await extraer(zip, manifiestos[0], tmpManifiesto);
     let m: { schema?: unknown; esquema?: unknown; motor?: unknown; hecho?: unknown; creado?: unknown; ficheros?: unknown };
-    try { m = JSON.parse(readFileSync(tmpManifiesto, "utf8")); } catch { throw new ErrorZip("ruta", "mundo.json no se puede leer"); }
+    const textoManifiesto = readFileSync(tmpManifiesto, "utf8");
+    try { m = JSON.parse(textoManifiesto); } catch (e) { throw new ErrorZip("ruta", `mundo.json no es JSON válido (${explicarJson(textoManifiesto, e)}): ábrelo, arréglalo y vuelve a comprimir la carpeta`); }
     await unlink(tmpManifiesto);
     const esquema = m?.esquema === ESQUEMA ? ESQUEMA : m?.schema === ESQUEMA_1 ? ESQUEMA_1 : null;
     if (!esquema || !Array.isArray(m.ficheros)) throw new ErrorZip("ruta", `mundo.json no es ${ESQUEMA} (ni ${ESQUEMA_1})`);
@@ -186,7 +188,8 @@ export async function importarMundo(zip: string, destino: string, topes: TopesZi
         if (!ok.ok) throw new ErrorZip("ruta", `«${rel}» no vale: ${motivo(ok.issues)}`);
       } else if (trozos[0] === "datos" && rel.endsWith(".json")) { // what the engine wrote itself; a person's adventure or
         // environment may hold a broken file: the engine skips it with a line in its log, so it travels as it is
-        try { JSON.parse(readFileSync(disco, "utf8")); } catch { throw new ErrorZip("ruta", `«${rel}» no es JSON válido`); }
+        const textoJson = readFileSync(disco, "utf8");
+        try { JSON.parse(textoJson); } catch (e) { throw new ErrorZip("ruta", `«${rel}» no es JSON válido (${explicarJson(textoJson, e)})`); }
       }
       partes.add(trozos[0]); esperados.delete(rel); bytes += e.tamano; n++;
     }

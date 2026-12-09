@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:agente@1",
+  "title": "agente@1 — an outside AI this world lets in, by its public key",
+  "description": "<world>/aventura/agentes/<id>.json, the file named exactly <id>.json (packages/server/src/aventura.ts, validarAgente). Only the PUBLIC key goes here: the file travels in the world's zip. Fields this engine does not know are kept. Text limits are in UTF-8 BYTES in the engine; `maxLength` counts characters (so it never rejects a text the engine accepts) and the exact limit is in `x-maxBytes`. Engine-only: the key must be a real Ed25519 public key (43 base64url characters that decode to 32 bytes), any text that looks like a PRIVATE or provider key is refused anywhere in the file, and the id must not also be an inhabitant (habitantes/<id>.json).",
+  "type": "object",
+  "required": ["formato", "id", "nombre", "responsable", "clave"],
+  "properties": {
+    "formato": { "const": "agente@1" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,23}$", "description": "2–24 characters: a-z, 0-9 and dash, starting with a letter. The file is called <id>.json." },
+    "nombre": { "type": "string", "pattern": "^[^\\u0000-\\u001f]*\\S[^\\u0000-\\u001f]*$", "maxLength": 32, "x-maxBytes": 32, "not": { "pattern": "\\bIA\\b|[<>{}]" }, "description": "What people see; the server adds « · IA». No «IA» in it, no < > { }, no line breaks." },
+    "responsable": { "type": "string", "pattern": "^[^\\u0000-\\u001f]*\\S[^\\u0000-\\u001f]*$", "maxLength": 80, "x-maxBytes": 80, "description": "Who answers for this AI." },
+    "clave": { "type": "string", "pattern": "^ed25519:[A-Za-z0-9_-]{43}$", "description": "The PUBLIC key: «ed25519:» + base64url of the 32 raw bytes (`node tools/agente.ts nuevo <id>` makes one)." },
+    "rol": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "A role id of this world; absent = everyone. Whatever the role, an outside AI only enters and builds." },
+    "presencia": { "enum": ["a-demanda", "siempre"], "description": "Stored now, informative only." },
+    "notas": { "type": "string", "maxLength": 1000, "x-maxBytes": 1000, "description": "For people." }
+  }
+}

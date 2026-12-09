@@ -8,7 +8,7 @@ const activos = new Map<string, HTMLAudioElement>();
 const urls = new Map<string, string>();
 const url = (id: string, v: number): string => {
   const k = `${id}#${v}`; let u = urls.get(k);
-  if (!u) { u = URL.createObjectURL(new Blob([aWav(generar(id, v)!)], { type: "audio/wav" })); urls.set(k, u); }
+  if (!u) { u = URL.createObjectURL(new Blob([aWav(generar(id, v)!) as Uint8Array<ArrayBuffer>], { type: "audio/wav" })); urls.set(k, u); }
   return u;
 };
 let vuelta = 0;

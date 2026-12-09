@@ -11,6 +11,7 @@ import { Instance } from "../packages/instance/src/index.ts";
 import { emitirAgente, today } from "../packages/instance/src/identidad.ts";
 import { ClientSession } from "../packages/client/src/index.ts";
 import type { GuestKeeper } from "../packages/client/src/index.ts";
+import type { FeatureStorage } from "../packages/feature/src/index.ts";
 import { signer } from "../packages/server/src/secret.ts";
 import { TICK_HZ } from "../packages/sim/src/index.ts";
 import { conMundo } from "../features/mundo.ts";
@@ -41,8 +42,11 @@ function mundo(n: number, o: { cantidad?: number; sitios?: { x: number; z: numbe
   const log: string[] = [];
   const reloj = { ms: Date.parse("2026-10-21T22:00:00Z") };
   const roles = crearRoles({ construir: false, admin: ADMIN, firmar: sign, cerrar: (e) => inst.disconnect(e), ahora: () => reloj.ms, log: (l) => log.push(l) });
+  /** What the staff's piece wrote to the server's store (what survives a restart), by key: the server's own view, no page. */
+  const guardado = new Map<string, unknown>();
+  const storage: FeatureStorage = { load: () => null, record: (f, _v, op) => { if (f !== "baculo") return; if (op.op === "k") guardado.set(op.key, op.value); else if (op.op === "kd") guardado.delete(op.key); } };
   const bac = crearBaculo(o.sinBaculos ? null : { cantidad: o.cantidad, sitios: o.sitios ?? [SITIO] });
-  const inst: Instance = new Instance({ seed: 1, capacity: 32, k: 50, snapshotEvery: 2, features: [chatServer, crearEntorno({ schema: "numinia-engine/entorno@1", suelo: { tipo: "hierba" } }), crearDirector({ escenas: [] }), bac, roles.part], log: (l) => log.push(l), identitySign: sign, puede: (who, accion) => roles.puede(who, accion), ...(o.ia ? { agentes: { sign: agentes, nombre: (id: string) => (id === "lia" ? "Lía" : null) } } : {}) });
+  const inst: Instance = new Instance({ seed: 1, capacity: 32, k: 50, snapshotEvery: 2, features: [chatServer, crearEntorno({ schema: "numinia-engine/entorno@1", suelo: { tipo: "hierba" } }), crearDirector({ escenas: [] }), bac, roles.part], storage, log: (l) => log.push(l), identitySign: sign, puede: (who, accion) => roles.puede(who, accion), ...(o.ia ? { agentes: { sign: agentes, nombre: (id: string) => (id === "lia" ? "Lía" : null) } } : {}) });
   const entrar = (i: number, llave: GuestKeeper = keeper()) => {
     const t = inst.join(i), c = crearChat(() => reloj.ms), b = crearCliente(), d = crearDirectorCliente();
     const llevados = new Map<number, string>(), lugares: string[] = [], rech: string[] = [];
@@ -57,9 +61,7 @@ function mundo(n: number, o: { cantidad?: number; sitios?: { x: number; z: numbe
   const avisos = (p: (typeof gente)[number]) => p.chat.lineas.filter((l) => l.tipo === "aviso").map((l) => l.texto);
   const ultimo = (p: (typeof gente)[number]) => avisos(p).at(-1) ?? "";
   const decir = (p: (typeof gente)[number], texto: string) => { assert.deepEqual(p.chat.decir(texto), { ok: true }, texto); pump(TICK_HZ + 2); };
-  /** Who holds each staff, as the SERVER says (not a page): [key, holder entity]. */
-  const portadores = () => Object.fromEntries(inst.features.stateOf?.("baculo") ?? []);
-  return { inst, gente, pump, poner, nombre, ultimo, avisos, decir, log, roles, entrar, reloj, portadores };
+  return { inst, gente, pump, poner, nombre, ultimo, avisos, decir, log, roles, entrar, reloj, guardado };
 }
 const portador = (p: { baculo: ReturnType<typeof crearCliente>["baculo"] }, k = "b1") => p.baculo.lista().find((b) => b.id === k)?.portador;
 
@@ -207,7 +209,7 @@ test("baculo: one staff per person; two staffs; the owner picks how many (1–5)
   assert.equal(B.dj.estado.puede, false, "the extra staff is gone and so is its loan");
   assert.equal(A.dj.estado.puede, true);
   assert.equal(portador(A, "b1"), A.s.entity);
-  assert.equal(W.inst.features.storeOf?.("baculo", "cantidad") ?? 1, 1);
+  assert.equal((W.guardado.get("estado") as { cantidad: number } | undefined)?.cantidad, 1, "and the server's store keeps the new count, so it survives a restart");
 });
 
 test("baculo: /baculos <n> and /baculo recuperar are only for who rules the world (administrator or owner), and recuperar takes it from the holder", () => {
@@ -339,7 +341,7 @@ test("baculo: a world without baculos.json does not change — same simulation f
     const inst = new Instance({ seed: 9, capacity: 8, k: 50, snapshotEvery: 2, features: lista, log: (l) => log.push(l), identitySign: sign });
     const t = inst.join(0), s = new ClientSession(t, { identity: keeper(), features: paginas });
     for (let i = 0; i < 40; i++) { t.flush(); inst.tick(); t.flush(); }
-    return { hash: inst.hash(), keys: s.features.stateKeys?.("baculo") ?? [], log };
+    return { hash: inst.hash(), keys: [...s.features.stateOf("baculo").keys()], log };
   };
   const con = sinElla(true), sin = sinElla(false);
   assert.equal(con.hash, sin.hash, "the staff's piece on the list leaves the simulation fingerprint alone");
@@ -358,7 +360,7 @@ test("baculo (R-1): a world whose ONLY change is baculos.json shows the staff, o
   assert.match(log.join("\n"), /baculo: 2 báculo\(s\) en 2 sitio\(s\)/);
   assert.ok(vistas.includes("baculo:b1:pedestal@4,6") && vistas.includes("baculo:b1@4,6"), vistas.join(" "));
   assert.ok(vistas.includes("baculo:b2:pedestal@-3,6"));
-  void s;
+  assert.deepEqual([...s.features.stateOf("baculo").keys()].sort(), ["b1", "b2"], "the page's mirror holds the file's staffs (so the empty probe in the no-file test can see something)");
   // a wrong file is left out line by line and said
   ficheros["baculos.json"] = { cantidad: 7, sitios: [{ x: "a" }] };
   const log2: string[] = [];
@@ -373,7 +375,7 @@ test("baculo: what a page draws (pure): the pedestal stands on the ground, the s
   assert.equal(flotando({ ...v, modelo: "" }).model.length, 64, "no model on this server: a plain rod, never nothing");
 });
 
-// ---- the switch (Pablo, 2026-10-21): every piece is on/off from the Entorno panel; the server decides who and keeps the state in the world ----
+// ---- the switch (2026-10-21): every piece is on/off from the Entorno panel; the server decides who and keeps the state in the world ----
 type Archivos = Map<string, unknown>;
 function mundoInterruptor(n: number, archivos: Archivos = new Map(), o: { iniciales?: Record<string, unknown> } = {}) {
   for (const [k, v] of Object.entries(o.iniciales ?? {})) archivos.set(k, v);

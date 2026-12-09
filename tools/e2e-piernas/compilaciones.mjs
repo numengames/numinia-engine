@@ -11,12 +11,12 @@ import { existsSync, readdirSync, readFileSync, mkdtempSync, mkdirSync, cpSync, 
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const nuevo = () => { try { return readdirSync(CACHE).filter((d) => /^chromium_headless_shell-\d+$/.test(d)).sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1])).map((d) => join(CACHE, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find(existsSync); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? nuevo() ?? "";
+const CHROME = resolveChrome();
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8921), VP = Number(process.env.E2E_VITE_PORT ?? 5321);
 const MIDE = process.env.MIDE === "1";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }

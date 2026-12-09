@@ -25,9 +25,10 @@ import { atlasGlifos, ATLAS, BORDE_GLIFO } from "./agua-glifos.ts";
 import * as THREE from "three/webgpu";
 import { uniform, uv, vec2, vec3, vec4, float, mix, positionLocal, positionWorld, cameraPosition, normalize, dot, reflect, pow, max, min, clamp, abs, sin, cos, fract, smoothstep, exp, length, oneMinus, texture, floor, fwidth, step, mod } from "three/tsl";
 import type { DetalleAgua } from "./calidad.ts";
+import type { NodoF, NodoV2, NodoV3, LambertEmisivo } from "./nodos-tipos.ts";
 
-type N = ReturnType<typeof float>;
-type N2 = ReturnType<typeof vec2>;
+type N = NodoF;
+type N2 = NodoV2;
 /** A ripple ring: (x, z, t0, strength) in world metres and the water's own clock (pesca: float landing, bite, jump). */
 export type Onda = { value: THREE.Vector4 };
 /** The scene's light the water reads: the horizon colour (fresnel), the sun's colour and direction (glints). */
@@ -97,7 +98,7 @@ export const BINARIOS_TENUE = 0.6;
 /** Glyph cell (m): along the current × across it; the glyph fills 14/16 of it. E03's digits were 0.6 × 1.0 with thin strokes. */
 export const CELDA_GLIFO = { largo: 0.8, ancho: 1.1 } as const;
 /** «oceano» (Pablo's reference): smaller, denser code — the glyphs are small against the waves. */
-export const CELDA_OCEANO = { largo: 0.072, ancho: 0.096 } as const; // Pablo 19-10: 80 % smaller than 788d6e1's 0.36 × 0.48
+export const CELDA_OCEANO = { largo: 0.072, ancho: 0.096 } as const; // 19-10: 80 % smaller than 788d6e1's 0.36 × 0.48
 /** Glyphs fade out between these distances from the camera (m): they are a near-field detail. */
 export const LEJOS_GLIFO = [30, 70] as const;
 /** The pulse front: speed (m/s) along the current, distance between fronts (m), tail length (m). A front crosses the 41 m
@@ -210,10 +211,10 @@ export function geometriaDeAgua(forma: FormaAgua, detalle: DetalleAgua, olasDesd
 }
 
 /** The stylised water material. With `olas` > 0 and a grid geometry (geometriaDeAgua) the surface moves. */
-export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLambertNodeMaterial {
+export function materialDeAgua(o: OpcionesAgua, olasDesde: number): LambertEmisivo {
   const d = o.detalle, luz = o.luz ?? LUZ_POR_DEFECTO;
   const reloj = o.tiempo as unknown as N;
-  const mat = new THREE.MeshLambertNodeMaterial({ transparent: true });
+  const mat = new THREE.MeshLambertNodeMaterial({ transparent: true }) as LambertEmisivo;
   mat.name = "agua-estilo";
   // ---- distance to the shore (m) and how deep this pixel «is» (0 shore … 1 deep) ----
   const u = uv();
@@ -269,7 +270,7 @@ export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLa
     ? mix(vec3(base.r, base.g, base.b), vec3(VERDEMAR.r, VERDEMAR.g, VERDEMAR.b), 0.55).mul(1.05) // R1: the nature's shallows lean sea-green (house Verdemar), not neon turquoise
     : mix(vec3(base.r, base.g, base.b), vec3(0.32, 0.86, 0.8), 0.55).mul(1.15); // every other water: as before the nature
   const banda1 = smoothstep(0.16, 0.2, hondura), banda2 = smoothstep(0.55, 0.59, hondura);
-  let col = mix(mix(claro, medio, banda1), hondo, banda2) as unknown as ReturnType<typeof vec3>;
+  let col = mix(mix(claro, medio, banda1), hondo, banda2) as NodoV3;
   const c3 = (hex: number) => { const k = new THREE.Color(hex); return vec3(k.r, k.g, k.b); };
   if (sh) { // E03 ramp: somera → media → honda (paleta.ts AGUA_ORILLA); «bandas» samples the very same ramp at 4 flat levels
     const t = bandas ? bandearN(hondura, BANDAS_ORILLA) : hondura;
@@ -283,8 +284,8 @@ export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLa
     }
   }
   // ---- E51 · «oceano»: the swell in the fragment (twin oleajeEn), crystalline faces of the wave bodies ----
-  let raro: N = float(0) as N, viveza: N = float(1) as N, tonoRaro = vec3(0, 0, 0) as unknown as ReturnType<typeof vec3>;
-  let facetaO: N = float(0) as N, olaH: N = float(0) as N, olaN = vec3(0, 1, 0) as unknown as ReturnType<typeof vec3>, cara: N = float(0) as N, valle: N = float(0) as N;
+  let raro: N = float(0) as N, viveza: N = float(1) as N, tonoRaro: NodoV3 = vec3(0, 0, 0);
+  let facetaO: N = float(0) as N, olaH: N = float(0) as N, olaN: NodoV3 = vec3(0, 1, 0), cara: N = float(0) as N, valle: N = float(0) as N;
   const h1 = (a: N, b: N) => fract(sin(a.mul(127.1).add(b.mul(311.7))).mul(43758.5453)) as N;
   if (oceano) {
     let hh: N = float(0) as N, gx: N = float(0) as N, gz: N = float(0) as N, W = 0;
@@ -386,14 +387,14 @@ export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLa
     const celda = floor(avance.div(AL)), fx = fract(avance.div(AL)), fy = fract(traves.div(AN));
     const tramo = h1(floor(celda.div(7)), fila); // strings of 7 glyphs; a third (oceano: half) of them lit, each fading in and out
     let encendido: N = step(oceano ? 0.5 : 0.66, tramo).mul(smoothstep(0.1, 0.7, sin(reloj.mul(0.45).add(tramo.mul(40))))) as N;
-    // (5e33c2a thinned the code by day to 1 in 9; Pablo, 19-10: «esta es la buena» about the DENSE look of 788d6e1 —
+    // (5e33c2a thinned the code by day to 1 in 9; 19-10: «esta es la buena» about the DENSE look of 788d6e1 —
     // undone; the glyphs are 80 % smaller instead, CELDA_OCEANO)
     // which glyph: a/b → 0 or 1; oceano → 50 % binaries, 32 % letters, 18 % symbols, re-drawn every ~2.5 s per cell
     const semilla = oceano ? celda.add(floor(reloj.mul(0.4).add(h1(celda, fila.add(5)).mul(7))).mul(13.1)) : celda;
     const r = h1(semilla as N, fila.add(17));
     const bin = step(0.5, fract(r.mul(7.31)));
     const codigo = mix(bin, mix(floor(fract(r.mul(13.7)).mul(14)).add(2), floor(fract(r.mul(29.1)).mul(16)).add(16), step(0.82, r)), step(0.5, r));
-    // Pablo 19-10: ~25 % are not code at all but plankton (atlas row 5: disc, ring, chain, rod, spiky star, …)
+    // 19-10: ~25 % are not code at all but plankton (atlas row 5: disc, ring, chain, rod, spiky star, …)
     const idx = oceano ? mix(codigo, floor(fract(r.mul(53.1)).mul(8)).add(32), step(0.75, fract(r.mul(91.7)))) : bin;
     const C = ATLAS.columnas, F = ATLAS.filas, ins = 0.5 / ATLAS.celda;
     const uvG = vec2(mod(idx, C).add(clamp(fx, ins, 1 - ins)), floor(idx.div(C)).add(clamp(fy, ins, 1 - ins))).div(vec2(C, F));
@@ -416,13 +417,13 @@ export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLa
     // «oceano»: the code lives in the wave bodies (faces + troughs), barely on the backs; nearer = brighter (reference)
     const cuerpo = oceano ? smoothstep(0.15, 0.7, max(cara, valle)).mul(0.92).add(0.08).mul(oneMinus(smoothstep(4, 18, dist)).mul(0.8).add(1)) : float(1);
     halo = halo.mul(cuerpo) as N;
-    // Pablo 19-10 («como fitoplancton»): each glyph BREATHES — its own phase and a period of 3–8 s — so at any moment only
+    // 19-10 («como fitoplancton»): each glyph BREATHES — its own phase and a period of 3–8 s — so at any moment only
     // ~1/3 read clearly and the rest sink almost into the water colour (a floor of 12 %), then come back
     const respira = oceano ? mix(float(0.12), float(1), smoothstep(0.55, 0.95, sin(reloj.mul(h1(celda.add(5.5), fila.add(2)).mul(1.3).add(0.8)).add(h1(celda.add(8.8), fila.add(19)).mul(6.283))).mul(0.5).add(0.5))) : float(1);
     glifo = forma.mul(lit).mul(lejos).mul(fuera).mul(cuerpo).mul(respira) as N;
     halo = halo.mul(respira) as N;
     if (oceano) {
-      // fireflies of another colour (Pablo 2026-10-19): ~15 % of the glyphs, picked per glyph by hash, take a dark garnet,
+      // fireflies of another colour (2026-10-19): ~15 % of the glyphs, picked per glyph by hash, take a dark garnet,
       // a grey-black or a dark purple (paleta.ts AGUA_CODIGO_RARO), each with its own brightness (×0.55…1.45); the rest
       // stay turquoise. Same hash family as the glyph pick: a few ALU, no texture, no call.
       const hr = h1(semilla.add(51.7) as N, fila.add(13)), cual = floor(fract(hr.mul(31.3)).mul(3));
@@ -469,7 +470,7 @@ export function materialDeAgua(o: OpcionesAgua, olasDesde: number): THREE.MeshLa
     const brillo = max(max(noche, crep.mul(0.6)), 0.18);
     // the deep emerald keeps a little of its own light by day (scattered light inside the water), so a backlit ocean at golden
     // hour reads emerald-teal, not brown-black; gone at night (the night stays dark)
-    // (Pablo 19-10: «mucho más esmeralda»): the lift is the emerald crystal tone itself, so warm sunlight on a dark albedo
+    // (19-10: «mucho más esmeralda»): the lift is the emerald crystal tone itself, so warm sunlight on a dark albedo
     // can't turn the body brown; the albedo stays very dark
     propia = propia.add(c3(AGUA_OCEANO.cristal).mul(oneMinus(noche).mul(0.13))) as typeof col;
     const glow = glifo.add(halo.mul(0.15)).mul(pulso.mul(1.3).add(0.3)).mul(cresta.mul(0.8).add(1)).mul(vis);

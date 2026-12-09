@@ -4,6 +4,7 @@
 // The same file may carry `aparicion` (where people appear: a vertical world's floor), read by `leerAparicion` for the
 // server; it is not part of the environment's shared state. `mapa.corte` (U14) is: every page's maps cut the world at
 // that height (a floor plan inside a building), and the world's file says it again at each start (server.ts).
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 import { defineSchema, validate } from "../../packages/schema/src/index.ts";
 import { CAMARA_INICIOS, CAMARA_MAX_MAX, CAMARA_MAX_MIN, CAMINOS_MAX, CAMPOS, DISCO_RADIO_MAX, DISCO_RADIO_MIN, MOV_ANDAR_MAX, MOV_ANDAR_MIN, MOV_CORRER_MAX, MOV_CORRER_MIN, MOV_FOV_MAX, MOV_FOV_MIN, MOV_FOV_PASO, MOV_VEL_PASO, SUELO_FORMAS, entorno } from "./feature.ts";
@@ -54,7 +55,7 @@ export function validarEntorno(json: unknown, base: Plano = porDefecto()): Resul
   if (typeof json !== "object" || json === null || Array.isArray(json)) return { ok: false, issues: [{ path: "entorno", message: `un objeto JSON con "schema": "${ESQUEMA}"` }] };
   const issues: Issue[] = [];
   const s = (json as Record<string, unknown>).schema;
-  if (s !== undefined && s !== ESQUEMA) issues.push({ path: "entorno.schema", message: `debe ser "${ESQUEMA}" (o no estar, en un preset)` });
+  if (s !== undefined && s !== ESQUEMA) issues.push({ path: "entorno.schema", message: `debe ser "${ESQUEMA}" (o no estar, en un preset)${encontrado(s)}` });
   const ap = leerAparicion(json);
   if (!ap.ok) issues.push(...ap.issues);
   const af = leerAparicionFoto(json);
@@ -79,7 +80,7 @@ export function validarEntorno(json: unknown, base: Plano = porDefecto()): Resul
     if (v === undefined) continue;
     if (color) {
       if (typeof v === "string" && COLOR.test(v)) plano[campo] = parseInt(v.slice(1), 16);
-      else issues.push({ path: `entorno.${ruta}`, message: "un color \"#rrggbb\", p. ej. \"#87ceeb\"" });
+      else issues.push({ path: `entorno.${ruta}`, message: `un color "#rrggbb", p. ej. "#87ceeb"${encontrado(v)}` });
     } else plano[campo] = v;
   }
   // P1: the world's camera and the heading of the arrival ride the flat state (the page turns its own camera), checked above
@@ -120,7 +121,7 @@ export function leerAparicion(json: unknown): Result<Aparicion | null> {
   const num = (k: string, min: number, max: number) => {
     const v = o[k];
     if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) return v;
-    issues.push({ path: `entorno.aparicion.${k}`, message: `un número entre ${min} y ${max} (metros)` });
+    issues.push({ path: `entorno.aparicion.${k}`, message: `un número entre ${min} y ${max} (metros)${encontrado(o[k])}` });
     return 0;
   };
   const x = num("x", -APARICION_XZ_MAX, APARICION_XZ_MAX), z = num("z", -APARICION_XZ_MAX, APARICION_XZ_MAX), radio = num("radio", APARICION_RADIO_MIN, APARICION_RADIO_MAX);
@@ -145,12 +146,12 @@ export function leerCamara(json: unknown): Result<CamaraFichero | null> {
   const o = c as Record<string, unknown>, issues: Issue[] = [], out: CamaraFichero = {};
   if (o.inicio !== undefined) {
     if (typeof o.inicio === "string" && (CAMARA_INICIOS as readonly string[]).includes(o.inicio)) out.inicio = o.inicio as CamaraFichero["inicio"];
-    else issues.push({ path: "entorno.camara.inicio", message: "«primera» (entra con los ojos del personaje) o «tercera» (entra viéndose desde atrás, como siempre)" });
+    else issues.push({ path: "entorno.camara.inicio", message: `«primera» (entra con los ojos del personaje) o «tercera» (entra viéndose desde atrás, como siempre)${encontrado(o.inicio)}${quisisteDecir(o.inicio, CAMARA_INICIOS)}` });
   }
   if (o.distanciaMax !== undefined) {
     const d = o.distanciaMax;
     if (typeof d === "number" && Number.isFinite(d) && d >= CAMARA_MAX_MIN && d <= CAMARA_MAX_MAX) out.distanciaMax = d;
-    else issues.push({ path: "entorno.camara.distanciaMax", message: `un número entre ${CAMARA_MAX_MIN} y ${CAMARA_MAX_MAX} (metros): lo más lejos que se pone la cámara detrás de ti en tercera persona; en una casa, 2.5. La tercera persona no baja de 1.5 m` });
+    else issues.push({ path: "entorno.camara.distanciaMax", message: `un número entre ${CAMARA_MAX_MIN} y ${CAMARA_MAX_MAX} (metros): lo más lejos que se pone la cámara detrás de ti en tercera persona; en una casa, 2.5. La tercera persona no baja de 1.5 m${encontrado(d)}` });
   }
   return issues.length ? { ok: false, issues } : { ok: true, value: out };
 }
@@ -169,7 +170,7 @@ export function leerMovimiento(json: unknown): Result<MovimientoFichero | null> 
     const v = o[k];
     // rounded to the wire's step (0.1 m/s, 1°): the page gets the quantized number, so the sim must use that same one
     if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) out[k] = Number((Math.round(v / paso) * paso).toFixed(1));
-    else issues.push({ path: `entorno.movimiento.${k}`, message: `un número entre ${min} y ${max} (${unidad}); sin la clave, ${casa}` });
+    else issues.push({ path: `entorno.movimiento.${k}`, message: `un número entre ${min} y ${max} (${unidad}); sin la clave, ${casa}${encontrado(v)}` });
   };
   num("andar", MOV_ANDAR_MIN, MOV_ANDAR_MAX, MOV_VEL_PASO, "metros por segundo al andar", "1.5");
   num("correr", MOV_CORRER_MIN, MOV_CORRER_MAX, MOV_VEL_PASO, "metros por segundo al correr", "4");
@@ -188,8 +189,8 @@ export function leerDisco(json: unknown): Result<DiscoFichero | null> {
   if (f === undefined || f === "plano") return { ok: true, value: null };
   // both keys are checked, so a file with a wrong forma and a wrong radio reports both paths
   const issues: { path: string; message: string }[] = [];
-  if (typeof f !== "string" || !(SUELO_FORMAS as readonly string[]).includes(f)) issues.push({ path: "entorno.suelo.forma", message: `${SUELO_FORMAS.map((v) => `«${v}»`).join(" o ")}: la forma del suelo llano; «disco» pide también suelo.radio (sin la clave, plano e infinito como siempre)` });
-  if (typeof r !== "number" || !Number.isFinite(r) || r < DISCO_RADIO_MIN || r > DISCO_RADIO_MAX) issues.push({ path: "entorno.suelo.radio", message: `un número entre ${DISCO_RADIO_MIN} y ${DISCO_RADIO_MAX} (metros): hasta dónde llega el suelo desde el origen; más allá se cae y se vuelve al punto de aparición` });
+  if (typeof f !== "string" || !(SUELO_FORMAS as readonly string[]).includes(f)) issues.push({ path: "entorno.suelo.forma", message: `${SUELO_FORMAS.map((v) => `«${v}»`).join(" o ")}: la forma del suelo llano; «disco» pide también suelo.radio (sin la clave, plano e infinito como siempre)${encontrado(f)}${quisisteDecir(f, SUELO_FORMAS)}` });
+  if (typeof r !== "number" || !Number.isFinite(r) || r < DISCO_RADIO_MIN || r > DISCO_RADIO_MAX) issues.push({ path: "entorno.suelo.radio", message: `un número entre ${DISCO_RADIO_MIN} y ${DISCO_RADIO_MAX} (metros): hasta dónde llega el suelo desde el origen; más allá se cae y se vuelve al punto de aparición${encontrado(r)}` });
   if (issues.length) return { ok: false, issues };
   return { ok: true, value: { forma: "disco", radio: r as number } };
 }
@@ -205,7 +206,7 @@ export function leerCaminos(json: unknown): Result<CaminosFichero | null> {
   let color: number | undefined;
   if (o.caminosColor !== undefined) {
     if (typeof o.caminosColor === "string" && COLOR.test(o.caminosColor)) color = parseInt(o.caminosColor.slice(1), 16);
-    else issues.push({ path: "entorno.caminosColor", message: "un color \"#rrggbb\", p. ej. \"#7fe8ff\": el color de la luz de los caminos" });
+    else issues.push({ path: "entorno.caminosColor", message: `un color "#rrggbb", p. ej. "#7fe8ff": el color de la luz de los caminos${encontrado(o.caminosColor)}` });
   }
   if (o.caminos !== undefined) {
     const c = o.caminos, forma = `una lista de { "desde": [x, z], "hasta": [x, z] } en metros, como mucho ${CAMINOS_MAX}: cada camino es una tira de luz sobre el suelo`;
@@ -242,7 +243,7 @@ export function leerSuelo(json: unknown): Result<SueloMundo | null> {
   const m = o.sueloMinimo, v = o.vuelta;
   if (m === undefined && v === undefined) return { ok: true, value: null };
   const issues: Issue[] = [];
-  if (typeof m !== "number" || !Number.isFinite(m) || m < SUELO_MIN || m > SUELO_MAX) issues.push({ path: "entorno.sueloMinimo", message: `un número entre ${SUELO_MIN} y ${SUELO_MAX} (metros): bajo esa altura se cae al vacío y se vuelve a la última posición segura` });
+  if (typeof m !== "number" || !Number.isFinite(m) || m < SUELO_MIN || m > SUELO_MAX) issues.push({ path: "entorno.sueloMinimo", message: `un número entre ${SUELO_MIN} y ${SUELO_MAX} (metros): bajo esa altura se cae al vacío y se vuelve a la última posición segura${encontrado(m)}` });
   let vuelta: SueloMundo["vuelta"] = null;
   if (v !== undefined && v !== null) {
     if (typeof v !== "object" || Array.isArray(v)) issues.push({ path: "entorno.vuelta", message: "un objeto { \"x\", \"y\", \"z\" } en metros (y opcional \"siempre\": true): el punto fijo al que se vuelve tras caer" });
@@ -250,7 +251,7 @@ export function leerSuelo(json: unknown): Result<SueloMundo | null> {
       const p = v as Record<string, unknown>;
       for (const [k, min, max] of [["x", -2000, 2000], ["y", SUELO_MIN, SUELO_MAX], ["z", -2000, 2000]] as const) {
         const n = p[k];
-        if (typeof n !== "number" || !Number.isFinite(n) || n < min || n > max) issues.push({ path: `entorno.vuelta.${k}`, message: `un número entre ${min} y ${max} (metros)` });
+        if (typeof n !== "number" || !Number.isFinite(n) || n < min || n > max) issues.push({ path: `entorno.vuelta.${k}`, message: `un número entre ${min} y ${max} (metros)${encontrado(n)}` });
       }
       if (p.siempre !== undefined && typeof p.siempre !== "boolean") issues.push({ path: "entorno.vuelta.siempre", message: "true o false" });
       if (!issues.length) vuelta = { x: p.x as number, y: p.y as number, z: p.z as number, siempre: p.siempre === true };
@@ -268,7 +269,7 @@ export function leerVuelo(json: unknown): Result<VueloMundo | null> {
   const o = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
   if (o.vuelo === undefined) return { ok: true, value: null };
   if (typeof o.vuelo === "string" && (VUELOS as readonly string[]).includes(o.vuelo)) return { ok: true, value: o.vuelo as VueloMundo };
-  return { ok: false, issues: [{ path: "entorno.vuelo", message: `uno de ${VUELOS.map((v) => `«${v}»`).join(", ")}: quién puede volar en este mundo (sin la clave, nadie)` }] };
+  return { ok: false, issues: [{ path: "entorno.vuelo", message: `uno de ${VUELOS.map((v) => `«${v}»`).join(", ")}: quién puede volar en este mundo (sin la clave, nadie)${encontrado(o.vuelo)}${quisisteDecir(o.vuelo, VUELOS)}` }] };
 }
 
 /** mundo-hermes: `tema: "black-and-white"` makes the PAGE's HUD (panels, buttons, minimap) pure black and white. Absent = the house look. Any other value is an issue, said once. */
@@ -278,7 +279,7 @@ export function leerTema(json: unknown): Result<TemaMundo | null> {
   const o = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
   if (o.tema === undefined) return { ok: true, value: null };
   if (typeof o.tema === "string" && (TEMAS as readonly string[]).includes(o.tema)) return { ok: true, value: o.tema as TemaMundo };
-  return { ok: false, issues: [{ path: "entorno.tema", message: `${TEMAS.map((t) => `«${t}»`).join(", ")}: el aspecto de los paneles de la página (sin la clave, el de siempre)` }] };
+  return { ok: false, issues: [{ path: "entorno.tema", message: `${TEMAS.map((t) => `«${t}»`).join(", ")}: el aspecto de los paneles de la página (sin la clave, el de siempre)${encontrado(o.tema)}${quisisteDecir(o.tema, TEMAS)}` }] };
 }
 
 /**
@@ -289,7 +290,7 @@ export function leerTema(json: unknown): Result<TemaMundo | null> {
 export function leerAparicionFoto(json: unknown): Result<boolean> {
   const a = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>).aparicionFoto : undefined;
   if (a === undefined || a === null) return { ok: true, value: false };
-  if (typeof a !== "boolean") return { ok: false, issues: [{ path: "entorno.aparicionFoto", message: "true (quien abre el enlace de una foto aparece en su sitio) o false (aparece en el sitio de siempre y la luz le guía)" }] };
+  if (typeof a !== "boolean") return { ok: false, issues: [{ path: "entorno.aparicionFoto", message: `true (quien abre el enlace de una foto aparece en su sitio) o false (aparece en el sitio de siempre y la luz le guía)${encontrado(a)}` }] };
   return { ok: true, value: a };
 }
 

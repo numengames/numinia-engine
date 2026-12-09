@@ -268,7 +268,7 @@ test("U26: «Vibrar al tocar un botón» exists only where the device can vibrat
 test("power: quality caps the pixel ratio and the fps, resolution shrinks the ratio, battery still wins", () => {
   const desk = { coarsePointer: false, saveData: false, deviceMemoryGB: 16, dpr: 2 };
   const p = createPower(desk);
-  assert.equal(p.pixelRatio(), 2); assert.equal(p.targetFps(true), 60);
+  assert.equal(p.pixelRatio(), 2); assert.equal(p.targetFps(true), 120); // auto desktop: the display's rate, up to 120
   p.setCalidad("baja");
   assert.equal(p.pixelRatio(), CALIDADES.baja.ratio); assert.equal(p.targetFps(true), 30); assert.equal(p.targetFps(false), 12);
   p.setCalidad("media"); p.setResolucion(0.5);

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:cosa@1",
+  "title": "cosa@1 — a thing in the world you take or use",
+  "description": "<world>/aventura/cosas/<id>.json (features/misiones/formato.ts, leerCosa). A thing you take or use (the prompt «E: coger la caja»), optionally inspected through a dialogue, optionally markable as evidence. Recipe: docs/extender/misiones-y-personas-pnj.md. Lengths are UTF-8 BYTES in the engine; `maxLength` counts characters, so a text this schema rejects is always rejected by the engine too (exact limit in `x-maxBytes`). No unknown field is accepted. Engine-only rules, checked when the whole adventure loads (`node tools/aventura.ts <folder>`): `ir` / `nodo` must name a node of the dialogue; conditions and actions must name quests, steps and things that exist; an `avanzar_paso` action needs a `usa` step of that quest on this thing; a thing with a dialogue must not share its id with a person; a markable thing allows 2 options per node at most (the card adds two buttons).",
+  "type": "object",
+  "required": ["formato", "id", "nombre", "posicion", "aviso"],
+  "additionalProperties": false,
+  "properties": {
+    "formato": { "const": "cosa@1" },
+    "id": { "$ref": "#/$defs/id" },
+    "nombre": { "$ref": "#/$defs/texto", "maxLength": 60, "x-maxBytes": 60 },
+    "descripcion": { "type": "string", "maxLength": 140, "x-maxBytes": 140 },
+    "apariencia": {
+      "type": "object", "additionalProperties": false,
+      "description": "How it looks: a .glb by sha256 (the house block when absent), optionally in a colour.",
+      "properties": {
+        "modelo": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The sha256 of a .glb of the house library or uploaded to the world." },
+        "escala": { "type": "number", "minimum": 0.05, "maximum": 50, "description": "Default 1." },
+        "vrm": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Reserved: a .vrm sha256." },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "«#rrggbb»: the house block in a colour, so two things differ." },
+        "usada": {
+          "type": "object", "required": ["modelo"], "additionalProperties": false,
+          "description": "How it looks for a player once THEY did the step that uses it (`usa` / `coge`): the chest open for you while the others still see it closed.",
+          "properties": { "modelo": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "escala": { "type": "number", "minimum": 0.05, "maximum": 50, "description": "The thing's own when absent." } }
+        }
+      }
+    },
+    "posicion": {
+      "type": "object", "required": ["x", "z"], "additionalProperties": false,
+      "description": "Metres from the world's origin; `y` is the ABSOLUTE height (0–30), e.g. on a table; without it, on the ground.",
+      "properties": { "x": { "type": "number", "minimum": -2000, "maximum": 2000 }, "z": { "type": "number", "minimum": -2000, "maximum": 2000 }, "y": { "type": "number", "minimum": 0, "maximum": 30 } }
+    },
+    "radio": { "type": "number", "minimum": 1, "maximum": 8, "description": "How close you must be; default 2." },
+    "aviso": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40, "description": "The «E:» prompt («coger la caja»)." },
+    "dialogo": { "$ref": "#/$defs/dialogo", "description": "What you inspect opens this conversation (title = the thing's name). Only `avanzar_paso` and `despedir` actions: a thing neither gives quests nor takes deliveries." },
+    "marcable": {
+      "type": ["boolean", "object"], "additionalProperties": false,
+      "description": "true (the house labels «Marcar» / «Desechar» / «Desmarcar» / «Dejar marcado») or an object with your own. While a `marca` step of yours is the one to do, its card ends with the marking buttons. false or absent = not markable.",
+      "properties": {
+        "marcar": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40 },
+        "desechar": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40 },
+        "desmarcar": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40 },
+        "dejar": { "$ref": "#/$defs/texto", "maxLength": 40, "x-maxBytes": 40 },
+        "offset": { "type": "object", "additionalProperties": false, "description": "Metres over the thing where its numbered marker floats; default { x: 0, y: 0.6, z: 0 }.",
+          "properties": { "x": { "type": "number", "minimum": -5, "maximum": 5 }, "y": { "type": "number", "minimum": -5, "maximum": 5 }, "z": { "type": "number", "minimum": -5, "maximum": 5 } } }
+      }
+    },
+    "notas": { "type": "string", "description": "For the person who writes the file; not shown." }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "Lowercase letters, digits and dashes, 1–32." },
+    "texto": { "type": "string", "pattern": "\\S", "description": "A non-blank text." },
+    "condicion": {
+      "type": "object", "required": ["mision", "estado"], "additionalProperties": false,
+      "description": "True when the player's state of that quest is `estado`. `paso` and `tiene` only with \"activa\".",
+      "properties": {
+        "mision": { "$ref": "#/$defs/id" },
+        "estado": { "enum": ["sin_empezar", "disponible", "activa", "hecha"] },
+        "paso": { "$ref": "#/$defs/id", "description": "That step is the one to do now." },
+        "tiene": { "$ref": "#/$defs/id", "description": "The player carries that thing." }
+      },
+      "allOf": [
+        { "if": { "anyOf": [{ "required": ["paso"] }, { "required": ["tiene"] }] }, "then": { "properties": { "estado": { "const": "activa" } } } }
+      ]
+    },
+    "condiciones": {
+      "description": "One condition, or a list of them: all must hold. Empty / absent = always.",
+      "if": { "type": "object" }, "then": { "$ref": "#/$defs/condicion" }, "else": { "type": "array", "items": { "$ref": "#/$defs/condicion" } }
+    },
+    "accion": {
+      "type": "object", "required": ["tipo"], "additionalProperties": false,
+      "description": "What choosing an option does. For a thing: only avanzar_paso (counts the step that uses or takes this thing) or despedir (ends the inspection).",
+      "properties": { "tipo": { "enum": ["avanzar_paso", "despedir"] }, "mision": { "$ref": "#/$defs/id" } },
+      "if": { "required": ["tipo"], "properties": { "tipo": { "const": "avanzar_paso" } } }, "then": { "required": ["mision"] }
+    },
+    "dialogo": {
+      "type": "object", "required": ["entradas", "nodos"], "additionalProperties": false,
+      "description": "A deterministic conversation: which node opens (the first `entrada` whose `si` holds) and the nodes. If the LAST entrada has a `si` and none holds, the thing is not offered at all.",
+      "properties": {
+        "entradas": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "object", "required": ["nodo"], "additionalProperties": false, "properties": { "si": { "$ref": "#/$defs/condiciones" }, "nodo": { "$ref": "#/$defs/id", "description": "A node of `nodos`." } } } },
+        "nodos": {
+          "type": "object", "minProperties": 1, "maxProperties": 64,
+          "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+          "additionalProperties": {
+            "type": "object", "required": ["texto"], "additionalProperties": false,
+            "properties": {
+              "texto": { "$ref": "#/$defs/texto", "maxLength": 400, "x-maxBytes": 400, "description": "What it shows." },
+              "opciones": { "type": "array", "maxItems": 4, "items": {
+                "type": "object", "required": ["texto"], "additionalProperties": false,
+                "properties": { "texto": { "$ref": "#/$defs/texto", "maxLength": 100, "x-maxBytes": 100 }, "si": { "$ref": "#/$defs/condiciones" }, "ir": { "$ref": "#/$defs/id", "description": "The node it leads to." }, "accion": { "$ref": "#/$defs/accion" } } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

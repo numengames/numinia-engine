@@ -1,0 +1,60 @@
+/* The avatar chooser (avatar.ts): a house panel (marco-casa.ts, piece «ficha») with the sheet «Tú»'s box (448 × 592, the same place) and,
+   inside, a grid of equal cards: the house avatars, the world's, and «Subir tu .vrm». The grid scrolls; the box never changes size.
+   Colours: house variables only (tema.css); turquoise = the one you wear and the focus ring; no shadows; 6 px controls. */
+#avatar-panel { --tx3: #8A7D72; }
+#avatar-panel .cuerpo { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 16px; overflow: hidden; }
+#avatar-panel .av-barra { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-left: -8px; }
+#avatar-panel button.av-volver { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; font: 500 13px "Geist", system-ui, sans-serif; cursor: pointer; background: transparent !important; border-color: transparent !important; color: var(--n-texto2) !important; }
+#avatar-panel button.av-volver:hover { background: var(--n-elev) !important; border-color: var(--n-linea) !important; color: var(--n-texto) !important; }
+#avatar-panel button.av-volver:focus-visible, #avatar-panel button.av-tarjeta:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#avatar-panel .av-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 4px 4px; margin: 0 -6px 0 -4px; scrollbar-width: thin; scrollbar-color: var(--n-linea) transparent; }
+#avatar-panel .av-seccion + .av-seccion { margin-top: 16px; }
+#avatar-panel h3.av-titulo { margin: 0 0 8px; font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+/* the grid: equal cards, four across in the desktop box, three on a phone */
+#avatar-panel ul.av-rejilla { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+#avatar-panel ul.av-rejilla > li { display: flex; min-width: 0; }
+#avatar-panel button.av-tarjeta { position: relative; box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 6px 8px; text-align: center; cursor: pointer;
+  background: rgba(20, 17, 15, .6) !important; border: 1px solid var(--n-linea) !important; border-radius: 6px !important; color: var(--n-texto) !important; font-family: "Geist", system-ui, sans-serif;
+  transition: border-color 120ms, background-color 120ms, transform 120ms; }
+#avatar-panel button.av-tarjeta:hover { border-color: var(--n-texto2) !important; transform: translateY(-1px); }
+#avatar-panel button.av-tarjeta:active { transform: none; background: rgba(20, 17, 15, .85) !important; }
+#avatar-panel button.av-tarjeta[aria-pressed="true"] { border-color: var(--n-turquesa) !important; background: rgba(1, 142, 161, .14) !important; }
+#avatar-panel .av-foto { display: grid; place-items: center; aspect-ratio: 1; border-radius: 4px; background: rgba(166, 218, 213, .05); overflow: hidden; color: var(--tx3); pointer-events: none; }
+#avatar-panel .av-foto img { width: 100%; height: 100%; object-fit: contain; }
+#avatar-panel .av-foto .icono { opacity: .7; }
+/* the one you wear: a turquoise tick in the corner (the border is turquoise too; the tick is the part that does not depend on colour) */
+#avatar-panel .av-marca { display: none; position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: var(--n-turquesa); color: var(--n-texto); pointer-events: none; }
+#avatar-panel button.av-tarjeta[aria-pressed="true"] .av-marca { display: grid; }
+#avatar-panel .av-nombre { flex: 1; min-height: 32px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: 600 13px/16px "Geist", system-ui, sans-serif; color: var(--n-texto); }
+#avatar-panel .av-lic { font: 500 11px/14px "Geist Mono", ui-monospace, monospace; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* «Subir tu .vrm»: one card pinned under the grid, dashed, with the rule on it */
+#avatar-panel button.av-subir { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; text-align: left; cursor: pointer;
+  background: rgba(20, 17, 15, .6) !important; border: 1px dashed var(--n-turquesa) !important; border-radius: 6px !important; color: var(--n-texto) !important; font-family: "Geist", system-ui, sans-serif;
+  transition: border-color 120ms, background-color 120ms; }
+#avatar-panel button.av-subir:hover { background: rgba(1, 142, 161, .1) !important; }
+#avatar-panel button.av-subir:active { background: rgba(1, 142, 161, .18) !important; }
+#avatar-panel button.av-subir:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#avatar-panel button.av-subir[aria-pressed="true"] { border-style: solid !important; background: rgba(1, 142, 161, .14) !important; }
+#avatar-panel button.av-subir[aria-pressed="true"] .av-marca { display: grid; top: 50%; margin-top: -10px; }
+#avatar-panel .av-subir-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: rgba(1, 142, 161, .14); color: var(--n-turquesa); }
+#avatar-panel .av-subir-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#avatar-panel .av-subir-texto .av-nombre { display: block; flex: none; min-height: 0; }
+#avatar-panel .av-subir-ayuda { font-size: 12px; line-height: 16px; color: var(--n-texto2); }
+/* credits: the section's line, and the world avatars' (CC BY asks for the author and what was changed) */
+#avatar-panel .av-credito { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--n-texto2); }
+#avatar-panel ul.av-creditos { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 16px; color: var(--n-texto2); overflow-wrap: anywhere; }
+#avatar-panel ul.av-creditos strong { color: var(--n-texto); font-weight: 600; }
+#avatar-panel ul.av-creditos a { color: var(--n-turquesa); }
+/* the status line: always inside the box and in sight; a long message takes up to three lines and keeps its full text in the tooltip */
+#avatar-panel .av-estado { flex: none; box-sizing: border-box; min-height: 40px; margin: 0; padding: 8px 12px; border: 1px solid var(--n-linea); border-left: 3px solid var(--n-turquesa); border-radius: 6px; background: rgba(20, 17, 15, .5);
+  font-size: 12px; line-height: 16px; color: var(--n-texto2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+#avatar-panel .av-estado[data-tipo="ok"] { border-left-color: var(--n-verdemar); color: var(--n-texto); }
+#avatar-panel .av-estado[data-tipo="error"] { border-color: var(--n-grana); background: rgba(211, 52, 64, .14); color: var(--n-texto); }
+/* a phone: the panel is full screen (movil.css); the same grid, a little tighter, clear of the home bar */
+html[data-aparato^="movil"] #avatar-panel .cuerpo { padding: 4px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* no glass (low quality, battery) and high contrast: solid cards, a plain turquoise/white edge */
+html[data-sin-cristal] #avatar-panel :is(button.av-tarjeta, button.av-subir, .av-estado) { background: var(--n-elev) !important; }
+html[data-sin-cristal] #avatar-panel button.av-tarjeta[aria-pressed="true"] { background: color-mix(in srgb, var(--n-turquesa) 22%, var(--n-elev)) !important; }
+html.alto-contraste #avatar-panel :is(button.av-tarjeta, button.av-subir) { background: transparent !important; border-color: var(--n-texto) !important; }
+html.alto-contraste #avatar-panel button.av-tarjeta[aria-pressed="true"] { border-width: 2px !important; }
+@media (prefers-reduced-motion: reduce) { #avatar-panel :is(button.av-tarjeta, button.av-subir) { transition: none; } #avatar-panel button.av-tarjeta:hover { transform: none; } }

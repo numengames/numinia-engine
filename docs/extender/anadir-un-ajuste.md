@@ -33,3 +33,7 @@ guardado, valores por defecto según el aparato): `packages/client/src/ajustes.t
 - **Guardado:** solo lo que la persona elige; lo demás sigue al aparato. Los del motor valen para todo el aparato, los de
   funciones y mundos para ese mundo (`alcance` lo cambia). Con versión y migraciones; lo viejo que ya no vale se tira.
   Con I1/V8 los de accesibilidad irán con la persona.
+
+## From llms.txt: Settings (N2), summary (moved verbatim)
+
+Settings (N2): every setting is data — engine (packages/client/src/ajustes-motor.ts), features (`ajustes` in defineFeature), worlds (mundo.ajustes.json); registry packages/client/src/ajustes.ts, device capabilities capacidades.ts, menu apps/plaza/menu-ajustes.ts; agents use window.__numinia.ajustes.

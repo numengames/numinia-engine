@@ -174,7 +174,7 @@ test("server: an unknown report kind is refused, and the log says once what is a
   assert.equal(s.informe(1, { k: "inventado" }), false);
   assert.equal(s.informe(1, { k: "otra\u0000cosa" }), false);
   assert.equal(log.length, 2, "once per kind, not once per report");
-  assert.match(log[0], /«inventado» rechazado: las clases que acepto son entrada, carga, pulso, accion, xr, error, aviso/);
+  assert.match(log[0], /«inventado» rechazado: las clases que acepto son entrada, carga, pulso, accion, prueba, xr, error, aviso/);
   assert.ok(!log[1].includes("\u0000"));
 });
 

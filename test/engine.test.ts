@@ -78,6 +78,7 @@ test("net: bits, messages and quantization round-trip", () => {
   const bytes = encodeSnapshot(s, 0, 4242, [1, 2, 3]);
   assert.equal(bytes[0], MSG.SNAPSHOT);
   const d = decodeSnapshot(bytes);
+  assert.ok(d);
   assert.equal(d.ack, 4242);
   assert.deepEqual([d.self.x, d.self.z], [s.tf.cols.x[0], s.tf.cols.z[0]]); // own position is exact
   assert.equal(d.others.length, 3);

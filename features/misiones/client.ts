@@ -78,7 +78,15 @@ export type EvaluacionVista = { titulo: string; puntos: number; base: number; mi
 /** H2: one question of the class totals (no names, ever). `pocos`: too few right answers (fewer than `minimo`), so the three numbers are 0 and the page says «pocos datos». */
 export type FilaClase = { mision: string; titulo: string; paso: string; tema: string; pocos: boolean; respondidas: number; primera: number; fallos: number };
 export type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
-export type Dialogo = { pnj: string; nombre: string; oficio: string; texto: string; opciones: string[] };
+/** The card of the quest a conversation offers (the server sends it with the line): what the page lays out before you accept. */
+export type Oferta = { mision: string; titulo: string; resumen: string; objetivos: string[]; premios: string };
+export type Dialogo = { pnj: string; nombre: string; oficio: string; texto: string; opciones: string[]; oferta?: Oferta };
+/** The offer inside a `dialogo` event, or undefined when it offers no quest. Pure, for tests. */
+export function ofertaDe(m: Record<string, unknown>): Oferta | undefined {
+  const mision = String(m.mision ?? "");
+  if (!mision) return undefined;
+  return { mision, titulo: String(m.titulo ?? ""), resumen: String(m.resumen ?? ""), objetivos: String(m.objetivos ?? "").split("\n").map((s) => s.trim()).filter(Boolean), premios: String(m.premios ?? "") };
+}
 type Res = { ok: true } | { ok: false; why: string };
 
 /** The current block of a quest: the step at `paso` (the first still to do) and, when it has a grupo, the consecutive
@@ -122,6 +130,7 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
   // H2: the class totals, as the server sent them to whoever may direct (nobody else gets them). `listo` = an answer came (even an empty one).
   const clase = { filas: [] as FilaClase[], minimo: 3, listo: false }, esperaClase = { n: 0 };
   const oyentesClase = new Set<() => void>();
+  const oyentesPrueba = new Set<(prueba: string, veredicto: string) => void>(); // QA in the world: the verdicts the answers I choose carry
   const avisarClase = () => { for (const f of oyentesClase) { try { f(); } catch { /* a panel's problem is its own */ } } };
 
   // ---- U14 (5): a sequence only this player sees (secuencia.ts): the people it moves are drawn on this page alone and
@@ -350,6 +359,8 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     },
     /** Call `fn` when the book, the conversation or the on-screen note changes; returns how to stop. */
     alCambiar: (fn: (que: "libro" | "dialogo" | "nota") => void) => { oyentes.add(fn); return () => oyentes.delete(fn); },
+    /** QA in the world: call `fn(prueba, veredicto)` when an answer you chose carried a `qa` verdict (pnj@1 option `qa`); the page reports it to the QA session. Returns how to stop. */
+    alPrueba: (fn: (prueba: string, veredicto: string) => void) => { oyentesPrueba.add(fn); return () => oyentesPrueba.delete(fn); },
   };
 
   /** P2: the person you are talking to keeps facing you (and turns back when the conversation ends). */
@@ -389,9 +400,12 @@ export function crearCliente(o: { reloj?: () => number } = {}) {
     });
     a.on("dialogo", (m) => {
       dialogo = { pnj: String(m.pnj), nombre: String(m.nombre), oficio: String(a.state.get(String(m.pnj))?.oficio ?? ""), texto: String(m.texto), opciones: [m.o1, m.o2, m.o3, m.o4].map(String).filter(Boolean) };
+      const oferta = ofertaDe(m);
+      if (oferta) dialogo.oferta = oferta;
       avisar("dialogo");
       atiende(a, dialogo.pnj);
     });
+    a.on("prueba", (m) => { for (const f of oyentesPrueba) f(String(m.prueba), String(m.veredicto)); }); // QA in the world
     a.on("fin", (m) => { if (dialogo?.pnj === String(m.pnj)) { dialogo = null; avisar("dialogo"); } if (atendiendo === String(m.pnj)) atiende(a, ""); });
     a.on("rechazado", (m) => { estado.ultimoRechazo = String(m.motivo); avisar("dialogo"); nota(String(m.motivo)); });
   });

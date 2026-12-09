@@ -54,6 +54,11 @@ const FALLOS_TECHO = 2;             // dropping from the same scale twice: do no
 const PASO = 0.85;                  // one step of scale
 const SUBIDA_FALLIDA_MS = 20000;    // dropping within 20 s of a climb: that climb failed; the next waits ×2 (to ×8)
 
+// A desktop on «auto» draws up to the display's own rate, to 120 (a 144 Hz screen gets ~120, a 75 Hz one 75), but dynamic
+// resolution still judges cost against 60 fps: pixels are never given up to chase frames above 60.
+export const ESCRITORIO_AUTO_FPS = 120;
+export const PRESUPUESTO_BASE_FPS = 60;
+
 export type PowerPolicy = ReturnType<typeof createPower>;
 
 export function createPower(caps: Caps, opts: PowerOpts = {}) {
@@ -63,7 +68,7 @@ export function createPower(caps: Caps, opts: PowerOpts = {}) {
   let scale = 1; // dynamic resolution factor, 0.5..1
   let calidad: Calidad = "auto"; // N2: the person's quality choice
   let resolucion = 1; // N2: the person's share of the quality's pixel ratio, 0.25..1
-  let lastDraw = -Infinity;
+  let nextDraw = -Infinity; // the time (ms) of the next draw the cap allows
   let emaCost = 0, draws = 0, skipped = 0;
   // B4: dynamic resolution that does not swing. State of the measuring window and of the hysteresis.
   let muestras: number[] = [], ventanaMs = 0;   // costs of the current window (clean frames only) and its frame time
@@ -83,7 +88,7 @@ export function createPower(caps: Caps, opts: PowerOpts = {}) {
   const cambio = (): true => { cambios++; desdeCambioMs = 0; reiniciarTodo(); paronPendiente = Math.max(paronPendiente, 2); return true; };
 
   const q = () => (calidad === "auto" ? null : CALIDADES[calidad]);
-  const maxFps = () => (battery ? Math.min(userMaxFps || 24, 24) : userMaxFps || q()?.fps || (mobile ? 30 : 60));
+  const maxFps = () => (battery ? Math.min(userMaxFps || 24, 24) : userMaxFps || q()?.fps || (mobile ? 30 : ESCRITORIO_AUTO_FPS));
   const idleFps = () => (battery ? 8 : q()?.quieto ?? (mobile ? 12 : 30));
   const pixelRatioCap = () => (battery ? 1 : q()?.ratio ?? (mobile ? 1.25 : 2));
 
@@ -106,9 +111,16 @@ export function createPower(caps: Caps, opts: PowerOpts = {}) {
     /** Should this display-loop callback draw? Call once per callback with the clock in ms. */
     shouldDraw(now: number, f: Frame): boolean {
       if (f.hidden) { skipped++; return false; }
-      // 1.5 ms tolerance: display callbacks jitter around the ideal interval
-      if (now - lastDraw < 1000 / this.targetFps(f.active) - 1.5) { skipped++; return false; }
-      lastDraw = now; draws++;
+      // A cap is an AVERAGE rate, so it is kept as a deadline that moves by one interval per draw (the remainder of a
+      // late callback is carried), not as «time since the last draw». The old rule (now - lastDraw >= interval)
+      // rounded every frame UP to a whole number of display callbacks: capped at 60 on a 75 Hz display it drew at 37.5
+      // fps (every 2nd callback), at 90 Hz 45, at 144 Hz 48, at 165 Hz 55 (measured in QA round 3, lane B).
+      const interval = 1000 / this.targetFps(f.active);
+      // 1.5 ms tolerance: display callbacks jitter around the ideal time
+      if (now < nextDraw - 1.5) { skipped++; return false; }
+      // the deadline moves one interval; after a stall (or when the interval just got shorter) it restarts from now so there is no burst of catch-up draws
+      nextDraw = now - nextDraw > interval || nextDraw - now > interval ? now + interval : nextDraw + interval;
+      draws++;
       return true;
     },
     /**
@@ -152,7 +164,7 @@ export function createPower(caps: Caps, opts: PowerOpts = {}) {
       const mediana = n >= MIN_MUESTRAS ? [...muestras].sort((a, b) => a - b)[n >> 1] : NaN;
       reiniciarVentana();
       if (!Number.isFinite(mediana)) return false; // too few clean frames to say anything
-      const budget = 1000 / maxFps();
+      const budget = 1000 / Math.min(maxFps(), PRESUPUESTO_BASE_FPS);
       if (mediana > budget * ALTO) { lentas++; holgadas = 0; }
       else if (mediana < budget * BAJO) { holgadas++; lentas = 0; }
       else { lentas = 0; holgadas = 0; }

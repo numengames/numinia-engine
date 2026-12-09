@@ -1,5 +1,5 @@
 // avatar (H10): choose one of the house avatars or drop your own .vrm. Shown to every visitor (unlike H9's panel,
-// builders only): a small floating panel. ux2-barra: no loose «Avatar» button in the corner any more — the panel opens
+// builders only): a house panel (the sheet «Tú»'s size and place, one grid of cards). ux2-barra: no loose «Avatar» button in the corner any more — the panel opens
 // from the returned `abrirSelector()` / `alternarSelector()` (story B puts it inside «Tú»). Picking a house avatar sends
 // avatar.elegir with its index; picking a file is checked right here (packages/server/src/vrm.ts: CC0, <= 10,000
 // triangles — the same rule the house catalogue itself follows) BEFORE it is ever uploaded, then goes up the same
@@ -9,7 +9,7 @@
 // pushed once into the SAME `catalogo.modelos` array the house avatars live in, so avatares.ts needs no new code
 // path for it (R-1: one way to wear a VRM, whoever it belongs to).
 import { comprobarFichero, sha256Hex } from "../../packages/net/src/ficheros.ts";
-import { infoVrm, revisarAvatar } from "../../packages/server/src/vrm.ts";
+import { infoVrm, motivoAvatarPropio, MOTIVO_CC_BY_PROPIO, MOTIVO_CC_BY_PROPIO_EN } from "../../packages/server/src/vrm.ts";
 import type { CatalogoAvatares } from "../../packages/render/src/index.ts";
 import type { AvatarDelMundo } from "./catalogo-avatares.ts";
 import { elegirAvatar } from "../../packages/render/src/avatares-politica.ts";
@@ -30,20 +30,15 @@ export type OpcionesAvatar = {
   billete: () => string | null; // the guest token the page keeps (localStorage numinia.invitado)
 };
 
-import { tx, ligar } from "../../packages/feature/src/idioma.ts";
+import { tx } from "../../packages/feature/src/idioma.ts";
+import { crearDialogo } from "./paneles.ts";
+import type { Dialogo } from "./paneles.ts";
+import { vestirMarco } from "./marco-casa.ts";
+import { icono } from "./iconos.ts";
+import { actual as claveActual, autoresDeCasa, pasoEnRejilla, tarjetasDe } from "./avatar-tarjetas.ts";
+import type { Tarjeta } from "./avatar-tarjetas.ts";
 
-const CSS = `/* // i18n-ok: CSS, not text (a CSS comment: a JS one inside the literal swallowed the first rule) */
-#avatar-panel { position: fixed; top: 46px; right: 10px; z-index: 9; background: rgba(20, 24, 30, .92); color: #eef2f6;
-  border-radius: 10px; padding: 10px; width: 230px; display: none; }
-#avatar-panel.abierto { display: block; }
-#avatar-panel button { display: block; width: 100%; margin: 4px 0; text-align: left; }
-#avatar-estado { font-size: 12px; opacity: .85; margin-top: 6px; min-height: 28px; }
-#avatar-panel { max-height: calc(100vh - 70px); overflow-y: auto; }
-#avatar-panel h3 { font-size: 12px; font-weight: 600; margin: 8px 0 2px; opacity: .85; }
-#avatar-panel .avatar-mundo img { width: 32px; height: 32px; vertical-align: middle; margin-right: 6px; border-radius: 4px; }
-#avatar-panel .avatar-credito { font-size: 11px; line-height: 1.3; margin: 0 0 6px; opacity: .8; }
-#avatar-panel .avatar-credito a { color: inherit; }
-`;
+void import("./avatar-estilo.ts").catch(() => null); // the look (avatar.css) is a side chunk, loaded when the page mounts the chooser; under node there is no CSS and it does not matter
 
 const huella = async (b: Uint8Array): Promise<string> => {
   const sutil = (globalThis.crypto as Crypto | undefined)?.subtle; // only in secure contexts (https, localhost)
@@ -53,11 +48,6 @@ const huella = async (b: Uint8Array): Promise<string> => {
 };
 
 export function montarAvatar(o: OpcionesAvatar) {
-  const estilo = document.createElement("style"); estilo.textContent = CSS; document.head.appendChild(estilo);
-  const panel = document.createElement("div"); panel.id = "avatar-panel"; panel.setAttribute("role", "dialog"); ligar(panel, "aria-label", "Choose avatar", "Elegir avatar");
-  const estado = document.createElement("p"); estado.id = "avatar-estado"; estado.setAttribute("role", "status"); estado.setAttribute("aria-live", "polite");
-  const decir = (t: string) => { estado.textContent = t; };
-
   const casas = o.catalogo?.modelos ?? [];
   const nCasa = casas.length; // ux2-gente: the house models only (uploads are pushed after them); avatares.ts's default counts these
   const subidos = new Map<string, number>(); // "sha.ext" -> index pushed into casas (shared with avatares.ts)
@@ -70,59 +60,74 @@ export function montarAvatar(o: OpcionesAvatar) {
     return i;
   }
 
-  for (const [i, m] of casas.entries()) {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = m.nombre;
-    b.addEventListener("click", () => {
-      const r = o.session.features.send("avatar", "elegir", { tipo: "casa", modelo: i, sha: "", ext: "" });
-      decir(r.ok ? tx(`Avatar: ${m.nombre}.`, `Avatar: ${m.nombre}.`) : tx(`Could not: ${r.why}`, `No se pudo: ${r.why}`));
-    });
-    panel.appendChild(b);
-  }
+  // ---------- the chooser: a house panel the size and place of «Tú», built the first time it opens ----------
+  type Tipo = "info" | "ok" | "error";
+  let dlg: Dialogo | null = null;
+  let estado: HTMLElement | null = null;
+  let ultima: string | null = null; // what you picked in this opening, shown at once (the server's answer reaches state a moment later)
+  const botones = new Map<string, HTMLButtonElement>();
+  let subirBtn: HTMLButtonElement | null = null, subirLinea: HTMLElement | null = null, entrada: HTMLInputElement | null = null;
+  const AYUDA_SUBIR = (): string => tx("CC0 · at most 10,000 triangles", "CC0 · como mucho 10.000 triángulos");
+  const MENSAJE_VACIO = (): string => tx("Pick one, or upload your own .vrm.", "Elige uno o sube tu propio .vrm.");
+  /** One line (up to three when it is long) under the grid, always in sight: reading, uploading, «not valid»… */
+  const decir = (t: string, tipo: Tipo = "info"): void => { if (!estado) return; estado.textContent = t; estado.title = t; estado.dataset.tipo = tipo; };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", texto = ""): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto) e.textContent = texto; return e; };
+  // innerHTML below only ever receives icono()'s output (a fixed table of house SVGs)
+  const conIcono = (e: HTMLElement, nombre: string, px: number): void => { e.innerHTML = icono(nombre, px); };
 
-  // E3: the avatars this world brings, with the credit its licence asks for right under each (CC BY: author and what was changed).
-  // Choosing one is the same choice as an upload (avatar.elegir tipo «subido», the file is already on this server): no new intent,
-  // nothing new in the shared state, and another world's picker never lists them (only this server's /status does).
-  if (delMundo.size) {
-    const t = document.createElement("h3"); ligar(t, "textContent", "From this world", "De este mundo"); panel.appendChild(t);
-    for (const a of delMundo.values()) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "avatar-mundo";
-      if (a.miniatura) { const im = document.createElement("img"); im.src = a.miniatura; im.alt = ""; im.loading = "lazy"; b.appendChild(im); }
-      b.append(a.nombre);
-      b.addEventListener("click", () => {
-        indiceDe(a.sha256, "vrm");
-        const r = o.session.features.send("avatar", "elegir", { tipo: "subido", modelo: 0, sha: a.sha256, ext: "vrm" });
-        decir(r.ok ? tx(`Avatar: ${a.nombre}.`, `Avatar: ${a.nombre}.`) : tx(`Could not: ${r.why}`, `No se pudo: ${r.why}`));
-      });
-      const c = document.createElement("p"); c.className = "avatar-credito";
-      const lic = a.licencia === "CC0" ? "CC0" : "CC BY 4.0";
-      c.append(a.credito ? `${a.credito} · ` : "");
-      if (a.creditoUrl) { const l = document.createElement("a"); l.href = a.creditoUrl; l.target = "_blank"; l.rel = "noopener noreferrer"; l.textContent = lic; c.appendChild(l); } else c.append(lic);
-      panel.append(b, c);
+  /** Which card is worn now: what you just picked, else your recorded choice (or the per-entity default). */
+  function claveActualDeMi(): string | null {
+    if (ultima) return ultima;
+    const v = o.session.features.stateOf("avatar").get(String(o.session.entity)) as Eleccion | undefined;
+    return claveActual(v, nCasa, (n) => elegirAvatar(Math.max(0, o.session.entity), n));
+  }
+  function refrescar(): void {
+    const k = claveActualDeMi();
+    for (const [clave, b] of botones) b.setAttribute("aria-pressed", String(clave === k));
+    if (subirBtn) {
+      const propio = !!k && k.startsWith("subido:") && !botones.has(k); // an upload of yours that is on no card
+      subirBtn.setAttribute("aria-pressed", String(propio));
+      if (subirLinea) subirLinea.textContent = propio ? tx("You wear your own .vrm", "Llevas tu propio .vrm") : AYUDA_SUBIR();
     }
   }
+  function elegir(t: Tarjeta): void {
+    if (t.elegir.tipo === "subido") indiceDe(t.elegir.sha, "vrm");
+    const msg = t.elegir.tipo === "casa" ? { tipo: "casa", modelo: t.elegir.modelo, sha: "", ext: "" } : { tipo: "subido", modelo: 0, sha: t.elegir.sha, ext: "vrm" };
+    const r = o.session.features.send("avatar", "elegir", msg);
+    if (r.ok) { ultima = t.clave; refrescar(); decir(tx(`Avatar: ${t.nombre}.`, `Avatar: ${t.nombre}.`), "ok"); } else decir(tx(`Could not: ${r.why}`, `No se pudo: ${r.why}`), "error");
+  }
 
-  const entrada = document.createElement("input");
-  entrada.type = "file"; entrada.accept = ".vrm"; entrada.hidden = true;
-  const subirBtn = document.createElement("button"); subirBtn.type = "button"; ligar(subirBtn, "textContent", "Upload your .vrm…", "Subir tu .vrm…");
-  ligar(subirBtn, "title", "CC0 (yours or royalty-free) and at most 10,000 triangles.", "CC0 (de ti o libre de derechos) y como mucho 10.000 triángulos.");
-  subirBtn.addEventListener("click", () => entrada.click());
-  entrada.addEventListener("change", () => {
-    const file = entrada.files?.[0]; entrada.value = "";
-    if (file) void subirVrm(file);
-  });
+  function tarjeta(t: Tarjeta): HTMLElement {
+    const li = el("li"), b = el("button", "av-tarjeta"); b.type = "button"; b.dataset.clave = t.clave; b.setAttribute("aria-pressed", "false");
+    const foto = el("span", "av-foto"); foto.setAttribute("aria-hidden", "true");
+    const silueta = (): void => { foto.classList.add("sin-foto"); conIcono(foto, "user", 40); };
+    // not lazy: the panel is built the first time it opens, and a lazy image inside a dialog that has just opened waits to be «seen»
+    if (t.miniatura) { const im = el("img"); im.alt = ""; im.decoding = "async"; im.addEventListener("error", () => { im.remove(); silueta(); }, { once: true }); im.src = t.miniatura; foto.appendChild(im); } else silueta();
+    const marca = el("span", "av-marca"); marca.setAttribute("aria-hidden", "true"); conIcono(marca, "check", 14);
+    b.append(foto, marca, el("span", "av-nombre", t.nombre), el("span", "av-lic", t.licencia));
+    b.setAttribute("aria-label", `${t.nombre}, ${t.licencia}`);
+    b.title = [t.nombre, t.licencia, t.credito].filter(Boolean).join(" · ");
+    b.addEventListener("click", () => elegir(t));
+    botones.set(t.clave, b); li.appendChild(b);
+    return li;
+  }
+  function seccion(titulo: string, ...hijos: HTMLElement[]): HTMLElement { const s = el("section", "av-seccion"); s.append(el("h3", "av-titulo", titulo), ...hijos); return s; }
+  const rejilla = (...lis: HTMLElement[]): HTMLElement => { const ul = el("ul", "av-rejilla"); ul.append(...lis); return ul; };
 
   async function subirVrm(file: File): Promise<void> {
     const billete = o.billete();
-    if (!billete) return decir(tx("I don't know who you are yet: wait a second and try again.", "Aún no sé quién eres: espera un segundo y vuelve a probar."));
+    if (!billete) return decir(tx("I don't know who you are yet: wait a second and try again.", "Aún no sé quién eres: espera un segundo y vuelve a probar."), "error");
     decir(tx(`Reading "${file.name}"…`, `Leyendo «${file.name}»…`));
     const bytes = new Uint8Array(await file.arrayBuffer());
     const valido = comprobarFichero("vrm", bytes);
-    if (!valido.ok) return decir(tx(`Not valid: ${valido.issues[0]?.message ?? "broken file"}.`, `No vale: ${valido.issues[0]?.message ?? "fichero roto"}.`));
+    if (!valido.ok) return decir(tx(`Not valid: ${valido.issues[0]?.message ?? "broken file"}.`, `No vale: ${valido.issues[0]?.message ?? "fichero roto"}.`), "error");
     const info = infoVrm(bytes);
-    if (!info.ok) return decir(tx(`Not a VRM: ${info.issues[0]?.message ?? "broken file"}.`, `No es un VRM: ${info.issues[0]?.message ?? "fichero roto"}.`));
-    const problemas = revisarAvatar(info.value);
-    if (problemas.length) return decir(problemas[0].message);
+    if (!info.ok) return decir(tx(`Not a VRM: ${info.issues[0]?.message ?? "broken file"}.`, `No es un VRM: ${info.issues[0]?.message ?? "fichero roto"}.`), "error");
     const sha = await huella(bytes), url = `${o.origen}/a/${sha}.vrm`;
+    // AVL3: the very judgement the server makes when you pick it (motivoAvatarPropio), said now, before anything is uploaded:
+    // a CC BY file passes only if this world lists it (entorno/avatares.json); a loose one has to be CC0.
+    const motivo = motivoAvatarPropio(info, delMundo.has(`${sha}.vrm`));
+    if (motivo) return decir(motivo === MOTIVO_CC_BY_PROPIO ? tx(MOTIVO_CC_BY_PROPIO_EN, MOTIVO_CC_BY_PROPIO) : motivo, "error");
     decir(tx("Checking whether it is already on the server…", "Comprobando si ya está en el servidor…"));
     const ya = await fetch(url, { method: "HEAD", cache: "no-store" }).then((r) => r.status === 200, () => false);
     if (!ya) {
@@ -130,27 +135,103 @@ export function montarAvatar(o: OpcionesAvatar) {
       const r = await fetch(url, { method: "PUT", headers: { authorization: `Bearer ${billete}`, "content-type": "model/gltf-binary" }, body: bytes });
       if (r.status !== 200 && r.status !== 201) {
         let m = ""; try { m = String((await r.json()).error ?? ""); } catch { /* not JSON */ }
-        return decir(tx(`Could not upload: ${m || `the server said ${r.status}`}.`, `No se pudo subir: ${m || `el servidor dijo ${r.status}`}.`));
+        return decir(tx(`Could not upload: ${m || `the server said ${r.status}`}.`, `No se pudo subir: ${m || `el servidor dijo ${r.status}`}.`), "error");
       }
     }
     indiceDe(sha, "vrm"); // avatares.ts draws it from the same catalogue the house avatars are in
     const r = o.session.features.send("avatar", "elegir", { tipo: "subido", modelo: 0, sha, ext: "vrm" });
-    decir(r.ok ? tx(`Avatar: your .vrm (${info.value.triangulos} triangles).`, `Avatar: tu .vrm (${info.value.triangulos} triángulos).`) : tx(`Could not: ${r.why}`, `No se pudo: ${r.why}`));
+    if (r.ok) { ultima = `subido:${sha}`; refrescar(); decir(tx(`Avatar: your .vrm (${info.value.triangulos} triangles).`, `Avatar: tu .vrm (${info.value.triangulos} triángulos).`), "ok"); }
+    else decir(tx(`Could not: ${r.why}`, `No se pudo: ${r.why}`), "error");
   }
-  panel.append(subirBtn, entrada, estado);
 
-  panel.addEventListener("pointerdown", (e) => e.stopPropagation()); // not a joystick touch
-  document.body.append(panel);
+  /** The arrows (and Home/End) move across the cards; Enter or Space picks, as on any button. Past the end of a grid they go to the next one. */
+  function teclado(e: KeyboardEvent, cuerpo: HTMLElement): void {
+    const b = (e.target as HTMLElement | null)?.closest?.("button.av-tarjeta") as HTMLButtonElement | null;
+    if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
+    const grids = [...cuerpo.querySelectorAll("ul.av-rejilla")] as HTMLElement[], g = b.closest("ul") as HTMLElement, gi = grids.indexOf(g);
+    const lista = [...g.querySelectorAll("button.av-tarjeta")] as HTMLButtonElement[], i = lista.indexOf(b);
+    const fila0 = lista[0].offsetTop, columnas = Math.max(1, lista.filter((x) => x.offsetTop === fila0).length);
+    const j = pasoEnRejilla(e.key, i, lista.length, columnas);
+    if (j === null) return;
+    e.preventDefault();
+    let destino: HTMLButtonElement | undefined = lista[j];
+    if (j === i) { // already at the edge: the next (or previous) grid
+      const abajo = e.key === "ArrowDown" || e.key === "ArrowRight", otra = grids[gi + (abajo ? 1 : -1)];
+      if (otra) { const l = [...otra.querySelectorAll("button.av-tarjeta")] as HTMLButtonElement[]; destino = abajo ? l[0] : l[l.length - 1]; }
+    }
+    destino?.focus();
+  }
+
+  function construir(): Dialogo {
+    if (dlg) return dlg;
+    const abridor = document.createElement("button"); abridor.type = "button"; // crearDialogo wants the button that opens it: here it is whoever calls abrir()
+    // No key of its own (you reach it from «Cambiar avatar», not from a letter), so there is no keymap action to name: `tecla` is a code no key sends.
+    const opciones = { id: "avatar-panel", titulo: () => tx("Choose your avatar", "Elige tu avatar"), tecla: "SinTecla", boton: abridor, alAbrir: () => { ultima = null; refrescar(); (botones.get(claveActualDeMi() ?? "") ?? d.dialog.querySelector("button.av-tarjeta") as HTMLElement | null)?.focus(); } };
+    const d: Dialogo = crearDialogo(opciones);
+    d.dialog.classList.add("avatar-selector");
+    vestirMarco(d.dialog, { pieza: "ficha" }); // the sheet's box: 448 × 592, the same place, so choosing feels like turning a page of «Tú»
+    const volver = el("button", "av-volver"); volver.type = "button"; conIcono(volver, "arrow-u-up-left", 18); volver.append(el("span", "", tx("Back to You", "Volver a Tú")));
+    volver.addEventListener("click", () => {
+      const ficha = (globalThis as { __numinia?: { ficha?: { abrir(pestana?: string): void } } }).__numinia?.ficha;
+      if (ficha) d.dialog.addEventListener("close", () => ficha.abrir("personaje"), { once: true }); // after the close has handed focus back
+      d.cerrar();
+    });
+    const barra = el("div", "av-barra"); barra.append(volver);
+
+    const tarjetas = tarjetasDe(casas, nCasa, [...delMundo.values()]);
+    const deCasa = tarjetas.filter((t) => t.seccion === "casa"), deMundo = tarjetas.filter((t) => t.seccion === "mundo");
+    const scroll = el("div", "av-scroll");
+    if (deCasa.length) {
+      const autores = autoresDeCasa(deCasa);
+      scroll.appendChild(seccion(tx("From the house", "De la casa"), rejilla(...deCasa.map(tarjeta)), el("p", "av-credito", tx(`All CC0${autores.length ? `, by ${autores.join(" and ")}` : ""}.`, `Todos CC0${autores.length ? `, de ${autores.join(" y ")}` : ""}.`))));
+    }
+    // E3: the avatars this world brings, with the credit its licence asks for (CC BY: author and what was changed) right under the grid.
+    // Choosing one is the same choice as an upload (avatar.elegir tipo «subido», the file is already on this server): no new intent,
+    // nothing new in the shared state, and another world's picker never lists them (only this server's /status does).
+    if (deMundo.length) {
+      const creditos = el("ul", "av-creditos");
+      for (const t of deMundo) {
+        const li = el("li"); li.append(el("strong", "", `${t.nombre}: `), t.credito ? `${t.credito} · ` : "");
+        if (t.creditoUrl) { const l = el("a", "", t.licencia); l.href = t.creditoUrl; l.target = "_blank"; l.rel = "noopener noreferrer"; li.appendChild(l); } else li.append(t.licencia);
+        creditos.appendChild(li);
+      }
+      scroll.appendChild(seccion(tx("From this world", "De este mundo"), rejilla(...deMundo.map(tarjeta)), creditos));
+    }
+    // your own file: ONE card pinned under the grid (always in sight, never scrolled away), with the rule it has to follow written on it
+    entrada = el("input"); entrada.type = "file"; entrada.accept = ".vrm"; entrada.hidden = true;
+    subirBtn = el("button", "av-subir"); subirBtn.type = "button"; subirBtn.setAttribute("aria-pressed", "false");
+    const ic = el("span", "av-subir-ic"); ic.setAttribute("aria-hidden", "true"); conIcono(ic, "upload-simple", 24);
+    const marca = el("span", "av-marca"); marca.setAttribute("aria-hidden", "true"); conIcono(marca, "check", 14);
+    subirLinea = el("span", "av-subir-ayuda", AYUDA_SUBIR());
+    const texto = el("span", "av-subir-texto"); texto.append(el("span", "av-nombre", tx("Upload your .vrm", "Subir tu .vrm")), subirLinea);
+    subirBtn.append(ic, texto, marca);
+    subirBtn.title = tx("CC0 (yours or royalty-free) and at most 10,000 triangles. It is checked here before it goes up.", "CC0 (tuyo o libre de derechos) y como mucho 10.000 triángulos. Se comprueba aquí antes de subirlo.");
+    // AVL3: said before the file picker opens (the button is described by it): your own avatar is CC0; CC BY only if the world lists it.
+    const aviso = el("p", "av-credito"); aviso.id = "avatar-aviso-licencia";
+    aviso.textContent = tx("Your own avatar has to be CC0. A CC BY one only works if this world lists it.", "Tu avatar propio tiene que ser CC0. Uno CC BY solo vale si este mundo lo lista.");
+    subirBtn.setAttribute("aria-describedby", aviso.id);
+    subirBtn.addEventListener("click", () => entrada!.click());
+    entrada.addEventListener("change", () => { const file = entrada!.files?.[0]; entrada!.value = ""; if (file) void subirVrm(file); });
+    scroll.addEventListener("keydown", (e) => teclado(e, scroll));
+
+    estado = el("p", "av-estado"); estado.id = "avatar-estado"; estado.setAttribute("role", "status"); estado.setAttribute("aria-live", "polite");
+    decir(MENSAJE_VACIO());
+    d.cuerpo.replaceChildren(barra, scroll, subirBtn, aviso, entrada, estado);
+    refrescar();
+    dlg = d;
+    return d;
+  }
 
   return {
     /** ux2-barra: the avatar chooser opens from whoever calls this (story B: inside «Tú»); no loose corner button. */
-    abrirSelector(): void { panel.classList.add("abierto"); },
-    cerrarSelector(): void { panel.classList.remove("abierto"); },
-    alternarSelector(): boolean { return panel.classList.toggle("abierto"); },
-    selectorAbierto: (): boolean => panel.classList.contains("abierto"),
-    panel,
-    /** Opens the chooser (the «Cambiar avatar» button of «Tú», ficha.ts): the same panel as abrirSelector, plus focus. */
-    abrir(): void { panel.classList.add("abierto"); (panel.querySelector("button") as HTMLButtonElement | null)?.focus(); },
+    abrirSelector(): void { construir().abrir(); },
+    cerrarSelector(): void { dlg?.cerrar(); },
+    alternarSelector(): boolean { const d = construir(); d.alternar(); return d.abierto; },
+    selectorAbierto: (): boolean => !!dlg?.abierto,
+    /** The chooser's <dialog> (built on first use). */
+    get panel(): HTMLDialogElement { return construir().dialog; },
+    /** Opens the chooser (the «Cambiar avatar» button of «Tú», ficha.ts): the same panel as abrirSelector, focus on the card you wear. */
+    abrir(): void { construir().abrir(); },
     /** packages/render/src/avatares.ts `eleccion`: turn this entity's avatar.state into a model index in
      * `o.catalogo.modelos` (the same array avatares.ts reads), or undefined to keep the old per-entity default. */
     eleccion(clave: number | "yo"): number | undefined {

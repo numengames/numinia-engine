@@ -9,9 +9,10 @@
 // Usage (tools/auto.sh e2e runs it): BASE=http://127.0.0.1:5174/?webgl2&server=ws://127.0.0.1:8792 node tools/e2e-piernas/teletransporte.mjs
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, globSync } from "node:fs";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? globSync("/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell").sort().at(-1) ?? "";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
@@ -25,7 +26,9 @@ const open = async (ctx, url = BASE) => {
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.addInitScript((v) => { try { localStorage.setItem("numinia.novedades.version", v); } catch { /* */ } }, VERSION); // «Novedades» would cover the top bar on a phone
   await p.goto(url);
-  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && !!globalThis.__numinia.session.who && globalThis.__numinia.viajar.estado.recibido, null, { timeout: 60000 });
+  // the loading screen (#carga) catches every tap until the whole world is in; once it fades it turns pointer-events off and is then hidden.
+  // Wait for that, or the phone's first tap lands on it (this is the page's own loading screen: `__numinia.carga` is the fighting charge, not it)
+  await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0 && !!globalThis.__numinia.session.who && globalThis.__numinia.viajar.estado.recibido && (() => { const c = document.getElementById("carga"); return !c || c.hidden || getComputedStyle(c).display === "none" || getComputedStyle(c).pointerEvents === "none"; })(), null, { timeout: 60000 });
   return p;
 };
 const checks = {};

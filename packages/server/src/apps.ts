@@ -21,6 +21,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { explicarJson } from "../../core/src/index.ts";
 import type { Issue } from "../../core/src/index.ts";
 import { SOUNDS } from "../../feature/src/index.ts";
 import { comprobarFichero, TIPOS, topeBytes } from "../../net/src/ficheros.ts";
@@ -296,7 +297,8 @@ export function leerApp(carpeta: string, id: string): LecturaApp {
   if (!st.isFile()) return raiz(APP_FICHERO, "app.json tiene que ser un fichero normal (no un enlace ni una carpeta)");
   if (st.size > APP_JSON_MAX) return raiz(APP_FICHERO, `pesa ${st.size} bytes: el tope es ${APP_JSON_MAX} (limits.json app_json_max_kb)`);
   let crudo: unknown;
-  try { crudo = JSON.parse(readFileSync(rutaJson, "utf8")); } catch (e) { return raiz(APP_FICHERO, `no es JSON válido: ${(e as Error).message}`); }
+  const texto = readFileSync(rutaJson, "utf8");
+  try { crudo = JSON.parse(texto); } catch (e) { return raiz(APP_FICHERO, `no es JSON válido: ${explicarJson(texto, e)}`); }
   const v = validarApp(crudo, id);
   if (!v.ok) return falla(v.issues);
   const app = v.app, is: Issue[] = [], avisos: string[] = [];

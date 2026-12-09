@@ -1,0 +1,249 @@
+/* The traveller's book (key J): the quest book of the plaza in the look of the house book — a fixed box of 1024 × 608 holding an open
+   book: a dark cover that shows a few px around, a stack of leaves, two pages of paper with the fold of the spine between them, and
+   bookmark ribbons coming out of the right edge (one colour per section; they lean out on hover and focus). Loaded lazily with the
+   book (libro-estilo.ts). Only the inside is painted here: the frame (corners, fan, Esc + X) belongs to the frame lane.
+   Colours are the closed house palette: the dark ones come from tema.css (--n-*), the paper ones (Diurno) are named here once.
+   Every class starts with lb- so nothing here touches another panel. No shadows in Nocturno: a step of surface and a hairline. */
+/* The faces (Alegreya, Alegreya SC) are declared once, in fuentes.ts (ponerFuentesLibro). */
+
+#libro.lb-caja {
+  --lb-papel: #F9EBDC; --lb-papel-2: #FDF6EE; --lb-papel-linea: #E2D3C2; --lb-tinta: #14110F; --lb-tinta-2: #4A423B; --lb-tinta-3: #6E6259;
+  --lb-turquesa-claro: #016E7D; --lb-ambar-claro: #7A5100; --lb-grana-claro: #B02330; --lb-exito-claro: #1F6B5F; --lb-interactivo: #017C8D;
+  --lb-hoja-canto: color-mix(in srgb, var(--lb-papel-linea) 70%, var(--lb-tinta)); --lb-pliegue: rgba(20, 17, 15, .3);
+  --lb-sans: "Geist", system-ui, sans-serif; --lb-mono: "Geist Mono", ui-monospace, monospace; --lb-libro: "Alegreya", Georgia, serif; --lb-capitular: "Alegreya SC", Georgia, serif;
+  --lb-grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+/* the box: always the same size, centred; a smaller screen shrinks it, a section never does */
+html:not([data-aparato^="movil"]) body #libro.lb-caja {
+  position: fixed !important; left: 50% !important; top: calc(50% - 32px) !important; right: auto !important; bottom: auto !important; transform: translate(-50%, -50%) !important;
+  width: min(1024px, calc(100vw - 16px)) !important; height: min(608px, calc(100dvh - 16px)) !important; max-height: none !important; max-width: none !important;
+  box-sizing: border-box; padding: 0 !important; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden !important;
+}
+#libro.lb-caja[hidden] { display: none !important; }
+#libro.lb-caja .cabeza { margin: 0; padding: 4px 8px 4px 24px; min-height: 56px; border-bottom: 1px solid var(--n-linea); box-sizing: border-box; }
+#libro.lb-caja .cabeza h2 { font-family: var(--lb-capitular); font-weight: 500; font-size: 22px !important; letter-spacing: .02em; white-space: nowrap; }
+#libro.lb-caja .cabeza .lb-migas { flex: 1; min-width: 0; margin-left: 12px; font: 400 13px var(--lb-sans); color: var(--n-texto2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#libro.lb-caja .cuerpo.lb-libro { position: relative; min-height: 0; overflow: hidden; padding: 16px 92px 18px 16px; }
+.lb-hojas { position: relative; height: 100%; min-height: 0; isolation: isolate; }
+.lb-area { position: relative; z-index: 3; height: 100%; min-width: 0; min-height: 0; display: grid; }
+.lb-area > * { min-height: 0; }
+
+/* the drawing of the book: cover, edge of the leaves, two sheets, fold, page numbers. All aria-hidden, all CSS (no image, no script). */
+.lb-tapa { position: absolute; inset: -9px -9px -11px; z-index: 0; border: 1px solid var(--n-linea); border-radius: 8px; background: var(--n-sup); pointer-events: none; }
+.lb-tapa::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--mc-laton-suave, rgba(239, 165, 23, .22)); border-radius: 5px; }
+.lb-papel-fondo { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* the leaves: five hairlines, stepped down and out on both sides and the foot (zero blur: it is drawn paper, not a shadow of elevation) */
+.lb-pila { position: absolute; inset: 0; border-radius: 6px;
+  box-shadow: -1px 1px 0 var(--lb-papel-2), 1px 1px 0 var(--lb-papel-2), -2px 2px 0 var(--lb-hoja-canto), 2px 2px 0 var(--lb-hoja-canto), -3px 3px 0 var(--lb-papel), 3px 3px 0 var(--lb-papel),
+    -4px 4px 0 var(--lb-hoja-canto), 4px 4px 0 var(--lb-hoja-canto), -5px 5px 0 var(--lb-papel-linea), 5px 5px 0 var(--lb-papel-linea); }
+.lb-hoja { position: absolute; top: 0; bottom: 0; width: 50%; background: var(--lb-grano), linear-gradient(90deg, var(--lb-papel-2), var(--lb-papel) 60%); }
+.lb-hoja-izq { left: 0; border-radius: 6px 0 0 6px; }
+.lb-hoja-der { right: 0; border-radius: 0 6px 6px 0; background: var(--lb-grano), linear-gradient(270deg, var(--lb-papel-2), var(--lb-papel) 60%); }
+.lb-hoja::before { content: ""; position: absolute; inset: 10px; border: 1px solid color-mix(in srgb, var(--lb-papel-linea) 70%, transparent); border-radius: 3px; }
+/* the fold: the one shadow the book keeps — it is the paper bending into the spine */
+.lb-lomo { position: absolute; top: 0; bottom: 0; left: 50%; width: 76px; transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(20, 17, 15, 0) 0, rgba(20, 17, 15, .05) 26%, rgba(20, 17, 15, .14) 44%, rgba(20, 17, 15, .26) 49.4%, var(--lb-pliegue) 50%, rgba(20, 17, 15, .2) 50.6%, rgba(20, 17, 15, .1) 56%, rgba(20, 17, 15, .04) 74%, rgba(20, 17, 15, 0) 100%); }
+.lb-folio { position: absolute; bottom: 14px; transform: translateX(-50%); font: italic 400 13px/1 var(--lb-libro); color: var(--lb-tinta-3); letter-spacing: .04em; }
+.lb-folio-izq { left: 25%; } .lb-folio-der { left: 75%; }
+
+/* the bookmarks: ribbons that come out of the right edge of the pages. Each lives in an 82 px box mostly tucked under the paper:
+   at rest 66 px show, on hover or focus 72, the chosen one 80 and above the paper, one piece with it. The colour of each is chosen here, once. */
+.lb-riel { position: absolute; left: 100%; top: 26px; display: flex; flex-direction: column; gap: 4px; }
+.lb-sep { --cinta: var(--n-turquesa); --fuera: 16px; }
+.lb-sep[data-sec="aventuras"] { --cinta: var(--n-ambar); }
+.lb-sep[data-sec="saber"] { --cinta: var(--n-turquesa); }
+.lb-sep[data-sec="mapa"] { --cinta: var(--n-verdemar); }
+.lb-sep[data-sec="codice"] { --cinta: var(--n-grana); }
+.lb-sep[data-sec="insignias"] { --cinta: var(--n-hecho); }
+#libro.lb-caja .lb-sep { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; width: 82px; height: 60px; margin: 0;
+  background: color-mix(in srgb, var(--cinta) 20%, var(--n-elev)) !important; border: 1px solid color-mix(in srgb, var(--cinta) 30%, var(--n-linea)) !important; border-left: 0 !important; border-right: 3px solid color-mix(in srgb, var(--cinta) 55%, transparent) !important;
+  border-radius: 0 6px 6px 0 !important; color: var(--n-texto2) !important; cursor: pointer; transform: translateX(calc(var(--fuera) * -1)); transition: transform .16s ease-out, background-color .16s, border-color .16s, color .16s; }
+/* the phone profile (movil.css) pads every button of the book with !important: the ribbons win it with a longer selector */
+html body #libro.lb-caja .lb-sep { padding: 0 2px 0 var(--fuera) !important; }
+.lb-sep .lb-cinta-ic { display: inline-flex; line-height: 0; }
+.lb-sep .lb-nombre { font: 500 11px/1.1 var(--lb-sans); letter-spacing: 0; text-align: center; max-width: 100%; }
+.lb-sep kbd { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 4px; border: 1px solid var(--n-linea); border-radius: 6px; font: 500 10px/1 var(--lb-mono); color: var(--n-texto2); background: var(--n-sup); }
+#libro.lb-caja .lb-sep:hover, #libro.lb-caja .lb-sep:focus-visible { --fuera: 10px; color: var(--n-texto) !important; background: color-mix(in srgb, var(--cinta) 34%, var(--n-elev)) !important; border-right: 4px solid var(--cinta) !important; border-color: color-mix(in srgb, var(--cinta) 60%, var(--n-linea)) !important; border-left: 0 !important; }
+#libro.lb-caja .lb-sep:focus-visible { z-index: 4; outline: none !important; } /* the ring is drawn inside the visible part (below), not around the tucked box */
+.lb-sep:focus-visible::after { content: ""; position: absolute; inset: 3px 3px 3px calc(var(--fuera) + 3px); border: 2px solid var(--n-turquesa); border-radius: 4px; pointer-events: none; }
+#libro.lb-caja .lb-sep[aria-selected="true"] { --fuera: 2px; z-index: 4; background: var(--lb-papel) var(--lb-grano) !important; color: var(--lb-tinta) !important; border: 1px solid var(--lb-papel-linea) !important; border-left: 0 !important; border-right: 4px solid var(--cinta) !important; }
+.lb-sep[aria-selected="true"] kbd { background: var(--lb-papel-2); border-color: var(--lb-papel-linea); color: var(--lb-tinta-2); }
+.lb-sep:active { transform: translateX(calc(var(--fuera) * -1 + 2px)); }
+
+/* two pages: the list (choose) on the left, what you read on the right; both are text on the paper of the book */
+.lb-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; min-height: 0; height: 100%; }
+.lb-desliza { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--lb-papel-linea) transparent; min-height: 0; }
+.lb-izq { padding: 28px 12px 12px 36px; margin-bottom: 38px; }
+.lb-der { position: relative; min-height: 0; display: grid; overflow: hidden; }
+.lb-papel { background: none; color: var(--lb-tinta); }
+.lb-pag { position: relative; padding: 28px 36px 40px 40px; margin-bottom: 38px; scrollbar-color: var(--lb-papel-linea) transparent; font-family: var(--lb-sans); }
+#libro.lb-caja .lb-btn.lb-volver { display: none; margin-bottom: 8px; }
+.lb-av .lb-pag { padding-bottom: 72px; } /* room for the reader's bar */
+.lb-capitular { font-family: var(--lb-capitular); font-weight: 500; letter-spacing: .02em; }
+
+/* the left page is paper too: its glass list was written for a dark ground, so the tokens it reads are re-pointed to ink on paper
+   (the Map section keeps its dark panel: its own file paints it) */
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) {
+  --n-texto: var(--lb-tinta); --n-texto2: var(--lb-tinta-2); --n-linea: var(--lb-papel-linea); --n-verdemar: var(--lb-exito-claro); --n-turquesa: var(--lb-interactivo);
+  --n-elev: var(--lb-papel-2); --n-sup: var(--lb-papel-2); --n-ambar: var(--lb-ambar-claro); --n-hecho: var(--lb-exito-claro);
+  --lb-elevada: var(--lb-papel-2); --lb-sup: var(--lb-papel-2); --lb-texto3: var(--lb-tinta-3); color: var(--lb-tinta);
+}
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) :is(.lb-fila small, .lb-in-cuenta span, .lb-in-cel.off, .lb-med.off) { color: var(--lb-tinta-3); }
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-fila:hover, #libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-in-cel:hover { background: rgba(20, 17, 15, .05) !important; }
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-fila[aria-current="true"], #libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-in-cel[aria-current="true"] { background: rgba(20, 17, 15, .06) !important; }
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-med.off .f { fill: rgba(20, 17, 15, .05); }
+#libro.lb-caja .lb-izq:not(.lb-mapa-izq) .lb-fantasma:hover { border-color: var(--lb-turquesa-claro) !important; color: var(--lb-turquesa-claro) !important; }
+
+/* small repeated pieces */
+.lb-etiqueta { font: 500 11px/1.2 var(--lb-mono); letter-spacing: .15em; text-transform: uppercase; color: var(--n-verdemar); }
+.lb-papel .lb-etiqueta, .lb-der .lb-etiqueta, #libro .lb-etiqueta.lb-etiqueta-ok { color: var(--lb-exito-claro); }
+.lb-mono { font-family: var(--lb-mono); font-size: 12px; }
+.lb-grupo { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px !important; font-size: inherit; }
+.lb-grupo:first-child { margin-top: 0 !important; }
+.lb-grupo::after { content: ""; flex: 1; height: 1px; background: var(--n-linea); }
+.lb-papel .lb-grupo::after { background: var(--lb-papel-linea); }
+.lb-filete { display: flex; align-items: center; justify-content: center; gap: 24px; height: 16px; margin: 12px 0 16px; color: var(--lb-tinta-3); border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236E6259' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.5 13.6 4.75v6.5L8 14.5 2.4 11.25v-6.5Z'/%3E%3Ccircle cx='8' cy='5.2' r='1' fill='%236E6259'/%3E%3Ccircle cx='5.6' cy='9.6' r='1' fill='%236E6259'/%3E%3Ccircle cx='10.4' cy='9.6' r='1' fill='%236E6259'/%3E%3C/svg%3E") center / 16px 16px no-repeat; }
+.lb-filete::before, .lb-filete::after { content: ""; flex: 0 1 96px; height: 1px; }
+.lb-filete::before { background: linear-gradient(90deg, transparent, currentColor); }
+.lb-filete::after { background: linear-gradient(90deg, currentColor, transparent); }
+.lb-medidor { height: 4px; border-radius: 2px; background: var(--n-linea); overflow: hidden; }
+.lb-medidor i { display: block; height: 100%; background: var(--n-verdemar); border-radius: 2px; }
+.lb-medidor-ambar i { background: var(--n-ambar); }
+.lb-ic { display: inline-flex; flex: none; }
+.lb-vacio { display: grid; place-items: center; align-content: center; gap: 8px; min-height: 240px; text-align: center; color: var(--n-texto2); padding: 24px; }
+.lb-papel .lb-vacio { color: var(--lb-tinta-2); }
+.lb-vacio-icono { color: var(--n-ambar); } .lb-papel .lb-vacio-icono { color: var(--lb-ambar-claro); }
+.lb-vacio-t { margin: 0; font: 600 16px var(--lb-sans); } .lb-vacio-s { margin: 0; font-size: 14px; color: var(--n-texto2); }
+.lb-seccion-saber .lb-vacio, .lb-seccion-mapa .lb-vacio, .lb-seccion-codice .lb-vacio { min-height: 100%; }
+.lb-vacio-lista { margin: 8px 0; font-size: 14px; color: var(--n-texto2); }
+
+/* buttons of the book: 44 px, one primary per page; the paper ones darken instead of glowing */
+#libro.lb-caja .lb-btn { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border-radius: 6px !important; border: 1px solid transparent !important; background: transparent !important; font: 500 15px var(--lb-sans); color: var(--n-texto) !important; cursor: pointer; }
+#libro.lb-caja .lb-primario { background: var(--lb-interactivo) !important; color: #fff !important; }
+#libro.lb-caja .lb-primario:hover { background: #016E7D !important; } #libro.lb-caja .lb-primario:active { background: #015866 !important; }
+#libro.lb-caja .lb-fantasma { border-color: var(--n-linea) !important; }
+#libro.lb-caja .lb-fantasma:hover { border-color: var(--n-verdemar) !important; color: var(--n-verdemar) !important; }
+#libro.lb-caja .lb-silencioso { color: var(--n-verdemar) !important; padding-inline: 8px; }
+#libro.lb-caja .lb-destructivo { color: #F35059 !important; } #libro.lb-caja .lb-destructivo:hover { background: rgba(211, 52, 64, .14) !important; }
+#libro.lb-caja .lb-papel .lb-fantasma { border-color: var(--lb-papel-linea) !important; color: var(--lb-tinta) !important; }
+#libro.lb-caja .lb-papel .lb-fantasma:hover { border-color: var(--lb-turquesa-claro) !important; color: var(--lb-turquesa-claro) !important; }
+#libro.lb-caja .lb-papel .lb-silencioso { color: var(--lb-turquesa-claro) !important; }
+#libro.lb-caja .lb-papel .lb-destructivo { color: var(--lb-grana-claro) !important; } #libro.lb-caja .lb-papel .lb-destructivo:hover { background: rgba(176, 35, 48, .08) !important; }
+#libro.lb-caja .lb-btn:disabled { background: var(--n-sup) !important; border-color: var(--n-linea) !important; color: #8A7D72 !important; cursor: not-allowed; }
+#libro.lb-caja .lb-papel .lb-btn:disabled { background: var(--lb-papel-2) !important; border-color: var(--lb-papel-linea) !important; color: var(--lb-tinta-3) !important; }
+#libro.lb-caja :focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+
+/* the list of adventures (glass): a row = progress ring + name + n/m */
+.lb-lista { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+#libro.lb-caja .lb-fila { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 8px 12px; text-align: left; background: none !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto) !important; font: inherit; }
+#libro.lb-caja .lb-fila:hover { background: rgba(41, 36, 32, .7) !important; }
+#libro.lb-caja .lb-fila[aria-current="true"] { background: var(--n-elev) !important; border-color: var(--n-linea) !important; box-shadow: inset 2px 0 0 var(--n-turquesa) !important; }
+.lb-fila-t { display: flex; flex-direction: column; min-width: 0; }
+.lb-fila-nombre { font: 500 15px/1.3 var(--lb-sans); overflow-wrap: anywhere; }
+.lb-fila small { display: flex; align-items: center; gap: 4px; margin: 0; color: #8A7D72; font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-cuenta { font: 500 12px var(--lb-mono); color: var(--n-texto2); }
+.lb-anillo svg { display: block; } .lb-anillo-pista { stroke: var(--n-linea); fill: none; } .lb-anillo-barra { stroke: var(--n-verdemar); fill: none; }
+.lb-fila[data-estado="hecha"] .lb-anillo-barra { stroke: var(--n-hecho); }
+.lb-camino { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--n-linea); color: var(--n-texto2); }
+.lb-escalera { width: 96px; height: 20px; color: var(--n-turquesa); opacity: .7; margin-bottom: 8px; }
+.lb-camino-linea { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+
+/* the page of an adventure (paper) */
+.lb-av-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.lb-av-cab > div:first-child { min-width: 0; }
+#libro.lb-caja .lb-av-cab h2, #libro.lb-caja .lb-in-t { margin: 4px 0 0 !important; font-size: 30px !important; line-height: 1.15; color: var(--lb-tinta) !important; font-family: var(--lb-capitular) !important; font-weight: 500 !important; overflow-wrap: anywhere; }
+.lb-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 12px 2px 8px; border: 1px solid var(--lb-ambar-claro); border-radius: 6px; font: 500 12px var(--lb-mono); color: var(--lb-ambar-claro); }
+.lb-sello { flex: none; transform: rotate(-4deg); } .lb-sello b { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border: 2px solid var(--lb-exito-claro); border-radius: 6px; font: 600 13px var(--lb-mono); letter-spacing: .15em; color: var(--lb-exito-claro); }
+.lb-av-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.lb-escuchar-caja { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.lb-escuchar-nota { font-size: 13px; color: var(--lb-tinta-2); max-width: 280px; }
+.lb-relato { margin: 0 0 8px; font: 17px/1.5 var(--lb-libro); color: var(--lb-tinta); white-space: pre-line; overflow-wrap: anywhere; }
+.lb-pasos { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-paso { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 8px 12px; border-radius: 6px; }
+.lb-marca { height: 1.5em; display: flex; align-items: center; justify-content: center; color: var(--lb-tinta-3); }
+.lb-paso-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lb-paso-t { font: 16px/1.5 var(--lb-libro); overflow-wrap: anywhere; }
+.lb-estado { flex: none; font: 500 11px var(--lb-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lb-tinta-3); }
+.lb-nota { margin: 0; font: 400 13px var(--lb-sans); color: var(--lb-exito-claro); }
+.lb-paso[data-estado="hecho"] { color: var(--lb-tinta-2); } .lb-paso[data-estado="hecho"] .lb-marca { color: var(--lb-exito-claro); }
+.lb-paso[data-estado="hecho"] .lb-paso-t { text-decoration: line-through; text-decoration-color: rgba(74, 66, 59, .45); }
+.lb-paso[data-estado="ahora"] { background: rgba(239, 165, 23, .16); font-weight: 600; }
+.lb-paso[data-estado="ahora"] .lb-marca::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--lb-ambar-claro); outline: 2px solid rgba(122, 81, 0, .4); outline-offset: 2px; }
+.lb-paso[data-estado="ahora"] .lb-estado { color: var(--lb-ambar-claro); }
+.lb-paso[data-estado="bloqueado"] { color: var(--lb-tinta-3); }
+.lb-espera { color: var(--lb-ambar-claro); }
+.lb-rumbo { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--lb-papel-linea); border-radius: 6px; background: var(--lb-papel-2); font-weight: 400; }
+.lb-rumbo-quien { margin: 0; font: 600 15px var(--lb-sans); } .lb-rumbo-dato { font: 500 12px var(--lb-mono); color: var(--lb-tinta-2); }
+.lb-radar { width: 72px; height: 64px; flex: none; color: var(--lb-turquesa-claro); } .lb-radar-dot { fill: none; stroke: var(--lb-ambar-claro); } .lb-radar circle[fill="currentColor"].lb-radar-dot { fill: var(--lb-ambar-claro); stroke: none; }
+.lb-premios { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.lb-premio { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--lb-papel-linea); border-radius: 6px; background: var(--lb-papel-2); }
+.lb-premio-caja { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--lb-papel-linea); border-radius: 6px; color: var(--lb-tinta-2); }
+.lb-premio-caja.lb-ins { color: var(--lb-ambar-claro); border-color: var(--lb-ambar-claro); }
+.lb-premio b { display: block; font: 500 15px/1.3 var(--lb-sans); overflow-wrap: anywhere; } .lb-premio small { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--lb-tinta-3); }
+.lb-av-fin { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--lb-papel-linea); }
+.lb-av-fin p { margin: 0; flex: 1 1 100%; font-size: 14px; color: var(--lb-tinta-2); }
+
+/* the reader (Listen): the block that sounds is marked; the controls sit in the foot of the page, in the glass of the Veil */
+.lb-suena { background: radial-gradient(ellipse at center, rgba(249, 235, 220, .95), rgba(249, 235, 220, 0) 75%); box-shadow: 0 0 0 2px rgba(239, 165, 23, .18); border-radius: 2px; }
+.lb-lector { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px; border-radius: 8px; background: rgba(30, 26, 23, .9); border: 1px solid rgba(58, 51, 45, .5); color: var(--n-texto); z-index: 3; }
+#libro.lb-caja .lb-lector .lb-btn { min-width: 44px; padding: 0; justify-content: center; color: var(--n-texto) !important; }
+.lb-lector-cuenta { flex: 1; font: 500 12px var(--lb-mono); color: var(--n-texto2); } #libro.lb-caja .lb-lector .lb-lector-vel { font: 500 12px var(--lb-mono); padding: 0 8px; }
+
+/* the badges: octagonal medallions; the earned ones lit (amber), the rest locked */
+.lb-med { position: relative; flex: none; display: inline-grid; place-items: center; } .lb-med > svg { position: absolute; inset: 0; overflow: visible; } .lb-med > .lb-ic { position: relative; }
+.lb-med polygon, .lb-med path.t { fill: none; stroke: currentColor; stroke-linejoin: miter; } .lb-med .i { stroke-width: .75; opacity: .7; } .lb-med .t { stroke-width: 1.5; }
+.lb-med.on { color: var(--n-ambar); } .lb-med.on .f { fill: rgba(239, 165, 23, .14); }
+.lb-med.off { color: #8A7D72; } .lb-med.off .f { fill: rgba(20, 17, 15, .45); } .lb-med.off .i, .lb-med.off .t { opacity: .45; }
+.lb-med.grande.on { color: var(--lb-ambar-claro); } .lb-med.grande.on .f { fill: rgba(239, 165, 23, .2); } .lb-med.grande.off { color: var(--lb-tinta-3); } .lb-med.grande.off .f { fill: rgba(20, 17, 15, .05); }
+.lb-in-cuenta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.lb-in-cuenta b { font: 500 28px/1 var(--lb-mono); color: var(--n-texto); } .lb-in-cuenta span { font: 500 11px var(--lb-mono); letter-spacing: .15em; text-transform: uppercase; color: #8A7D72; }
+.lb-in-rej { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+#libro.lb-caja .lb-in-cel { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 8px 4px; background: none !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto2) !important; }
+#libro.lb-caja .lb-in-cel:hover { background: rgba(41, 36, 32, .7) !important; }
+#libro.lb-caja .lb-in-cel[aria-current="true"] { background: var(--n-elev) !important; border-color: var(--n-linea) !important; box-shadow: inset 0 2px 0 var(--n-turquesa) !important; }
+.lb-in-cel .nom { font: 500 12px/1.25 var(--lb-sans); text-align: center; min-height: 30px; overflow-wrap: anywhere; } .lb-in-cel.off { color: #8A7D72; }
+.lb-in-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.lb-in-fila { display: flex; align-items: center; gap: 24px; } .lb-in-est { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 15px/1.4 var(--lb-sans); color: var(--lb-tinta-2); } .lb-in-est.ok { color: var(--lb-exito-claro); }
+.lb-in-p { margin: 0; font: 17px/1.5 var(--lb-libro); color: var(--lb-tinta); }
+.lb-in-prog { display: flex; align-items: center; gap: 12px; margin-top: 12px; font: 500 12px var(--lb-mono); color: var(--lb-tinta-2); } .lb-in-prog .lb-medidor { flex: 1; max-width: 240px; background: var(--lb-papel-linea); } .lb-in-prog .lb-medidor i { background: var(--lb-ambar-claro); }
+
+/* the world's quality or contrast settings: no glass, no extra tint (tema.css switches them with these same attributes) */
+html[data-sin-cristal] #libro.lb-caja .lb-sep:not([aria-selected="true"]), .alto-contraste #libro.lb-caja .lb-sep:not([aria-selected="true"]) { background: var(--n-elev) !important; }
+html[data-sin-cristal] .lb-lector, .alto-contraste .lb-lector { background: var(--n-sup); }
+.alto-contraste .lb-tapa { border-color: var(--n-texto2); } .alto-contraste .lb-tapa::after { display: none; }
+.alto-contraste #libro.lb-caja .lb-sep { border-color: var(--n-texto2) !important; border-right-color: var(--cinta) !important; color: var(--n-texto) !important; }
+.alto-contraste .lb-hoja::before { border-color: var(--lb-tinta-3); }
+@media (prefers-reduced-motion: reduce) { #libro.lb-caja * { transition-duration: .001ms !important; animation-duration: .001ms !important; } }
+
+/* a short screen (a phone on its side): the rail must fit the page, so its ribbons are lower and carry no key cap */
+@media (max-height: 520px) {
+  .lb-riel { top: 14px; gap: 2px; }
+  #libro.lb-caja .lb-sep { height: 48px; gap: 0; } .lb-sep kbd { display: none; }
+  .lb-izq { padding-top: 16px; } .lb-pag { padding-top: 16px; }
+}
+
+/* a narrow screen: the book takes the whole screen (movil.css), one page at a time — the list, or the page once chosen — and the
+   ribbons hang from the foot of the page */
+@media (max-width: 720px) {
+  #libro.lb-caja .cuerpo.lb-libro { padding: 14px 14px 78px; }
+  .lb-tapa { inset: -8px -8px -10px; }
+  .lb-hoja-izq, .lb-lomo, .lb-folio-izq { display: none; }
+  .lb-hoja-der { width: 100%; border-radius: 6px; }
+  .lb-folio-der { left: 50%; }
+  .lb-riel { left: 0; right: 0; top: calc(100% - 2px); flex-direction: row; gap: 3px; }
+  .lb-sep { --fuera: 20px; }
+  html body #libro.lb-caja .lb-sep { padding: calc(var(--fuera) + 8px) 2px 0 !important; }
+  #libro.lb-caja .lb-sep { flex: 1 1 0; min-width: 0; width: auto; height: 74px; transform: translateY(calc(var(--fuera) * -1));
+    border: 1px solid color-mix(in srgb, var(--cinta) 30%, var(--n-linea)) !important; border-top: 0 !important; border-bottom: 3px solid color-mix(in srgb, var(--cinta) 55%, transparent) !important; border-radius: 0 0 6px 6px !important; }
+  #libro.lb-caja .lb-sep:hover, #libro.lb-caja .lb-sep:focus-visible { --fuera: 12px; border: 1px solid color-mix(in srgb, var(--cinta) 60%, var(--n-linea)) !important; border-top: 0 !important; border-bottom: 4px solid var(--cinta) !important; }
+  #libro.lb-caja .lb-sep[aria-selected="true"] { --fuera: 2px; border: 1px solid var(--lb-papel-linea) !important; border-top: 0 !important; border-bottom: 4px solid var(--cinta) !important; }
+  .lb-sep:active { transform: translateY(calc(var(--fuera) * -1 + 2px)); }
+  .lb-sep:focus-visible::after { inset: calc(var(--fuera) + 3px) 3px 3px; }
+  .lb-sep kbd { display: none; } .lb-sep .lb-nombre { max-width: 100%; }
+  .lb-dos { grid-template-columns: minmax(0, 1fr); }
+  .lb-dos.lb-leyendo .lb-izq { display: none; } .lb-dos:not(.lb-leyendo) .lb-der { display: none; }
+  .lb-izq { padding: 20px 12px 12px 16px; }
+  #libro.lb-caja .lb-btn.lb-volver { display: inline-flex; } .lb-pag { padding: 24px 16px 40px; } #libro.lb-caja .lb-av-cab h2, #libro.lb-caja .lb-in-t { font-size: 26px !important; }
+  .lb-in-fila { gap: 16px; } .lb-in-fila .lb-med { width: 96px !important; height: 96px !important; }
+}

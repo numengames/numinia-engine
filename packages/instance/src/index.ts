@@ -58,6 +58,7 @@ export type InstanceOptions = {
    * closes that older socket (code CIERRE_REEMPLAZO). The avatar leaves when that socket's close arrives (`disconnect`), not here. */
   reemplazar?: (entity: number) => void;
   activo?: (sha256: string, ext: string) => boolean; // H9: is /a/<sha256>.<ext> on this server (library or uploaded)? (api.activo)
+  avatarPropio?: (sha256: string, ext: string) => string | null; // AVL2: may this uploaded file be a person's own avatar? null = yes, else why not (api.avatarPropio)
   medidas?: (sha256: string, ext: string) => { ancho: number; alto: number } | null; // U12: a picture's pixels (api.medidas)
   trazoPuntos?: (sha256: string) => number | null; // J18b: points in a stroke file (api.trazoPuntos)
   sinVoz?: boolean | (() => boolean); // U10: true = voice frames are not relayed; a function is asked at every frame (the world's /voz)
@@ -198,6 +199,7 @@ export class Instance {
       who: (e) => this.byEntity[e]?.who ?? null,
       puede: (e, accion) => !!this.byEntity[e] && (opts.puede?.(this.byEntity[e]?.who ?? null, accion, e) ?? false),
       activo: opts.activo,
+      avatarPropio: opts.avatarPropio,
       medidas: opts.medidas,
       trazoPuntos: opts.trazoPuntos,
       visible: (e) => this.byEntity[e]?.visible ?? [],
@@ -361,7 +363,7 @@ export class Instance {
       if (bytes[0] === MSG.INPUT && (bytes.length === 6 || bytes.length === 5)) { // 5 = from before J2 (no buttons)
         if (this.cerrada(conn)) { this.puertaStats.entradas++; return; } // condiciones/c2: frozen where it arrived until it accepts
         conn.queue.push(decodeInput(bytes));
-        if (conn.queue.length > MAX_QUEUE) { conn.queue.shift(); conn.dropped++; } // faster-than-tick senders lose inputs
+        if (conn.queue.length > MAX_QUEUE) { conn.queue.shift(); conn.dropped++; this.entradasDescartadas++; } // faster-than-tick senders lose inputs (the total outlives the connection: /metrics)
       } else if (bytes[0] === MSG.LATIDO) { // t_9cb3f636: the page's heartbeat (and whether it is in a background tab)
         const l = decodeLatido(bytes);
         if (l) conn.latido = { visto: this.reloj(), oculta: l.oculta }; else conn.bad++;
@@ -520,6 +522,8 @@ export class Instance {
   /** condiciones/c5: is this entity inside the bubble, reading the norms (the others were told so)? An exemption for everything that
    * would touch them while they cannot answer: nothing pushes or hits someone who is still reading. */
   leyendoNormas(entity: number): boolean { return !!this.byEntity[entity]?.leyendo; }
+  /** Inputs thrown away because a player's queue was full (MAX_QUEUE), all connections since start. A total only: no player is named. */
+  entradasDescartadas = 0;
   readonly puertaStats: PuertaStats = { entradas: 0, funciones: 0, voz: 0, aceptaciones: 0, malas: 0, leyendoBytes: 0, empujes: 0 };
 
   private reloj(): number { return this.opts.reloj ? this.opts.reloj() : performance.now(); }

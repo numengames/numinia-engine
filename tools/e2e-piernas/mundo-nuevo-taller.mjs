@@ -11,11 +11,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
-const CACHES = ["/var/home/uruk/arkhitektonian-lab/.hermes/profiles/ursa/home/.cache/ms-playwright", "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright"];
-const CHROME = process.env.CHROME ?? CACHES.flatMap((c) => ["1248", "1243"].map((v) => `${c}/chromium_headless_shell-${v}/chrome-headless-shell-linux64/chrome-headless-shell`)).find(existsSync);
+const CHROME = resolveChrome();
 if (!existsSync(PW) || !CHROME || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8921), VP = Number(process.env.E2E_VITE_PORT ?? 5421);
 const tmp = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "e2e-mundo-nuevo-"));

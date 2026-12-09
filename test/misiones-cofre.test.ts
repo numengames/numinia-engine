@@ -296,7 +296,7 @@ test("the organizers' read-out: `npm run concesiones -- <world folder> [quest]` 
 });
 
 // ---------- the page: the look of a thing per player, the banner's words and chord ----------
-const paso = (n: number, tipo: string, que: string, hecho: boolean): PasoVista => ({ n, texto: `${tipo} ${que}`, tipo, hecho, x: 0, z: 0, donde: "", que, grupo: "" });
+const paso = (n: number, tipo: string, que: string, hecho: boolean): PasoVista => ({ n, texto: `${tipo} ${que}`, tipo, hecho, x: 0, z: 0, donde: "", que, grupo: "" } as PasoVista);
 const vista = (estado: "activa" | "hecha", lista: PasoVista[], id = "vuelo"): MisionVista => ({ id, titulo: id, descripcion: "", estado, paso: 0, pasos: lista.length, seguida: false, recompensa: "", lista });
 const trg = (hechos: number[], estado: "activa" | "hecha" = "activa") => vista(estado, [["recibe", "bastidor"], ["recibe", "telas"], ["recibe", "plano"], ["entrega", "leonardo"], ["usa", "cofre"]].map(([t, q], n) => paso(n, t, q, hechos.includes(n))));
 

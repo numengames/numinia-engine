@@ -22,7 +22,7 @@ const DIR = { kind: "fixed", min: -1, max: 1, step: 0.001 } as const; // P10: a 
 
 export const pnj = defineFeature({
   id: "pnj",
-  version: 7, // v7: the state gains `oculto` (a hidden person is not drawn, listed, offered or answered; the cable's `muestra` / `oculta` and pnj@1 `oculto` switch it); v6 (P16): the new event `ronda` brings the round a person walks for THIS player (pnj@1 `posiciones[].ronda`); v5 (P2): the state gains `reposo` and `mira` (a person breathes / turns toward you; on unless the file says false) and the event `sitio` brings where THIS player finds a person who has `posiciones`; v4: the state gains `voz` (how a person sounds when you start and stop talking; "" = from its id); v3: the state gains `oficio` (a person's trade, a smaller line under the name); v2: `y` (the height a person stands at)
+  version: 9, // v9: the event `dialogo` may carry the card of the adventure it offers (`mision`, `titulo`, `resumen`, `objetivos`, `premios`; empty when it offers none); v8 (QA in the world): the new event `prueba` tells the one who chose an answer marked `qa` (pnj@1 option `qa: { prueba, veredicto }`) which test and verdict it stood for, so the page can report it to the QA session; a world with no such option never sends it; v7: the state gains `oculto` (a hidden person is not drawn, listed, offered or answered; the cable's `muestra` / `oculta` and pnj@1 `oculto` switch it); v6 (P16): the new event `ronda` brings the round a person walks for THIS player (pnj@1 `posiciones[].ronda`); v5 (P2): the state gains `reposo` and `mira` (a person breathes / turns toward you; on unless the file says false) and the event `sitio` brings where THIS player finds a person who has `posiciones`; v4: the state gains `voz` (how a person sounds when you start and stop talking; "" = from its id); v3: the state gains `oficio` (a person's trade, a smaller line under the name); v2: `y` (the height a person stands at)
   level: "base",
   describe: "Personas del mundo que no son jugadores (PNJ). Se les habla de cerca y contestan con un diálogo de opciones, igual para todos y decidido por el servidor, que cambia según tus misiones. Las escribe la aventura (pnj@1).",
   state: {
@@ -37,8 +37,9 @@ export const pnj = defineFeature({
   },
   events: {
     dialogo: {
-      describe: "Lo que dice la persona y las respuestas que puedes elegir (o1…o4; vacía = no hay). Solo a quien habla.",
-      fields: { pnj: ID, nombre: { kind: "text", maxBytes: LIM.nombre }, texto: { kind: "text", maxBytes: LIM.linea }, o1: { kind: "text", maxBytes: LIM.opcion, default: "" }, o2: { kind: "text", maxBytes: LIM.opcion, default: "" }, o3: { kind: "text", maxBytes: LIM.opcion, default: "" }, o4: { kind: "text", maxBytes: LIM.opcion, default: "" } },
+      describe: "Lo que dice la persona y las respuestas que puedes elegir (o1…o4; vacía = no hay). Solo a quien habla. Si una respuesta da una misión, llega también su ficha: mision (id), titulo, resumen, objetivos (un paso por línea, hasta 512 bytes) y premios (vacíos = no ofrece ninguna).",
+      fields: { pnj: ID, nombre: { kind: "text", maxBytes: LIM.nombre }, texto: { kind: "text", maxBytes: LIM.linea }, o1: { kind: "text", maxBytes: LIM.opcion, default: "" }, o2: { kind: "text", maxBytes: LIM.opcion, default: "" }, o3: { kind: "text", maxBytes: LIM.opcion, default: "" }, o4: { kind: "text", maxBytes: LIM.opcion, default: "" },
+        mision: { kind: "text", maxBytes: LIM.id, default: "" }, titulo: { kind: "text", maxBytes: LIM.titulo, default: "" }, resumen: { kind: "text", maxBytes: LIM.descripcion, default: "" }, objetivos: { kind: "text", maxBytes: 512, default: "" }, premios: { kind: "text", maxBytes: 120, default: "" } },
       announce: { text: "{nombre}: {texto}", sound: "suave", importance: 1 },
     },
     sitio: {
@@ -49,6 +50,11 @@ export const pnj = defineFeature({
     ronda: {
       describe: "La ronda que anda para ti una persona (pnj@1 `posiciones[].ronda`): la calcula la página igual que el servidor. Solo te llega a ti, tras el `sitio`.",
       fields: { pnj: ID, puntos: { kind: "text", maxBytes: RONDA.texto }, vel: { kind: "fixed", min: RONDA.velMin, max: RONDA.velMax, step: 0.01, default: RONDA.velDefecto }, ida: { kind: "bool", default: false }, rt: { kind: "fixed", min: 0, max: RONDA.cicloMaxS, step: 0.001, default: 0 }, quieta: { kind: "bool", default: false }, giro: GIRO },
+      announce: "silent",
+    },
+    prueba: {
+      describe: "Solo a quien eligió una respuesta marcada `qa` en el diálogo (pnj@1 `qa: { prueba, veredicto }`): qué prueba de QA era y qué veredicto dio. La página lo anota en el informe de la sesión, que solo guarda un servidor en modo QA (docs/extender/qa-aventura.md).",
+      fields: { prueba: ID, veredicto: { kind: "text", maxBytes: 8 } },
       announce: "silent",
     },
     fin: { describe: "La conversación terminó (te despediste o te alejaste).", fields: { pnj: ID, nombre: { kind: "text", maxBytes: LIM.nombre } }, announce: { text: "Fin de la conversación con {nombre}.", sound: "suave", importance: 0 } },

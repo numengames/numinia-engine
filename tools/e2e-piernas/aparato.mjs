@@ -5,9 +5,10 @@
 // Usage (tools/auto.sh e2e runs it): BASE=http://127.0.0.1:5174/?webgl2&server=ws://127.0.0.1:8792 node tools/e2e-piernas/aparato.mjs
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
@@ -16,7 +17,7 @@ const ENGINE = process.env.BROWSER ?? "chromium";
 const browser = await (ENGINE === "firefox" ? firefox.launch({ firefoxUserPrefs: { "webgl.force-enabled": true } }) : chromium.launch({ executablePath: CHROME, args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] }));
 const errors = [];
 const con = (extra) => { const u = new URL(BASE); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.toString(); };
-const listo = () => globalThis.__numinia?.probe?.done && globalThis.__numinia.session.entity >= 0 && (globalThis.__numinia.carga?.estado ?? "listo") === "listo";
+const listo = () => globalThis.__numinia?.probe?.done && globalThis.__numinia.session.entity >= 0 && (() => { const c = document.getElementById("carga"); return !c || c.hidden; })();
 const open = async (ctx, url) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));

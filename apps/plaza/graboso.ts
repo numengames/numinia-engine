@@ -3,7 +3,8 @@
 // (packages/client/src/graboso.ts, 30–60 s) puts it away by itself. Video = canvas.captureStream() of the engine's
 // canvas (what your camera sees, HUD excluded); audio = your microphone with the browser's permission (denied or no
 // https → silent clip, said aloud). A pill at the top centre shows «● 0:12 / 1:00» and, after, Descargar / Ver / Quitar.
-// Only the last clip stays, in memory; nothing goes to the server or localStorage. Sharing/uploading is a later row.
+// Only the last clip stays, in memory; nothing goes to localStorage, and nothing goes to the server unless QA mode is on (`qa`: then each clip
+// is also kept by the server in the world's sessions folder, packages/server/src/clips-qa.ts). Sharing/uploading to people is a later row.
 // t_f87ffb93 (Y1 connected): a world that DEFINES the Graboso as a relic (aventura/objetos/ has `clase: "graboso"`) shows the
 // button, K and the watch's «Grabar» only to whoever carries that relic (`permiso`, the inventory's `grabosoLibre`); a world
 // that does not define it keeps the Graboso for everyone, as before. «Invocar» in the panel L is still to do.
@@ -12,6 +13,7 @@ import { teclas } from "./teclas.ts";
 import { icono } from "./iconos.ts";
 import { crearGraboso, elegirFormato, TOPE_S, type Clip, type Estado, type Grabador } from "../../packages/client/src/graboso.ts";
 import { escribiendo } from "./escribiendo.ts";
+import { avisoClipQA, subirClipQA } from "../../packages/client/src/graboso-qa.ts";
 import { tx, ligar, alCambiarIdioma } from "../../packages/feature/src/idioma.ts";
 
 // keymap v1: K is the Director's; recording has no key until the person picks one (Settings → Controls)
@@ -24,6 +26,9 @@ export type OpcionesGraboso = {
   xr?: { presentando(): boolean; espejo: Espejo };             // inside an XR session the canvas gets no frames: film the mirror instead
   /** The inventory's rule (features/inventario/reglas.ts `grabosoLibre`): may this player use the Graboso now? Absent = always (a page with no inventory). */
   permiso?: { libre(): boolean; alCambiar(fn: () => void): () => void };
+  /** QA mode (packages/client/src/qa.ts): when `activa()` (the server allows QA AND the page has it on), each clip put away is also sent to the server
+   *  (POST /qa/clip) and said aloud. Absent or off = nothing is sent, as before. The tester still starts every recording by hand. */
+  qa?: { activa(): boolean; billete(): string | null };
 };
 /** The XR mirror (packages/render/src/espejo-xr.ts through view.espejoGrabar): a small 2D canvas that follows one eye. */
 export type Espejo = { encender(): Promise<HTMLCanvasElement>; apagar(): void };
@@ -140,6 +145,9 @@ export function montarGraboso(o: OpcionesGraboso) {
     soltarUrl(); clipPreparado = c;
     url = URL.createObjectURL(c.blob);
     descargar.href = url; descargar.download = c.nombre;
+    if (o.qa?.activa()) { // QA: the clip also goes to the server (once per clip: `clipPreparado` guards it); the local pill keeps working either way
+      void subirClipQA(c, { fetch: (u, i) => fetch(u, i), billete: o.qa.billete() }).then((r) => o.decir(avisoClipQA(r)));
+    }
   };
   const gr = crearGraboso({
     grabador: grabadorDeNavegador(o.lienzo, o.cuadros, o.xr), ahora: () => performance.now(), tipo: lienzoTipo,

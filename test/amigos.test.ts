@@ -29,7 +29,7 @@ test("amigos: whatever is stored never breaks the page (junk, an old shape, dupl
 });
 
 test("amigos: beyond the cap, the one seen longest ago leaves", () => {
-  let l = Array.from({ length: AMIGOS_MAX }, (_, i) => ({ clave: `h:${i}`, nombre: `P${i}`, avatar: null, desde: T0, visto: T0 + i }));
+  let l = Array.from({ length: AMIGOS_MAX }, (_, i) => ({ clave: `h:${i}`, nombre: `P${i}`, avatar: null as string | null, desde: T0, visto: T0 + i }));
   l[50].visto = T0 - DIA;
   l = anadir(l, lucia, T0 + DIA);
   assert.equal(l.length, AMIGOS_MAX);

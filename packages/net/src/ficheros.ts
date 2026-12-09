@@ -1,7 +1,7 @@
 // ficheros (H9): the files that cross between a page and its server by HTTP — what kinds exist, how big each may
 // be, and whether the bytes really are what their name says. Pure (no DOM, no node:): the server checks every
 // upload with it and the page checks before uploading, so a broken file is refused in Spanish without a round trip.
-// Every cap here is also in limits.json (keys upload_max_<kind>, upload_total_max), checked by test/subidas.test.ts.
+// Every cap here is also in limits.json (keys upload_max_<kind>, upload_total_max, upload_per_person_max), checked by test/subidas.test.ts.
 import type { Issue, Result } from "../../core/src/index.ts";
 
 /** The kinds of file a world is made of, by extension, and the content type they are served with. */
@@ -18,6 +18,9 @@ const MB = 1024 * 1024;
 export const TOPES_MB: Record<string, number> = { glb: 12, vrm: 12, png: 4, jpg: 4, webp: 4, ktx2: 8, hdr: 8, mp3: 8, ogg: 8, mp4: 32, webm: 32, trazo: 32 / 1024 }; // a stroke is 32 kB (STROKE_FILE_BYTES_MAX), written as a fraction of a MB for this table
 /** Everything uploaded to one server, together (a builder cannot fill the disk). */
 export const SUBIDAS_TOTAL_MB = 1024;
+/** What one guest identity may have uploaded, in MB (the files it was the first to upload and that are still on disk): one guest cannot
+ * fill the shared total for everybody. Also in limits.json (`upload_per_person_max`). */
+export const SUBIDAS_POR_PERSONA_MB = 128;
 export const topeBytes = (tipo: string): number => (TOPES_MB[tipo] ?? 0) * MB;
 
 const fail = <T>(path: string, message: string): Result<T> => ({ ok: false, issues: [{ path, message }] });

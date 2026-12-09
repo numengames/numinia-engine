@@ -27,6 +27,7 @@
 import * as THREE from "three/webgpu";
 import { uniform, float, vec2, vec3, vec4, attribute, instancedBufferAttribute, positionGeometry, normalFlat, transformNormalToView, normalize, sin, cos, pow, clamp, mix, length, max, min, abs, step, oneMinus, dot as dotN, smoothstep, varying, floor, fract, fwidth, uv as uvNodo } from "three/tsl";
 import type { Nivel } from "../calidad.ts";
+import type { NodoF, NodoV3, LambertEmisivo } from "../nodos-tipos.ts";
 import { crearAzar, hash2, valor2 } from "./semilla.ts";
 import { NATURALEZA_POR_NIVEL } from "./niveles.ts";
 import { CASA, VERDES, MAQUINA, ESTACIONES, MAQUINA_ARBOL, SETA_ARBOL, mezcla } from "./paleta.ts";
@@ -416,7 +417,7 @@ function formaObra(detalle: boolean, nv: number, nSeg: number, nMatas: number, n
     const y = s === 0 ? -0.05 : (alto * s) / nSeg, q = qq(y), c = eje(y), r = rad(y);
     for (let k = 0; k <= LADOS_TRONCO; k++) { const a = ((k + 0.5) / LADOS_TRONCO) * Math.PI * 2 + giroDe(q); put([c[0] + Math.cos(a) * r, y, c[2] + Math.sin(a) * r], ROL_OBRA.tronco); }
   }
-  const enAnillo = (ang: number, rr = R, z = 0): V3 => [Math.cos(ang) * rr, cy + Math.sin(ang) * rr, z];
+  const enAnillo = (ang: number, rr: number = R, z = 0): V3 => [Math.cos(ang) * rr, cy + Math.sin(ang) * rr, z];
   if (detalle) {
     // three arms (the branch prisms, same frame formula as geometriaArbol): two grip the ring's sides, the third climbs in front of it
     const brazos: [V3, V3, number][] = [[[0.02, 2.2, 0.02], enAnillo(-0.62, R, 0.1), 0.1], [[-0.02, 2.3, -0.02], enAnillo(Math.PI + 0.62, R, -0.1), 0.1], [[0.05, 1.5, 0.12], [0.3, cy + R * 0.98, 0.32], 0.085]];
@@ -509,8 +510,8 @@ export function geometriaLejos(): GeometriaEspecie {
 // ---------------------------------------------------------------------------------------------------------------------
 // materials: TSL vertex displacement (instance placement + lean + wind in one positionNode, no instanceMatrix)
 // ---------------------------------------------------------------------------------------------------------------------
-type N = ReturnType<typeof float>;
-type V3N = ReturnType<typeof vec3>;
+type N = NodoF;
+type V3N = NodoV3;
 type Viento = { value: THREE.Vector3 };
 type Comunes = { tiempo: { value: number }; vientoU: Viento };
 // the gentle breeze that always blows (m/s): with the wind at 0 the canopy still breathes a little
@@ -629,8 +630,8 @@ function detallesFragmento(base: V3N, w: N, t: N, pintaBanda: boolean): { color:
   return { color, emisivo };
 }
 
-function materialCerca(c: Comunes, aletea: boolean, inst: InstCerca, detalleTpl = true): THREE.MeshLambertNodeMaterial {
-  const mat = new THREE.MeshLambertNodeMaterial({ flatShading: true });
+function materialCerca(c: Comunes, aletea: boolean, inst: InstCerca, detalleTpl = true): LambertEmisivo {
+  const mat = new THREE.MeshLambertNodeMaterial({ flatShading: true }) as LambertEmisivo;
   mat.name = "arbol-cerca";
   const ia = instancedBufferAttribute(inst.a) as unknown as { xyz: V3N; w: N }, ib = instancedBufferAttribute(inst.b) as unknown as { x: N; y: N; z: N; w: N };
   const ic = instancedBufferAttribute(inst.c) as unknown as { xyz: V3N; w: N }, id = instancedBufferAttribute(inst.d) as unknown as { xyz: V3N; w: N };
@@ -750,8 +751,8 @@ function materialCerca(c: Comunes, aletea: boolean, inst: InstCerca, detalleTpl 
 
 /** Far LOD: a = (x, y, z, escala) · b = (giro, fase, tinte, especie) · c = (trunkH, trunkR, blob y, blob r xz) · d = (blob r y, ring shift, 0, 0) · e = leaf colour (r, g, b, 0). */
 type InstLejos = Inst & { c: THREE.InstancedBufferAttribute; d: THREE.InstancedBufferAttribute; e: THREE.InstancedBufferAttribute };
-function materialLejos(c: Comunes, inst: InstLejos): THREE.MeshLambertNodeMaterial {
-  const mat = new THREE.MeshLambertNodeMaterial({ flatShading: true });
+function materialLejos(c: Comunes, inst: InstLejos): LambertEmisivo {
+  const mat = new THREE.MeshLambertNodeMaterial({ flatShading: true }) as LambertEmisivo;
   mat.name = "arbol-lejos";
   const ia = instancedBufferAttribute(inst.a) as unknown as { xyz: V3N; w: N }, ib = instancedBufferAttribute(inst.b) as unknown as { x: N; y: N; z: N; w: N };
   const ic = instancedBufferAttribute(inst.c) as unknown as { x: N; y: N; z: N; w: N }, id = instancedBufferAttribute(inst.d) as unknown as { x: N; y: N };
@@ -804,7 +805,7 @@ export const OBRA_PROB = 1 / 30;
  * E50: the machine piece every tree wears (MUNDO-PROYECTADO.md: «cada árbol lleva su pieza de máquina»), from its position only. Pieces cluster by
  * district (a low-frequency value noise, like `tonoRegional`): the solarpunk garden ties its trees with bronze, the steampunk moor straps them with
  * tin, the cyberpunk shore runs a neon vein up the bark — about 40 / 40 / 20 over the land, with a minority of the other two in every district
- * (Pablo: «todo está muy mezclado»). Willows stand by the water: mostly neon. Neon is turquoise, a third coral. Shrubs wear nothing.
+ * (live QA: «todo está muy mezclado»). Willows stand by the water: mostly neon. Neon is turquoise, a third coral. Shrubs wear nothing.
  */
 export function piezaDeArbol(x: number, z: number, especie: Especie | string): number {
   if (especie === "arbusto") return PIEZA.ninguna;

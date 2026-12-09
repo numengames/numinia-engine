@@ -10,6 +10,7 @@
 //    and the server counts exactly two people (no ghost).
 // Prints JSON; exit 0 only when all is right.
 import { createRequire } from "node:module";
+import { resolveChrome } from "../e2e-chrome.mjs";
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
@@ -17,7 +18,7 @@ import { tmpdir } from "node:os";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const SP = Number(process.env.E2E_RECONEXION_PORT ?? (process.env.E2E_SERVER_PORT ? Number(process.env.E2E_SERVER_PORT) + 3 : 8925)), VP = Number(process.env.E2E_VITE_PORT ?? 5325);
 const ORIGEN = process.env.BASE ? new URL(process.env.BASE).origin : `http://127.0.0.1:${VP}`; // the page: the battery's vite, or our own
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }

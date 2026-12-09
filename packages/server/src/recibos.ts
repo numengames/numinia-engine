@@ -25,6 +25,8 @@ const PKCS8_ED25519 = Buffer.from("302e020100300506032b657004220420", "hex"); //
 /** What a feature asks the world to sign (the world adds v, tipo, mundo and emisor). */
 export type DatosBien = { id: string; objeto: { id: string; nombre: string; descripcion: string; modelo: string; licencia: string }; dueno: string; mision: string; instante: string };
 export type Recibo = DatosBien & { v: 1; tipo: "bien"; mundo: string; emisor: string };
+/** A receipt read, plus whether THIS world signed it (only when it is valid). */
+export type LeidoDelMundo = { ok: true; recibo: Recibo; huella: string; nuestro: boolean } | { ok: false; motivo: string };
 export type Leido = { ok: true; recibo: Recibo; huella: string } | { ok: false; motivo: string };
 
 const b64 = (b: Buffer): string => b.toString("base64url");
@@ -85,7 +87,7 @@ export function leerRecibo(token: unknown): Leido {
 }
 
 /** What the server hands the features (api.recibo / api.verificarRecibo), or null when the world has no secret. */
-export function crearRecibos(secret: string | undefined, mundo: string): { emisor: string; firmar(d: DatosBien): string; verificar(token: string): Leido & { nuestro?: boolean } } | null {
+export function crearRecibos(secret: string | undefined, mundo: string): { emisor: string; firmar(d: DatosBien): string; verificar(token: string): LeidoDelMundo } | null {
   const llave = llaveDelMundo(secret);
   if (!llave) return null;
   const emisor = textoClave(createPublicKey(llave));

@@ -17,7 +17,7 @@ export type MapaPuerta = Omit<Real, "registro">;
 export function montarMapaPuerta(h: HostMapa): MapaPuerta {
   const alTeclado = (e: KeyboardEvent): void => {
     if (!teclas.es(e, "mapa") || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e)) return;
-    e.preventDefault(); e.stopPropagation(); ya((r) => r.abrir());
+    e.preventDefault(); e.stopPropagation(); ya((r) => r.alternar());
   };
   const puerta = crearPuerta<Real>(async () => {
     const m = await import("./mapa.ts");
@@ -50,6 +50,13 @@ export function montarMapaPuerta(h: HostMapa): MapaPuerta {
     ir: (m: Sitio) => ya((r) => r.ir(m)),
     puedeIr: () => !!h.teletransporte?.activo(),
     abrir: () => ya((r) => r.abrir()),
+    alternar: () => ya((r) => r.alternar()),
+    prestar: (lienzo, detalle, lista) => { // the book's «Mapa»: waits for the real map if it is not here yet; a `soltar` before it lands cancels the loan
+      let tomado: ReturnType<Real["prestar"]> | null = null, suelto = false;
+      const tomar = (r: Real): void => { if (!suelto) tomado = r.prestar(lienzo, detalle, lista); };
+      const r = puerta.real(); if (r) tomar(r); else ya(tomar);
+      return { soltar: () => { suelto = true; tomado?.soltar(); }, grupos: () => tomado?.grupos() ?? [] };
+    },
     cerrar: () => { const r = puerta.real(); if (r) r.cerrar(); },
     abierto: () => puerta.real()?.abierto() ?? false,
     imagen: () => puerta.real()?.imagen() ?? null,

@@ -1,0 +1,22 @@
+{
+  "schema": "numinia-engine/sucesos@1",
+  "activa": false,
+  "sucesos": [
+    {
+      "id": "falling-stars",
+      "nombre": "Falling stars",
+      "x": -5,
+      "z": 0,
+      "y": 0,
+      "radio": 4,
+      "anuncio": "Stars begin to fall over the hall. Stand in the glow to gather them.",
+      "aviso": 10,
+      "duracion": 120,
+      "ayuda": 25,
+      "ayudaMax": 6,
+      "recompensa": { "texto": "You gather a handful of star dust.", "cosa": "star-dust", "cuanto": 3 },
+      "final": "The last star lands. The hall is quiet again.",
+      "siguiente": [{ "id": "falling-stars", "peso": 1 }]
+    }
+  ]
+}

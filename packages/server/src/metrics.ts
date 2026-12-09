@@ -94,6 +94,24 @@ export class ByteWindow {
   }
 }
 
+/** One sample per second of (time, a running total): the per-second rate of a counter over the window (~10 s). */
+export class TasaWindow {
+  readonly size: number;
+  readonly samples: { at: number; total: number }[] = [];
+  constructor(size = 11) { this.size = size; }
+  sample(at: number, total: number): void {
+    this.samples.push({ at, total });
+    if (this.samples.length > this.size) this.samples.shift();
+  }
+  /** Average events per second between the oldest and the newest sample (0 with < 2 samples). */
+  perSecond(): number {
+    if (this.samples.length < 2) return 0;
+    const a = this.samples[0], b = this.samples[this.samples.length - 1];
+    const secs = (b.at - a.at) / 1000;
+    return secs > 0 ? Math.max(0, b.total - a.total) / secs : 0;
+  }
+}
+
 export type Metrics = {
   schema: string;
   version: string;
@@ -134,6 +152,9 @@ export type Metrics = {
   piezasTotales: { intents: number; descartados: number; malos: number; errores: number };
   /** SOL1: the world's solid things: `total` declared, `perdidos` beyond the `tope` the simulation honours (people walk through those). */
   solidos: { total: number; perdidos: number; tope: number };
+  /** MET1: movement inputs thrown away because a player's queue of MAX_QUEUE (8) was full (a client burst after a page stall, or a
+   * server tick that stalled): `descartadas` since start over every connection, `porSegundo` over the last ~10 s. A total; no player is named. */
+  entradas: { descartadas: number; porSegundo: number };
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -166,6 +187,7 @@ export function buildMetrics(o: {
   counts: { aceptadas: number; cerradas: number; rechazadasLlenas: number; rechazadasIp?: number }; cierres?: Cierres; bytesTotal: number; tickSumMs: number;
   coste?: CosteTick; snapshotsSaltados?: number; erroresDe?: ReadonlyMap<string, number>; piezasStats?: { received: number; dropped: number; bad: number; errors: number };
   solidos?: { total: number; perdidos: number; tope: number };
+  entradasDescartadas?: number; entradasPorSegundo?: number;
 }): Metrics {
   const t = o.ticks.summary(), l = o.lags.summary(), q = o.responses.summary();
   const trio = (x: { p50: number; p99: number; worst: number }) => ({ p50: r2(x.p50), p99: r2(x.p99), peor: r2(x.worst) });
@@ -200,6 +222,7 @@ export function buildMetrics(o: {
       malos: o.piezasStats?.bad ?? 0, errores: o.piezasStats?.errors ?? 0,
     },
     solidos: { ...(o.solidos ?? { total: 0, perdidos: 0, tope: 0 }) },
+    entradas: { descartadas: o.entradasDescartadas ?? 0, porSegundo: r2(o.entradasPorSegundo ?? 0) },
   };
 }
 
@@ -261,6 +284,8 @@ export function toPrometheus(m: Metrics, h: Histogramas = {}, openMetrics = fals
   add("numinia_tick_late_p99_seconds", "gauge", "How late ticks started against schedule, p99, last 200 ticks.", [["", s(m.retrasoVentanaMs.p99)]]);
   add("numinia_tick_response_p99_seconds", "gauge", "Lateness plus duration of a tick, p99, last 200 ticks (budget: one tick).", [["", s(m.respuestaTickMs.p99)]]);
   add("numinia_snapshots_skipped_total", "counter", "Snapshots not sent because the connection's socket held more than the send-buffer cap (BP1: slow links).", [["", m.snapshotsSaltados]]);
+  add("numinia_input_dropped_total", "counter", "Movement inputs thrown away because a player's queue was full (oldest first), all connections since start.", [["", m.entradas.descartadas]]);
+  add("numinia_input_dropped_per_second", "gauge", "Movement inputs dropped per second over the last ~10 s.", [["", m.entradas.porSegundo]]);
   add("numinia_sent_bytes_total", "counter", "Bytes sent to clients over WebSockets.", [["", m.bytesEnviados]]);
   add("process_cpu_seconds_total", "counter", "Total user and system CPU time spent in seconds.", [["", m.proceso.cpuSegundos]]);
   add("process_resident_memory_bytes", "gauge", "Resident memory size in bytes.", [["", m.memoriaBytes.rss]]);

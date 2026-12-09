@@ -12,6 +12,8 @@ import { SNAPSHOT_EVERY, SAMPLE_MS, MAX_BODY } from "../packages/server/src/serv
 import { SNAPSHOT_EVERY as BENCH_SNAPSHOT_EVERY } from "../packages/server/src/bench.ts";
 import { AFORO_MAX } from "../packages/server/src/aventura.ts";
 import { CONEXIONES_POR_IP_DEFECTO } from "../packages/server/src/tope-ip.ts";
+import { CLIP_QA_MAX_MB, CLIPS_QA_TOTAL_MB } from "../packages/server/src/clips-qa.ts";
+import { VOZ_QA_MAX_MB, VOZ_QA_TOTAL_MB } from "../packages/server/src/voz-qa.ts";
 import { XR_ESCALA_SUELO } from "../packages/render/src/regulador-xr.ts";
 import { APP_JSON_MAX, APP_MAIN_MAX, APP_ACTIVOS_MAX, APP_ACTIVOS_MB, APP_PROPIEDADES_MAX, APP_EVENTOS_MAX, APPS_MAX } from "../packages/server/src/apps.ts";
 import { GUIONES_MAX, GUION_CPU_MS, GUION_CARGA_MS, GUION_MEMORIA_MB } from "../packages/server/src/apps-ejecutar.ts";
@@ -59,6 +61,10 @@ const TABLA: Cobertura[] = [
   any("solidos_max", SIM, "SOLIDS_MAX", () => SOLIDS_MAX),
   any("world_people_cap", "packages/server/src/aventura.ts", "AFORO_MAX", () => AFORO_MAX),
   any("connections_per_ip", "packages/server/src/tope-ip.ts", "CONEXIONES_POR_IP_DEFECTO", () => CONEXIONES_POR_IP_DEFECTO),
+  any("qa_clip_max_mb", "packages/server/src/clips-qa.ts", "CLIP_QA_MAX_MB", () => CLIP_QA_MAX_MB),
+  any("qa_clips_total_mb", "packages/server/src/clips-qa.ts", "CLIPS_QA_TOTAL_MB", () => CLIPS_QA_TOTAL_MB),
+  any("qa_voz_trozo_max_mb", "packages/server/src/voz-qa.ts", "VOZ_QA_MAX_MB", () => VOZ_QA_MAX_MB),
+  any("qa_voz_total_mb", "packages/server/src/voz-qa.ts", "VOZ_QA_TOTAL_MB", () => VOZ_QA_TOTAL_MB),
   any("xr_viewport_scale_min", "packages/render/src/regulador-xr.ts", "XR_ESCALA_SUELO", () => XR_ESCALA_SUELO),
   any("feature_http_body_max", SERVER, "MAX_BODY", () => MAX_BODY),
   // adventure apps

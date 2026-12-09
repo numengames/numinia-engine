@@ -36,7 +36,7 @@ const PNJ_TORRE = { ...PNJ, id: "torre", nombre: "Torre", posicion: { x: HX, z: 
 const COSA = { formato: "cosa@1", id: "caja", nombre: "Caja", posicion: { x: HX, z: HZ + 3, y: 0.5 }, aviso: "usar caja" };
 const ENCIMA = Math.min(30, Math.ceil(nat(HX + 4, HZ)) + 1);                                              // a table 1+ m over the hill, written as an absolute height
 const COSA_ENCIMA = { ...COSA, id: "estante", nombre: "Estante", posicion: { x: HX + 4, z: HZ, y: ENCIMA } };
-const doc = (dir: string, x: { id: string }): Fichero => ({ fichero: `${dir}/${x.id}.json`, texto: JSON.stringify(x) });
+const doc = (dir: string, x: { id: string; [k: string]: unknown }): Fichero => ({ fichero: `${dir}/${x.id}.json`, texto: JSON.stringify(x) });
 const aventura = () => ({ misiones: [], pnj: [doc("pnj", PNJ), doc("pnj", PNJ_BAJO), doc("pnj", PNJ_TORRE)], cosas: [doc("cosas", COSA), doc("cosas", COSA_ENCIMA)] });
 
 function mundo(conNaturaleza: boolean) {

@@ -22,6 +22,7 @@
 // whole quest and of each block, any counter by name, and a score (base minus integer weights; see evaluacion.ts for the arithmetic).
 // The recipe for authors (people or LLMs) is docs/extender/misiones-y-personas-pnj.md. Every check returns Result with paths
 // that say how to fix each problem; nothing here throws, touches the network or the world.
+import { encontrado, explicarJson, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 import { SOUNDS } from "../../packages/feature/src/index.ts"; // U14 (5): a sequence's sounds are the house's
 import type { Sound } from "../../packages/feature/src/index.ts";
@@ -152,7 +153,12 @@ export const LIM_FASES = 8; // most named phases of a card
 export type Condicion = { mision: string; estado: Estado; paso?: string; tiene?: string };
 export type Accion = { tipo: "dar_mision" | "avanzar_paso" | "entregar"; mision: string } | { tipo: "despedir" };
 /** P17: `neutra` (only ever `true`; absent = false) marks an option without `accion` in a question node that is NOT a wrong answer («can you repeat that?»). */
-export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion; neutra?: true };
+export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion; neutra?: true; qa?: PruebaQA };
+/** QA tests inside a world: an option may say «choosing me is the verdict of this test» (`qa: { prueba, veredicto }`). The server tells the
+ * page of the one who chose (event `prueba`); the page reports it to the session log, which keeps it only when the server runs in QA mode
+ * (packages/server/src/sesiones.ts, report kind `prueba`; docs/extender/qa-aventura.md). The conversation itself works as without it. */
+export const VEREDICTOS_QA = ["pasa", "en_parte", "no_pasa"] as const;
+export type PruebaQA = { prueba: string; veredicto: (typeof VEREDICTOS_QA)[number] };
 export type Nodo = { texto: string; opciones: Opcion[] };
 export type Apariencia = { modelo: string; escala: number };
 /** A deterministic conversation: which node opens (the first `entrada` whose `si` holds) and the nodes. A person's or, P3, a
@@ -215,36 +221,37 @@ const esObjeto = (v: unknown): v is O => typeof v === "object" && v !== null && 
 const en = (path: string, k: string | number) => (typeof k === "number" ? `${path}[${k}]` : path ? `${path}.${k}` : k);
 
 function campos(o: O, permitidos: string[], path: string, is: Issue[]): void {
-  for (const k of Object.keys(o)) if (!permitidos.includes(k)) is.push({ path: en(path, k), message: `campo desconocido (aquí van: ${permitidos.join(", ")})` });
+  for (const k of Object.keys(o)) if (!permitidos.includes(k)) is.push({ path: en(path, k), message: `campo desconocido (aquí van: ${permitidos.join(", ")})${quisisteDecir(k, permitidos)}` });
 }
+const unoDe = (lista: readonly string[], v: unknown) => `uno de: ${lista.join(", ")}${encontrado(v)}${quisisteDecir(v, lista)}`;
 function id(v: unknown, path: string, is: Issue[]): string {
   if (typeof v === "string" && ID.test(v)) return v;
-  is.push({ path, message: "un id: minúsculas, cifras y guiones, de 1 a 32 (p. ej. \"primeros-pasos\")" });
+  is.push({ path, message: `un id: minúsculas, cifras y guiones, de 1 a 32 (p. ej. "primeros-pasos")${encontrado(v)}` });
   return "";
 }
 function texto(v: unknown, path: string, max: number, is: Issue[], opcional = false): string {
   if (opcional && (v === undefined || v === "")) return "";
-  if (typeof v !== "string" || !v.trim()) { is.push({ path, message: `un texto de 1 a ${max} bytes` }); return ""; }
-  if (bytes(v.trim()) > max) is.push({ path, message: `como mucho ${max} bytes en UTF-8 (las letras con tilde cuentan 2): acórtalo` });
+  if (typeof v !== "string" || !v.trim()) { is.push({ path, message: `un texto de 1 a ${max} bytes${encontrado(v)}` }); return ""; }
+  if (bytes(v.trim()) > max) is.push({ path, message: `como mucho ${max} bytes en UTF-8 (las letras con tilde cuentan 2): acórtalo (tiene ${bytes(v.trim())})` });
   return v.trim();
 }
 function numero(v: unknown, path: string, min: number, max: number, is: Issue[], def?: number): number {
   if (v === undefined && def !== undefined) return def;
-  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) { is.push({ path, message: `un número entre ${min} y ${max}` }); return def ?? min; }
+  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) { is.push({ path, message: `un número entre ${min} y ${max}${encontrado(v)}` }); return def ?? min; }
   return v;
 }
 function objeto(v: unknown, path: string, is: Issue[], opcional = false): O | null {
   if (opcional && v === undefined) return null;
-  if (!esObjeto(v)) { is.push({ path, message: "un objeto { … }" }); return null; }
+  if (!esObjeto(v)) { is.push({ path, message: `un objeto { … }${encontrado(v)}` }); return null; }
   return v;
 }
 function lista(v: unknown, path: string, min: number, max: number, is: Issue[], opcional = false): unknown[] {
   if (opcional && v === undefined) return [];
-  if (!Array.isArray(v) || v.length < min || v.length > max) { is.push({ path, message: `una lista [ … ] de ${min} a ${max} elementos` }); return Array.isArray(v) ? v.slice(0, max) : []; }
+  if (!Array.isArray(v) || v.length < min || v.length > max) { is.push({ path, message: `una lista [ … ] de ${min} a ${max} elementos${encontrado(v)}` }); return Array.isArray(v) ? v.slice(0, max) : []; }
   return v;
 }
 function formato(o: O, esperado: string, is: Issue[]): void {
-  if (o.formato !== esperado) is.push({ path: "formato", message: `debe ser "${esperado}" (la primera línea dice qué es el fichero)` });
+  if (o.formato !== esperado) is.push({ path: "formato", message: `debe ser "${esperado}" (la primera línea dice qué es el fichero)${encontrado(o.formato)}` });
 }
 function posicion(v: unknown, path: string, is: Issue[], otros: string[] = []): { x: number; z: number } {
   const o = objeto(v, path, is);
@@ -267,7 +274,7 @@ function condiciones(v: unknown, path: string, is: Issue[]): Condicion[] {
     const p = Array.isArray(v) ? en(path, i) : path, o = objeto(c, p, is);
     if (!o) return { mision: "", estado: "activa" as const };
     campos(o, ["mision", "estado", "paso", "tiene"], p, is);
-    const estado = ESTADOS.includes(o.estado as Estado) ? (o.estado as Estado) : (is.push({ path: en(p, "estado"), message: `uno de: ${ESTADOS.join(", ")}` }), "activa" as const);
+    const estado = ESTADOS.includes(o.estado as Estado) ? (o.estado as Estado) : (is.push({ path: en(p, "estado"), message: unoDe(ESTADOS, o.estado) }), "activa" as const);
     const out: Condicion = { mision: id(o.mision, en(p, "mision"), is), estado };
     if (o.paso !== undefined) out.paso = id(o.paso, en(p, "paso"), is);
     if (o.tiene !== undefined) out.tiene = id(o.tiene, en(p, "tiene"), is);
@@ -276,14 +283,14 @@ function condiciones(v: unknown, path: string, is: Issue[]): Condicion[] {
   });
 }
 const parse = (f: Fichero, is: Issue[]): unknown => {
-  try { return JSON.parse(f.texto); } catch (e) { is.push({ path: "", message: `no es JSON válido: ${String((e as Error).message)}` }); return null; }
+  try { return JSON.parse(f.texto); } catch (e) { is.push({ path: "", message: `no es JSON válido: ${explicarJson(f.texto, e)}` }); return null; }
 };
 const resultado = <T>(is: Issue[], v: T): Result<T> => (is.length ? { ok: false, issues: is } : { ok: true, value: v });
 
 // ---------- mision@1 ----------
 function paso(v: unknown, path: string, is: Issue[]): Paso {
   const o = objeto(v, path, is) ?? {};
-  const tipo = TIPOS_PASO.includes(o.tipo as TipoPaso) ? (o.tipo as TipoPaso) : (is.push({ path: en(path, "tipo"), message: `uno de: ${TIPOS_PASO.join(", ")}` }), "llega_a" as const);
+  const tipo = TIPOS_PASO.includes(o.tipo as TipoPaso) ? (o.tipo as TipoPaso) : (is.push({ path: en(path, "tipo"), message: unoDe(TIPOS_PASO, o.tipo) }), "llega_a" as const);
   const base = { id: id(o.id, en(path, "id"), is), texto: texto(o.texto, en(path, "texto"), LIM.textoPaso, is) };
   const permite = (...k: string[]) => campos(o, ["id", "tipo", "texto", ...k, "grupo", "secuencia", "espera", "senala", "antes", "tema"], path, is); // any step may have these
   let p: Paso;
@@ -400,7 +407,7 @@ export function leerMision(v: unknown, idioma: string = IDIOMA_MISIONES): Result
     if (ro.tipo === "objeto") return objetoRecompensa(ro, p, is);
     if (ro.tipo === "semilla") { // Y1: a Semilla del Conocimiento into the inventory (the Reserva, features/inventario)
       campos(ro, ["tipo", "color", "n"], p, is);
-      const color = COLORES_SEMILLA.includes(ro.color as ColorSemilla) ? (ro.color as ColorSemilla) : (is.push({ path: en(p, "color"), message: `uno de: ${COLORES_SEMILLA.join(", ")}` }), "verde" as const);
+      const color = COLORES_SEMILLA.includes(ro.color as ColorSemilla) ? (ro.color as ColorSemilla) : (is.push({ path: en(p, "color"), message: unoDe(COLORES_SEMILLA, ro.color) }), "verde" as const);
       const n = ro.n === undefined ? 1 : Number.isInteger(ro.n) && (ro.n as number) >= 1 && (ro.n as number) <= 99 ? (ro.n as number) : (is.push({ path: en(p, "n"), message: "entero de 1 a 99 (cuántas semillas)" }), 1);
       return { tipo: "semilla" as const, color, n };
     }
@@ -555,7 +562,7 @@ function momento(v: unknown, path: string, dur: number, is: Issue[], def?: numbe
 }
 function pista(v: unknown, path: string, dur: number, is: Issue[]): Pista {
   const o = objeto(v, path, is) ?? {}, L = LIM_SECUENCIA;
-  const tipo = TIPOS_PISTA.includes(o.tipo as TipoPista) ? (o.tipo as TipoPista) : (is.push({ path: en(path, "tipo"), message: `uno de: ${TIPOS_PISTA.join(", ")}` }), "texto" as const);
+  const tipo = TIPOS_PISTA.includes(o.tipo as TipoPista) ? (o.tipo as TipoPista) : (is.push({ path: en(path, "tipo"), message: unoDe(TIPOS_PISTA, o.tipo) }), "texto" as const);
   const permite = (...k: string[]) => campos(o, ["tipo", ...k], path, is);
   if (tipo === "mueve") {
     permite("pnj", "claves");
@@ -654,13 +661,21 @@ function leerDialogo(v: unknown, path: string, is: Issue[], cosa = false): Dialo
     campos(n, ["texto", "opciones"], p, is);
     const opciones = lista(n.opciones, `${p}.opciones`, 0, LIM.opciones, is, true).map((x, i) => {
       const po = `${p}.opciones[${i}]`, oo = objeto(x, po, is) ?? {};
-      campos(oo, ["texto", "si", "ir", "accion", "neutra"], po, is);
+      campos(oo, ["texto", "si", "ir", "accion", "neutra", "qa"], po, is);
       const op: Opcion = { texto: texto(oo.texto, `${po}.texto`, LIM.opcion, is), si: condiciones(oo.si, `${po}.si`, is) };
       if (oo.ir !== undefined) { op.ir = id(oo.ir, `${po}.ir`, is); if (op.ir && !(op.ir in nodosO)) is.push({ path: `${po}.ir`, message: `no hay ningún nodo «${op.ir}» (hay: ${nombresNodos.join(", ")})` }); }
       const ac = accion(oo.accion, `${po}.accion`, is, cosa);
       if (ac) op.accion = ac;
       if (oo.neutra === true) op.neutra = true; // P17: not a wrong answer in a question node
       else if (oo.neutra !== undefined && oo.neutra !== false) is.push({ path: `${po}.neutra`, message: "true (esta opción no cuenta como respuesta errónea en una pregunta: «¿puede repetirlo?») o quítelo" });
+      if (oo.qa !== undefined) { // QA tests in the world: the verdict this option stands for
+        const q = objeto(oo.qa, `${po}.qa`, is) ?? {};
+        campos(q, ["prueba", "veredicto"], `${po}.qa`, is);
+        const veredicto = (VEREDICTOS_QA as readonly unknown[]).includes(q.veredicto) ? (q.veredicto as PruebaQA["veredicto"]) : null;
+        if (!veredicto) is.push({ path: `${po}.qa.veredicto`, message: `uno de: ${VEREDICTOS_QA.join(", ")}` });
+        const prueba = id(q.prueba, `${po}.qa.prueba`, is);
+        if (veredicto && prueba) op.qa = { prueba, veredicto };
+      }
       return op;
     });
     nodos[k] = { texto: texto(n.texto, `${p}.texto`, LIM.linea, is), opciones };

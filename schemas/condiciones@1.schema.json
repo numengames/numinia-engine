@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:condiciones@1",
+  "title": "condiciones@1 — the conditions of entry of a world, in layers of points",
+  "description": "<world>/aventura/condiciones.json (packages/server/src/condiciones.ts, validarCondiciones). Layers run from the house to the community, in that order; each has points a person accepts. A point is a `norma` (the service's terms; a mandatory one closes the gate) or `datos` (a data permission: it can NEVER be mandatory). A broken file is not used: the house layers apply. Lengths here are what the engine counts (UTF-16 units); the schema counts code points, so a text with emoji can pass the schema and still be refused by the engine. Keys this engine does not know are ignored. Engine-only rule: point ids must be unique within a layer.",
+  "type": "object",
+  "required": ["formato", "capas"],
+  "properties": {
+    "formato": { "const": "condiciones@1" },
+    "puerta": { "type": "boolean", "description": "true = the server's gate refuses entry until the mandatory points are accepted. The server's own option (MOTOR_CONDICIONES_PUERTA) wins over it; absent = the engine's default (off)." },
+    "capas": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "description": "One or two layers, in this order: «casa» (applies to everyone), then «comunidad» (the world's organisation, added on top).",
+      "prefixItems": [
+        { "$ref": "#/$defs/capa", "properties": { "capa": { "const": "casa" } } },
+        { "$ref": "#/$defs/capa", "properties": { "capa": { "const": "comunidad" } } }
+      ]
+    }
+  },
+  "$defs": {
+    "capa": {
+      "type": "object",
+      "required": ["capa", "version", "puntos"],
+      "properties": {
+        "capa": { "enum": ["casa", "comunidad"], "description": "Which layer: «casa» first, «comunidad» second." },
+        "nombre": { "type": "string", "pattern": "\\S", "maxLength": 60, "description": "What the bubble calls this layer («Numen Games»); absent = «Las de la casa» / «Las de la comunidad». Not blank." },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40, "description": "The version of this layer's text; a person who accepted another version is asked again." },
+        "versionWeb": { "type": "string", "pattern": "\\S", "maxLength": 80, "description": "The version of the numinia.com terms this text reproduces (e.g. «terms@1.0.1+privacy@2.1.0»); a signed pass saying exactly this counts the layer's norms as accepted. Not blank." },
+        "puntos": { "type": "array", "minItems": 1, "maxItems": 20, "description": "The points of the layer.", "items": { "$ref": "#/$defs/punto" } }
+      }
+    },
+    "punto": {
+      "type": "object",
+      "required": ["id", "titulo", "texto", "obligatorio"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "1–32 characters: a-z, 0-9 and dash. Unique in its layer." },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 120, "description": "The line the person sees." },
+        "texto": { "type": "string", "minLength": 1, "maxLength": 8000, "description": "The full text, read by scrolling." },
+        "obligatorio": { "type": "boolean", "description": "true = no entry without accepting it (only for a `norma`)." },
+        "tipo": { "enum": ["norma", "datos"], "description": "«norma» (the default) can close the gate; «datos» is an optional permission about data and can never be mandatory." }
+      },
+      "if": { "properties": { "tipo": { "const": "datos" }, "obligatorio": { "const": true } }, "required": ["tipo", "obligatorio"] },
+      "then": { "properties": { "obligatorio": { "const": false } } }
+    }
+  }
+}

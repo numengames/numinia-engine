@@ -288,7 +288,7 @@ test("per-tick cost: 1,000 players all waiting to arrive somewhere (limits: misi
   const guardado: Saved = { version: 1, state: [], store: players.map((e) => [`p:g${e}`, { v: 1, activas: { "primeros-pasos": { paso: 0, tiene: [] } }, hechas: [], seguida: "primeros-pasos" }]) };
   let tick = 0, enviados = 0;
   const rt = new ServerRuntime(crearMisiones({ aventura: EJEMPLO }), {
-    players: () => players, position: (e) => pos.get(e) ?? null, send: () => { enviados++; }, tick: () => tick, log: () => {},
+    players: () => players, position: (e) => (pos.get(e) ?? null) as never, send: () => { enviados++; }, tick: () => tick, log: () => {},
     who: (e) => ({ id: `g${e}`, nombre: `Invitado ${e}` }), storage: { load: (f) => (f === "misiones" ? guardado : null), record: () => {} },
   });
   for (const e of players) { rt.join(e); rt.identify(e); }

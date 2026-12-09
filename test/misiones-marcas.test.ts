@@ -62,7 +62,7 @@ test("formats: pnj@1 `oficio` — valid, too long, not text, absent; the plug's 
   const raro = leerPnj({ ...base, oficios: "Carpintero" });
   assert.ok(!raro.ok && raro.issues.some((i) => i.path === "oficios" && /aquí van: .*oficio/.test(i.message)), "a typo lists the fields, oficio among them");
   assert.deepEqual([pnjDecl.issues, misionesDecl.issues], [[], []]);
-  assert.equal(pnjDecl.version, 7); // v7: `oculto` (test/pnj-oculto.test.ts); v6 (P16): the event `ronda`; v5 (P2): `reposo`, `mira` and the event `sitio` (test/pnj-viva.test.ts); v4: `voz` (test/pnj-voz.test.ts)
+  assert.equal(pnjDecl.version, 9); // v9: the offer card on `dialogo` (test/lector.test.ts); v8: the QA event `prueba`; // v7: `oculto` (test/pnj-oculto.test.ts); v6 (P16): the event `ronda`; v5 (P2): `reposo`, `mira` and the event `sitio` (test/pnj-viva.test.ts); v4: `voz` (test/pnj-voz.test.ts)
   assert.deepEqual(pnjDecl.state!.fields.oficio, { kind: "text", maxBytes: 40, default: "" });
   assert.equal(misionesDecl.version, 15); // v15 (J15): `entrega` in `marcas`; v14 (H2): the class totals (two intents, three events); v13 (P17): the question counters in the event; v12 (P13): the end card events; v11 (P10): step `foto`, intent `foto`, `fotos` in the event; v10 (P4): marcables; v9 (P3): inspectable things, `callan`, `pistas`, the abrirLibro event; v8 (Y3): `otorga` may carry `objeto`; v7 (T1): step `hace`; v6 (N10): the server-only `concedido` for «objeto» rewards
   const ev = misionesDecl.events!.marcas;

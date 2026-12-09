@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:naturaleza@1",
+  "title": "naturaleza@1 — the low-poly nature of a world: relief, trees, grass, pond, fauna",
+  "description": "<world>/entorno/naturaleza.json, written `\"schema\": \"numinia-engine/naturaleza@1\"` (features/naturaleza/esquema.ts, leerNaturaleza). The file's presence is the switch: `activa` defaults to true. Every key is optional; an unknown key is an error (as in the engine). Numbers: `semilla`, `tamano` and `plaza` are whole numbers. `paleta` and `estacion` mean the same (the season); if both come, `estacion` wins. Engine-only rules: every id in `fauna.especies` must exist in the table the world uses (its own fauna.json or the house one) — this schema only checks the id's shape —, and the ids joined by commas must fit in 512 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "numinia-engine/naturaleza@1", "description": "The format tag; may be left out." },
+    "activa": { "type": "boolean", "description": "false switches the nature off and leaves the flat ground." },
+    "semilla": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Same number, same landscape." },
+    "tamano": { "type": "integer", "minimum": 100, "maximum": 400, "description": "Metres of side of the world; 200 is usual." },
+    "plaza": { "type": "integer", "minimum": 4, "maximum": 40, "description": "Radius in metres of the flat circle where people appear; no trees there." },
+    "densidad": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How much is drawn: 1 = the most the device bears, 0 = nothing.",
+      "properties": {
+        "arboles": { "type": "number", "minimum": 0, "maximum": 1, "description": "Trees." },
+        "hierba": { "type": "number", "minimum": 0, "maximum": 1, "description": "Grass." }
+      }
+    },
+    "estanque": { "type": "boolean", "description": "true = a pond with water; false = none." },
+    "paleta": { "enum": ["verano", "otono", "primavera"], "description": "The season (the colour of meadows and leaves). Legacy name of `estacion`." },
+    "estacion": { "enum": ["verano", "otono", "primavera"], "description": "The season (the colour of meadows and leaves); wins over `paleta`." },
+    "fauna": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The electronic butterflies, fireflies and birds.",
+      "properties": {
+        "activa": { "type": "boolean", "description": "false = no creatures." },
+        "densidad": { "type": "number", "minimum": 0, "maximum": 1, "description": "0 = none, 1 = the most the device bears." },
+        "especies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "description": "Ids of the species allowed (each once); leave the key out for all of them.",
+          "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+        }
+      }
+    }
+  }
+}

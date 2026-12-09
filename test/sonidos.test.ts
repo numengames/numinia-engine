@@ -144,7 +144,7 @@ test("S6: todo es CC0, todo tiene autor, fuente y texto accesible, y todo es de 
     assert.equal(s.licencia, "CC0-1.0", `${s.id}: en la biblioteca de la casa solo entra CC0`);
     assert.ok(s.autor.length > 0, `${s.id}: sin autor`);
     // el colchón no viene de una URL: lo cedió un amigo de Numinia, y su procedencia es esa frase
-    if (s.id !== COLCHON_ID) assert.ok(s.fuente.length > 0 && s.fuente.every((u) => /^https?:\/\//.test(u)), `${s.id}: sin fuente verificable`);
+    if (s.id !== COLCHON_ID) assert.ok(s.fuente.length > 0 && (s.fuente as string[]).every((u) => /^https?:\/\//.test(u)), `${s.id}: sin fuente verificable`);
     else assert.ok(s.fuente.length > 0 && /Numinia/.test(s.fuente[0]), `${s.id}: su procedencia se dice en una frase`);
     assert.ok(s.texto.trim().length > 3, `${s.id}: todo sonido lleva su texto para quien no oye (XAUR, WCAG 2.2)`);
     assert.ok((LOTES as readonly string[]).includes(s.lote), `${s.id}: lote «${s.lote}» no entra en el motor`);

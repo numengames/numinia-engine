@@ -108,11 +108,11 @@ test("el ducking baja música, ambiente y efectos, y no toca ni la interfaz ni l
   for (const nombre of INMUNES) assert.equal(bus(b, nombre).gain.value, antes[nombre], `${nombre} no se duckea nunca`);
   assert.equal(bus(b, "pasos-propios").gain.value, antes["pasos-propios"], "tus pasos no son conversación");
   assert.equal(b.n.estado().duck, true);
-  for (const nombre of Object.keys(DUCK_DB)) assert.ok(bus(b, nombre as never).gain.objetivos.some(([, tau]) => tau === DUCK_ATAQUE_S), "entra en 80 ms");
+  for (const nombre of Object.keys(DUCK_DB)) assert.ok((bus(b, nombre as never).gain as unknown as Param).objetivos.some(([, tau]) => tau === DUCK_ATAQUE_S), "entra en 80 ms");
   b.n.duck(false);
   for (const nombre of Object.keys(DUCK_DB)) {
     assert.equal(bus(b, nombre as never).gain.value, 1, `${nombre} vuelve entero`);
-    assert.ok(bus(b, nombre as never).gain.objetivos.some(([, tau]) => tau === DUCK_RECUPERA_S), "y sale en 600 ms, más despacio");
+    assert.ok((bus(b, nombre as never).gain as unknown as Param).objetivos.some(([, tau]) => tau === DUCK_RECUPERA_S), "y sale en 600 ms, más despacio");
   }
   assert.equal(b.n.estado().duck, false);
 });

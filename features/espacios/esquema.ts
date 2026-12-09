@@ -1,6 +1,7 @@
 // espacios — the world's file and the pure rules (v1, Y50+Y51). Kept apart from feature.ts so the page (which only needs the
 // declaration) does not carry the reader or the placement rules: the server and the composition root import this file.
 // Every number here is an INTEGER in centimetres: the rules decide with integers, so the same orders give the same result.
+import { encontrado } from "../../packages/core/src/index.ts";
 import { ESPACIOS_MAX, ESPACIO_OBJETOS_MAX } from "./feature.ts";
 
 /** A kind of thing that can be placed: height and footprint width (cm) and what it may rest on ("suelo" = the floor, or another type's id). */
@@ -38,7 +39,7 @@ export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: 
   if (typeof crudo !== "object" || Array.isArray(crudo)) return { valor, tipos, problemas: [{ path: "espacios", message: `espacios.json es un objeto: ${PLANTILLA}` }], activa: false };
   const o = crudo as { schema?: unknown; activa?: unknown; espacios?: unknown; cosas?: unknown };
   if (o.activa !== undefined && typeof o.activa !== "boolean") problemas.push({ path: "espacios.activa", message: "activa: true o false (encendido si falta); el interruptor de Entorno lo escribe" });
-  if (o.schema !== undefined && o.schema !== "numinia-engine/espacios@1") problemas.push({ path: "espacios.schema", message: "el esquema es \"numinia-engine/espacios@1\"" });
+  if (o.schema !== undefined && o.schema !== "numinia-engine/espacios@1") problemas.push({ path: "espacios.schema", message: `el esquema es "numinia-engine/espacios@1"${encontrado(o.schema)}` });
   if (o.cosas !== undefined) {
     if (typeof o.cosas !== "object" || o.cosas === null || Array.isArray(o.cosas)) problemas.push({ path: "espacios.cosas", message: "cosas: { \"caja\": { \"alto\": 1, \"ancho\": 1, \"sobre\": [\"suelo\", \"caja\"] } } (metros)" });
     else {
@@ -48,8 +49,8 @@ export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: 
         if (!/^[a-z0-9-]{1,16}$/.test(id)) { problemas.push({ path, message: "un tipo se llama con 1 a 16 letras minúsculas, cifras o guiones" }); continue; }
         const m = (k: string) => (typeof c?.[k] === "number" && Number.isFinite(c[k] as number) && (c[k] as number) >= 0.01 && (c[k] as number) <= 20 ? Math.round((c[k] as number) * 100) : null);
         const alto = m("alto"), ancho = m("ancho");
-        if (alto === null || ancho === null) { problemas.push({ path, message: "alto y ancho en metros, de 0,01 a 20" }); continue; }
-        if (!Array.isArray(c.sobre) || !c.sobre.length || c.sobre.some((s) => typeof s !== "string")) { problemas.push({ path: `${path}.sobre`, message: "sobre: lista de dónde puede ir, \"suelo\" o el nombre de otro tipo" }); continue; }
+        if (alto === null || ancho === null) { problemas.push({ path, message: `alto y ancho en metros, de 0,01 a 20; encontrado: alto ${JSON.stringify(c?.alto) ?? "nada"}, ancho ${JSON.stringify(c?.ancho) ?? "nada"}` }); continue; }
+        if (!Array.isArray(c.sobre) || !c.sobre.length || c.sobre.some((s) => typeof s !== "string")) { problemas.push({ path: `${path}.sobre`, message: `sobre: lista de dónde puede ir, "suelo" o el nombre de otro tipo${encontrado(c.sobre)}` }); continue; }
         propios[id] = { alto, ancho, sobre: (c.sobre as string[]).slice(0, 8) };
       }
       if (Object.keys(propios).length) tipos = propios;
@@ -59,14 +60,14 @@ export function leerEspacios(crudo: unknown): { valor: EspacioFichero[]; tipos: 
   const vistos = new Set<string>(), lista = Array.isArray(o.espacios) ? o.espacios : [];
   for (const [i, c] of lista.entries()) {
     const path = `espacios.espacios[${i}]`, e = c as Record<string, unknown>;
-    if (!e || typeof e !== "object" || Array.isArray(e)) { problemas.push({ path, message: "cada espacio es un objeto" }); continue; }
+    if (!e || typeof e !== "object" || Array.isArray(e)) { problemas.push({ path, message: `cada espacio es un objeto { id, nombre, x, z, radio, tope }${encontrado(c)}` }); continue; }
     const id = String(e.id ?? "");
-    if (!/^[a-z0-9-]{1,16}$/.test(id)) { problemas.push({ path: `${path}.id`, message: "un id de 1 a 16 letras minúsculas, cifras o guiones" }); continue; }
+    if (!/^[a-z0-9-]{1,16}$/.test(id)) { problemas.push({ path: `${path}.id`, message: `un id de 1 a 16 letras minúsculas, cifras o guiones${encontrado(e.id)}` }); continue; }
     if (vistos.has(id)) { problemas.push({ path: `${path}.id`, message: `«${id}» está repetido` }); continue; }
     const num = (k: string) => typeof e[k] === "number" && Number.isFinite(e[k] as number);
-    if (!num("x") || !num("z")) { problemas.push({ path, message: "x y z en metros (números)" }); continue; }
-    if (e.radio !== undefined && (!num("radio") || (e.radio as number) < 2 || (e.radio as number) > 60)) { problemas.push({ path: `${path}.radio`, message: "radio: de 2 a 60 metros (8 si falta)" }); continue; }
-    if (e.tope !== undefined && (!num("tope") || !Number.isInteger(e.tope) || (e.tope as number) < 0 || (e.tope as number) > ESPACIO_OBJETOS_MAX)) { problemas.push({ path: `${path}.tope`, message: `tope: entero de 0 a ${ESPACIO_OBJETOS_MAX} (el máximo de limits.json space_objects_max; ${ESPACIO_OBJETOS_MAX} si falta)` }); continue; }
+    if (!num("x") || !num("z")) { const k = !num("x") ? "x" : "z"; problemas.push({ path: `${path}.${k}`, message: `x y z en metros (números): falta «${k}» o no es un número${encontrado(e[k])}` }); continue; }
+    if (e.radio !== undefined && (!num("radio") || (e.radio as number) < 2 || (e.radio as number) > 60)) { problemas.push({ path: `${path}.radio`, message: `radio: de 2 a 60 metros (8 si falta)${encontrado(e.radio)}` }); continue; }
+    if (e.tope !== undefined && (!num("tope") || !Number.isInteger(e.tope) || (e.tope as number) < 0 || (e.tope as number) > ESPACIO_OBJETOS_MAX)) { problemas.push({ path: `${path}.tope`, message: `tope: entero de 0 a ${ESPACIO_OBJETOS_MAX} (el máximo de limits.json space_objects_max; ${ESPACIO_OBJETOS_MAX} si falta)${encontrado(e.tope)}` }); continue; }
     const nombre = e.nombre === undefined ? `Espacio ${id}` : cortar(e.nombre, 40);
     if (!nombre) { problemas.push({ path: `${path}.nombre`, message: "un nombre de 1 a 40 bytes (se corta si es más largo)" }); continue; }
     if (valor.length >= ESPACIOS_MAX) { problemas.push({ path, message: `como mucho ${ESPACIOS_MAX} espacios por mundo` }); break; }

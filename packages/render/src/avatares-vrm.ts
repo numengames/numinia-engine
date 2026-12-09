@@ -9,7 +9,7 @@ import { VRMExpressionMorphTargetBind, VRMHumanoid, VRMLoaderPlugin, VRMUtils } 
 import type { MToonMaterialLoaderPlugin, VRM, VRMHumanBones } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, createVRMAnimationHumanoidTracks } from "@pixiv/three-vrm-animation";
 import type { VRMAnimation } from "@pixiv/three-vrm-animation";
-import { TRIANGULOS_MAX } from "./avatares-politica.ts";
+import { TRIANGULOS_MAX, acercarA, metaPie } from "./avatares-politica.ts";
 import { promedioColor } from "./cuerpo-vr.ts";
 import { materialAvatar } from "./avatar-material.ts";
 import { bajarCadera } from "./pierna-ik.ts";
@@ -324,8 +324,8 @@ function puntosDeSuela(vrm: VRM): Float32Array | null {
 }
 
 /** What the gait polish does to one copy between frames (see avatares-politica.ts `esMarcha`): the fade 0…1 and the head's slow average. */
-export type Ajuste = { marcha: number; cuello: THREE.Quaternion; cabeza: THREE.Quaternion; listo: boolean; suela: number; inclinar: number; ladear: number; vAntes: number; rumboAntes: number; /** how much of the relaxed hand the fingers wear (0…1) */ manos: number };
-export const nuevoAjuste = (): Ajuste => ({ marcha: 0, cuello: new THREE.Quaternion(), cabeza: new THREE.Quaternion(), listo: false, suela: 0, inclinar: 0, ladear: 0, vAntes: 0, rumboAntes: 0, manos: 0 });
+export type Ajuste = { marcha: number; cuello: THREE.Quaternion; cabeza: THREE.Quaternion; listo: boolean; suela: number; /** how far each ankle is held up (m, negative = reached down onto a lower tread): [left, right] */ pies: [number, number]; /** how far the whole body is held up (m) where a leg cannot bend any further to bring its ankle up */ cuerpo: number; /** how far the body is drawn under the simulation's height, where the stair's step is not yet under its centre (m) */ caida: number; inclinar: number; ladear: number; vAntes: number; rumboAntes: number; /** how much of the relaxed hand the fingers wear (0…1) */ manos: number };
+export const nuevoAjuste = (): Ajuste => ({ marcha: 0, cuello: new THREE.Quaternion(), cabeza: new THREE.Quaternion(), listo: false, suela: 0, pies: [0, 0], cuerpo: 0, caida: 0, inclinar: 0, ladear: 0, vAntes: 0, rumboAntes: 0, manos: 0 });
 
 type DedoNodo = { hueso: THREE.Object3D; dedo: (typeof DEDOS)[number]; junta: 0 | 1 | 2; der: boolean };
 const _dedos = new WeakMap<Copia, DedoNodo[]>(); // the 30 finger bones of a copy, found once
@@ -420,4 +420,93 @@ export function suelaMasBaja(c: Copia): number | null {
     for (let k = 0; k < SUELA_PUNTOS; k++) { _p.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld); min = Math.min(min, _p.y - base); }
   }
   return min === Infinity ? null : min;
+}
+
+const _pp = new THREE.Vector3();
+/**
+ * Keep each foot out of the SLOPE it steps on (QA 7-12: «las cuestas las sube, pero se le siguen enterrando los pies»). `suelaMasBaja` + the body lift
+ * only know a flat floor at the root's height, so on a ramp the foot reaching uphill (or any foot ahead of the body) goes under the surface by
+ * reach × tan(slope). Here every sole point is compared with the surface under THAT point (`superficie(x, z)` = the walkable height, m): the
+ * deepest one says how far the ankle must come up, and the knee bends for it with the hips staying put (the same two-bone solve as `bajarCadera`).
+ * Only ever lifts (a foot above the surface is left to the clip). `raizY` = the world height the root will have this frame. Call after
+ * `humanoid.update()` and the body lift; returns true when a leg changed, so the caller runs `humanoid.update()` once more.
+ * `meta` = how far each ankle must come up now (m), `aj.pies` = the smoothed value (rises at once, relaxes in a few frames).
+ */
+export function ajustarPies(c: Copia, aj: Ajuste, o: { raizY: number; superficie: (x: number, z: number) => number; dt: number; max: number; sube: number; baja: number; /** rate (1/s) at which a planted foot reaches down onto a lower tread */ bajaPie: number }): boolean {
+  const s = c.plantilla.suela;
+  if (!s) return false;
+  const e = c.plantilla.vrm.meta.metaVersion === "0" ? -1 : 1;
+  c.raiz.getWorldPosition(_p);
+  const base = _p.y;
+  let cambio = false, cuerpo = 0;
+  for (let lado = 0; lado < 2; lado++) {
+    const pie = c.humanoid.getRawBoneNode(lado === 0 ? "leftFoot" : "rightFoot");
+    if (!pie) continue;
+    pie.updateWorldMatrix(true, false);
+    let falta = 0, hueco = Infinity, bajo = Infinity;
+    for (let k = 0; k < SUELA_PUNTOS; k++) {
+      _pp.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld);
+      const sup = o.superficie(_pp.x, _pp.z), y = _pp.y - base + o.raizY;
+      bajo = Math.min(bajo, _pp.y - base);
+      if (Number.isFinite(sup)) { falta = Math.max(falta, sup - y); hueco = Math.min(hueco, y - sup); }
+    }
+    // up out of a surface (as before), or down onto a tread lower than the floor the clip planted the foot on (stairs)
+    const meta = metaPie(falta, hueco, bajo, o.max);
+    const d = meta - aj.pies[lado];
+    aj.pies[lado] = Math.abs(d) < 0.0005 ? meta : aj.pies[lado] + d * (1 - Math.exp(-(d > 0 ? o.sube : meta < 0 ? o.bajaPie : o.baja) * Math.max(0, o.dt)));
+    // what the ankle cannot do (past `max`, or a knee already as bent as the solve allows) the whole body does instead: a hip that rises on a steep slope
+    // is a walker climbing, a foot under the slope is a bug
+    let pendiente = Math.max(0, falta - Math.max(0, aj.pies[lado]));
+    if (Math.abs(aj.pies[lado]) >= 0.002) {
+      const nombre = lado === 0 ? "left" : "right", h = c.humanoid;
+      const su = h.getNormalizedBoneNode(`${nombre}UpperLeg` as "leftUpperLeg"), inf = h.getNormalizedBoneNode(`${nombre}LowerLeg` as "leftLowerLeg"), pi = h.getNormalizedBoneNode(`${nombre}Foot` as "leftFoot"), cad = h.getNormalizedBoneNode("hips");
+      if (su && inf && pi && cad) {
+        pi.updateWorldMatrix(true, false);
+        const y0 = _pp.setFromMatrixPosition(pi.matrixWorld).y;
+        _arriba.set(0, 1, 0).applyQuaternion(_qh.copy(cad.quaternion).invert());
+        if (bajarCadera({ superior: su, inferior: inf, pie: pi }, _arriba, aj.pies[lado], e)) cambio = true;
+        su.updateWorldMatrix(true, true);
+        if (aj.pies[lado] > 0) pendiente += Math.max(0, aj.pies[lado] - (_pp.setFromMatrixPosition(pi.matrixWorld).y - y0)); // the rise the knee could not make
+      } else if (aj.pies[lado] > 0) pendiente += aj.pies[lado];
+    }
+    cuerpo = Math.max(cuerpo, pendiente);
+  }
+  // a leg that stops short also swings the foot a little sideways (into a rising slope), and a foot reached down onto a tread turns the thigh and the foot with it:
+  // look again at the pose as it is now. What is still under the surface comes from the body (a foot that rose) or from the ankle itself (a foot that reached down:
+  // it never leaves a sole inside a step)
+  const bajando = aj.pies[0] < -0.002 || aj.pies[1] < -0.002;
+  if (cuerpo > 0.001 || bajando) {
+    c.humanoid.update();
+    c.raiz.getWorldPosition(_p);
+    const hoy = _p.y;
+    for (let lado = 0; lado < 2; lado++) {
+      const pie = c.humanoid.getRawBoneNode(lado === 0 ? "leftFoot" : "rightFoot");
+      if (!pie) continue;
+      pie.updateWorldMatrix(true, false);
+      let falta = 0;
+      for (let k = 0; k < SUELA_PUNTOS; k++) {
+        _pp.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld);
+        const sup = o.superficie(_pp.x, _pp.z);
+        if (Number.isFinite(sup)) falta = Math.max(falta, sup - (_pp.y - hoy + o.raizY + cuerpo));
+      }
+      if (aj.pies[lado] < -0.002) { // the reaching foot: bring up what is still under the tread (edge check), the body stays where it is
+        if (!(falta > 0.004)) continue;
+        const nombre = lado === 0 ? "left" : "right", h = c.humanoid;
+        const su = h.getNormalizedBoneNode(`${nombre}UpperLeg` as "leftUpperLeg"), inf = h.getNormalizedBoneNode(`${nombre}LowerLeg` as "leftLowerLeg"), pi = h.getNormalizedBoneNode(`${nombre}Foot` as "leftFoot"), cad = h.getNormalizedBoneNode("hips");
+        if (!su || !inf || !pi || !cad) continue;
+        _arriba.set(0, 1, 0).applyQuaternion(_qh.copy(cad.quaternion).invert());
+        const yAntes = (pi.updateWorldMatrix(true, false), _pp.setFromMatrixPosition(pi.matrixWorld).y);
+        const pedido = Math.min(falta, o.max);
+        if (bajarCadera({ superior: su, inferior: inf, pie: pi }, _arriba, pedido, e)) {
+          aj.pies[lado] += pedido;
+          // a short leg's knee stops at its limit before the ankle is where it was asked: what it did not bring up (the sole would stay in the tread's edge) the body does
+          su.updateWorldMatrix(true, true);
+          cuerpo += Math.max(0, falta - Math.max(0, _pp.setFromMatrixPosition(pi.matrixWorld).y - yAntes));
+        } else cuerpo += falta;
+      } else if (falta > 0) cuerpo += falta;
+    }
+    cambio = true;
+  }
+  aj.cuerpo = cuerpo > aj.cuerpo ? cuerpo : acercarA(aj.cuerpo, cuerpo, o.dt, o.baja);
+  return cambio;
 }

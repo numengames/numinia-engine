@@ -7,6 +7,8 @@
 //     duels (`duelo` + `remoto`: what the AR wall joins) uses that one, as always.
 // Recipe: docs/extender/dardos.md.
 
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
+
 /** `nombre`: how people call the linked world, in the sentence «Dardos de <nombre> en tu pared» (optional; a world that links elsewhere says it in its dardos.json). */
 export type EnlaceDardos = { servidor: string; diana: string; nombre?: string };
 
@@ -50,16 +52,16 @@ export function leerEnlace(crudo: unknown): Lectura {
   if (c.enlace === false) return { ok: true, value: null, origen: "apagado" };
   const issues: Problema[] = [];
   const e = c.enlace;
-  if (typeof e !== "object" || Array.isArray(e)) return { ok: false, issues: [{ path: "enlace", message: "debe ser false o un objeto { servidor, diana, nombre }" }], value: { ...ENLACE_DARDOS }, origen: "casa" };
+  if (typeof e !== "object" || Array.isArray(e)) return { ok: false, issues: [{ path: "enlace", message: `debe ser false o un objeto { servidor, diana, nombre }${encontrado(e)}` }], value: { ...ENLACE_DARDOS }, origen: "casa" };
   const o = e as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (k !== "servidor" && k !== "diana" && k !== "nombre") issues.push({ path: `enlace.${k}`, message: "campo desconocido (solo servidor, diana y nombre)" });
+  for (const k of Object.keys(o)) if (k !== "servidor" && k !== "diana" && k !== "nombre") issues.push({ path: `enlace.${k}`, message: `campo desconocido (solo servidor, diana y nombre)${quisisteDecir(k, ["servidor", "diana", "nombre"])}` });
   let servidor = ENLACE_DARDOS.servidor, diana = ENLACE_DARDOS.diana, nombre: string | undefined = ENLACE_DARDOS.nombre;
   if ("servidor" in o) {
     const u = leerServidor(o.servidor);
-    if (u) { servidor = String(o.servidor); if (servidor !== ENLACE_DARDOS.servidor) nombre = undefined; /* another server is not «la Torre de los Alquimistas» */ } else issues.push({ path: "enlace.servidor", message: "debe ser una dirección ws:// o wss:// con la ruta del servidor (p. ej. wss://mundo.example/ws), sin usuario, parámetros ni #" });
+    if (u) { servidor = String(o.servidor); if (servidor !== ENLACE_DARDOS.servidor) nombre = undefined; /* another server is not «la Torre de los Alquimistas» */ } else issues.push({ path: "enlace.servidor", message: "debe ser una dirección ws:// o wss:// con la ruta del servidor (p. ej. wss://mundo.example/ws), sin usuario, parámetros ni #" + encontrado(o.servidor) });
   }
   if ("diana" in o) {
-    if (typeof o.diana === "string" && ID_DIANA.test(o.diana)) diana = o.diana; else issues.push({ path: "enlace.diana", message: "debe ser el id de una diana: 1-16 caracteres a-z, 0-9 o guion" });
+    if (typeof o.diana === "string" && ID_DIANA.test(o.diana)) diana = o.diana; else issues.push({ path: "enlace.diana", message: `debe ser el id de una diana: 1-16 caracteres a-z, 0-9 o guion${encontrado(o.diana)}` });
   }
   if ("nombre" in o) {
     const n = limpiarNombreMundo(o.nombre);

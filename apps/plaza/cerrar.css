@@ -7,3 +7,10 @@ button.cierre {
 }
 button.cierre .icono { flex: none; width: 18px; height: 18px; }
 html[data-aparato^="movil"] button.cierre { min-width: 44px; min-height: 44px; }
+/* The «Esc» key cap rides in the markup on keyboard devices but shows only in a house panel's header (marco-casa.css). */
+button.cierre .cierre-tecla {
+  display: none;
+  font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 2px 4px; border-radius: 4px;
+  border: 1px solid currentColor;
+}

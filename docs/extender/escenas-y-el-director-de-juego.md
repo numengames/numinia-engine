@@ -35,3 +35,7 @@ Una aventura trae sus escenas en `escenas/<id>.json` (el id es el nombre del fic
 - **Convocar no mueve a nadie**: cada persona recibe «Ir / Ahora no». «Ir» enciende una baliza en el sitio y quien
   convocó ve cuántas vienen.
 - `node tools/aventura.ts <carpeta>` comprueba las escenas; una mal escrita no se carga y el registro dice por qué.
+
+## From llms.txt: Game Director (N6), summary (moved verbatim)
+
+Game Director (N6): features/director — who may direct (action `dirigir` = STD-052 `manage-rituals`; Moderación holds it; AIs never, PERMISOS_IA) puts scenes (escena@1, `aventura/escenas/<id>.json`: `nombre`, optional `preset` (a house preset) and/or `entorno` (a partial entorno@1 without suelo/aparicion/mapa) and `narracion` (≤ 280 bytes); applied by features/entorno over the world's own entorno.json, so no leftovers; the house presets are scenes too), narrates a line to everyone (`narracion`, the page's #narrador banner) and summons people to where they stand (`convocatoria`: each page answers `acudir` yes/no, «Ir» only lights a beacon — nobody is moved; only the caller gets the counts). Also from the chat: /escenas, /escena <name|number>, /narrar <text>, /convocar [text]. Directors may also `ajustar` the environment live. Page: apps/plaza/director.ts (button «Dirigir», key K). Checked by `node tools/aventura.ts`. Design and later cuts (give things, show/hide, per-object grip, VR wrist menu, AI assistant/AI director): docs/BACKLOG.md N6.

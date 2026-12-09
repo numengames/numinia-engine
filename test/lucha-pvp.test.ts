@@ -233,7 +233,7 @@ test("pvp flag: conMundo reads entorno.json — pvp true turns it on for a world
     const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, features: partes, log: (l) => log.push(l), identitySign: sign });
     const c0 = crearCliente((ev, m) => { if (ev === "estado") eventos.push(String(m.estado)); }), c1 = crearCliente();
     const ts = [inst.join(0), inst.join(1)];
-    const ss = [new ClientSession(ts[0], { features: [c0.part], identity: keeper(), view: {} }), new ClientSession(ts[1], { features: [c1.part], identity: keeper(), view: {} })];
+    const ss = [new ClientSession(ts[0], { features: [c0.part], identity: keeper(), view: {} as never }), new ClientSession(ts[1], { features: [c1.part], identity: keeper(), view: {} as never })];
     const pump = (n: number) => { for (let i = 0; i < n; i++) { for (const x of ts) x.flush(); inst.tick(); for (const x of ts) x.flush(); } };
     pump(2);
     for (const [i, x] of [[0, 0], [1, 1]] as const) { inst.sim.tf.cols.x[ss[i].entity] = fx(x); inst.sim.tf.cols.z[ss[i].entity] = fx(0); }

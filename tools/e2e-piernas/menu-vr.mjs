@@ -11,9 +11,10 @@
 // hands on (constructor-xr.ts).
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? (await import("node:fs")).globSync("/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell").sort().at(-1);
+const CHROME = resolveChrome();
 const BASE0 = process.env.BASE ?? "http://127.0.0.1:5173/?server=ws://127.0.0.1:8790";
 const BASE = BASE0.includes("webgl2") ? BASE0 : BASE0.replace("?", "?webgl2&"); // IWER draws through WebGL
 if (!existsSync(PW) || !existsSync(CHROME ?? "")) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
@@ -66,7 +67,9 @@ async function pierna() {
       const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, Math.hypot(dx, dz));
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cx = Math.cos(pitch / 2), sx = Math.sin(pitch / 2);
       c.quaternion.set(cy * sx, sy * cx, -sy * sx, cy * cx);
-    };`);
+    };
+    // J3c: a stand-in speech recogniser (the real one needs the browser's online service): one result after 150 ms, the text in __dictado
+    globalThis.SpeechRecognition = class { start() { setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: globalThis.__dictado || 'Dictado de prueba' }]] }); this.onend && this.onend(); }, 150); } stop() {} abort() {} };`);
   const ctxB = await browser.newContext({ viewport: { width: 640, height: 400 } }); // someone else here, for «Gente»
   const r = { ok: false, pasos: [] };
   const paso = (nombre, ok, datos = {}) => { r.pasos.push({ paso: nombre, ok, ...datos }); if (!ok) throw new Error(`${nombre}: ${JSON.stringify(datos)}`); };
@@ -200,7 +203,9 @@ async function pierna() {
     const FRASES = ["¡Hola!", "Sí", "No", "Gracias", "Ven aquí", "Un momento"];
     paso("rayo + gatillo en «Chat» cambia de sección", (await pulsarZona(ID_SECCION(7))) && await esperar(() => globalThis.__numinia.view.vr.menu.vista === "chat", null, 3000));
     const ec = await ctl(() => globalThis.__numinia.view.vr.menu.estado());
-    paso("«Chat» pone seis frases rápidas como botones", ec.contenido === "chat" && ec.botones === 6, { contenido: ec.contenido, botones: ec.botones });
+    paso("«Chat» pone seis frases rápidas y la fila de escribir (teclado y dictado: lo que el navegador puede) como botones", ec.contenido === "chat" && ec.botones === 8, { contenido: ec.contenido, botones: ec.botones });
+    const formasVR = await ctl(() => globalThis.__numinia.escribirVR.formas());
+    paso("el teclado y el dictado se ofrecen por capacidad (J3c)", JSON.stringify(formasVR) === JSON.stringify(["teclado", "dictado"]), { formasVR });
     const frases = await ctl(() => globalThis.__numinia.menuVR.contenido("chat").frases.map((f) => f.texto));
     paso("y son las del encargo", JSON.stringify(frases) === JSON.stringify(FRASES), { frases });
     await a.waitForTimeout(300); await lienzo("menu", "vr-menu-chat-vacio");
@@ -224,6 +229,27 @@ async function pierna() {
     const notas = await ctl(() => globalThis.__notas);
     paso("ocho pulsaciones seguidas: no salen todas (el ritmo de la página) y la rechazada dice por qué", nuevas.length >= 1 && nuevas.length < 8 && notas.some((t) => /deprisa/.test(t)), { enviadas: nuevas.length, notas });
     await a.waitForTimeout(300); await lienzo("menu", "vr-menu-chat-lleno");
+    // J3c: the entry row. «Teclado» (ray + trigger) opens the chat box with focus, as the system keyboard would; what is typed + Enter goes
+    // out through the same chat as the computer's and B reads it. The panel offers closing the keyboard meanwhile.
+    await a.waitForTimeout(3500); // the pace refills
+    paso("pulsar «Teclado» con el rayo", await pulsarZona(100 + 6));
+    paso("la caja del chat se abre con el foco (el teclado del sistema escribe en ella)", await esperar(() => !document.getElementById("chat-form").hidden && document.activeElement?.id === "chat-texto", null, 3000));
+    paso("mientras escribes, el panel ofrece cerrar el teclado", await esperar(() => globalThis.__numinia.escribirVR.vista().botones.map((x) => x.id).join() === "cancelar,dictar", null, 3000));
+    await a.keyboard.type("Hola desde VR", { delay: 20 }); await a.keyboard.press("Enter");
+    const llegaTeclado = await b.waitForFunction(() => globalThis.__numinia.chat.lineas.some((l) => l.texto === "Hola desde VR"), null, { timeout: 8000 }).then(() => true, () => false);
+    paso("B recibe lo escrito con el teclado por el chat de siempre", llegaTeclado);
+    paso("y la caja se cierra sola", await esperar(() => document.getElementById("chat-form").hidden && !globalThis.__numinia.escribirVR.vista().botones.some((x) => x.id === "cancelar"), null, 3000));
+    // dictation: «Dictar» listens (a stand-in recogniser answers), the heard line waits for «Enviar» — nothing is sent by itself
+    await a.waitForTimeout(3500);
+    paso("pulsar «Dictar» con el rayo", await pulsarZona(100 + 7));
+    paso("lo oído espera: «Enviar» y «Repetir»", await esperar(() => globalThis.__numinia.escribirVR.estado().fase === "revisar" && globalThis.__numinia.escribirVR.vista().botones.map((x) => x.id).join() === "enviar,repetir", null, 4000), { estado: await ctl(() => globalThis.__numinia.escribirVR.estado()) });
+    await a.waitForTimeout(500); await lienzo("menu", "vr-menu-chat-dictado");
+    const sinEnviar = await b.evaluate(() => globalThis.__numinia.chat.lineas.some((l) => l.texto === "Dictado de prueba"));
+    paso("hasta pulsar «Enviar» no sale nada", sinEnviar === false);
+    paso("pulsar «Enviar» con el rayo", await pulsarZona(100 + 6));
+    const llegaDictado = await b.waitForFunction(() => globalThis.__numinia.chat.lineas.some((l) => l.texto === "Dictado de prueba"), null, { timeout: 8000 }).then(() => true, () => false);
+    paso("B recibe lo dictado por el chat de siempre", llegaDictado);
+    paso("y el panel vuelve a «Teclado» y «Dictar»", await esperar(() => globalThis.__numinia.escribirVR.vista().botones.map((x) => x.id).join() === "teclado,dictar", null, 3000));
     // 5. B closes it; the watch hides once the wrist is lowered
     await boton("right", "b-button", 1); await a.waitForTimeout(120); await boton("right", "b-button", 0);
     paso("B cierra el menú", await esperar(() => !globalThis.__numinia.view.vr.menu.abierto, null, 3000));

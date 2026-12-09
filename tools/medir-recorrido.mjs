@@ -7,9 +7,10 @@
 // Env: BASE, CHROME, ESPERA (ms of load, 12000), VENTANA (ms of meter, 6000), TASA (CPU throttle rate, default 1 and 4), LABEL, OUT.
 import { createRequire } from "node:module";
 import { existsSync, writeFileSync } from "node:fs";
+import { resolveChrome } from "./e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? (await import("node:fs")).globSync("/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell").sort().at(-1);
+const CHROME = resolveChrome();
 const BASE0 = process.env.BASE ?? "http://127.0.0.1:5173/?server=ws://127.0.0.1:8790";
 const BASE = (BASE0.includes("webgl2") ? BASE0 : BASE0.replace("?", "?webgl2&")) + "&medidor";
 const ESPERA = Number(process.env.ESPERA ?? 12000), VENTANA = Number(process.env.VENTANA ?? 6000);

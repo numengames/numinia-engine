@@ -28,3 +28,7 @@ servidor saca cada dado, la numera y da los mismos valores a todos los que está
   la tirada es de la torre.
 - **Lo que no hace (todavía):** dados 3D de d4/d8/d10/d12/d100, en móvil y en gafas (la carta y la etiqueta los sustituyen), tiradas con
   ventaja o «quedarse con los mejores», y un diario de tiradas que viaje en el zip.
+
+## From llms.txt: Dice (dados v1), summary (moved verbatim)
+
+Dice (dados v1): features/dados (the SERVER rolls: `tirar {sitio, dados: "2d6+1", oculta}`; each die from crypto.getRandomValues with rejection sampling, numbered rolls `n`, the same values to everyone within CERCA_M 30 m; hidden rolls tell the others THAT, never WHAT; a dice tower is a thing of the world with `interact` «tirar los dados» and its last roll in state, from MUNDO_DIR/dados.json; chat `/tirar 2d6`). Page: apps/plaza/dados.ts (dice card, tower buttons; label over the roller's head). 3D (lote 8, d6 and d20 on PC): the roll falls into the tower's tray (dados.json `bandeja`), face up = the server's value (packages/render/src/dados-caida.ts pure, dados-3d.ts/dados-vista.ts; test/dados-caida.test.ts, dados-3d-pagina.test.ts, tools/e2e-piernas/dados-3d.mjs). Tests test/dados.test.ts. docs/extender/dados.md.

@@ -129,12 +129,13 @@ test("GET lists the switches this world has: with conditions normas+dardos+pesca
   try {
     assert.deepEqual((await con.pedir("GET", "/funciones", { token: GESTOR })).json, { funciones: [
       { id: "normas", activa: false, fija: false }, { id: "dardos", activa: true, fija: false }, { id: "pesca", activa: true, fija: false },
+      { id: "cerradura", activa: true, fija: false }, { id: "teletransporte", activa: true, fija: false }, { id: "frases", activa: true, fija: false },
     ] });
     assert.equal((await con.pedir("GET", "/funciones/", { token: GESTOR })).status, 200, "a trailing slash is the same door");
   } finally { await con.srv.close(); }
   const sin = await mundo();
   try {
-    assert.deepEqual((await sin.pedir("GET", "/funciones", { token: GESTOR })).json.funciones.map((f: any) => f.id), ["dardos", "pesca"]);
+    assert.deepEqual((await sin.pedir("GET", "/funciones", { token: GESTOR })).json.funciones.map((f: any) => f.id), ["dardos", "pesca", "cerradura", "teletransporte", "frases"]);
     const x = await sin.pedir("POST", "/funciones", { token: GESTOR, cuerpo: { funcion: "normas", activa: true } });
     assert.equal(x.status, 404); assert.equal(x.json.error, "ausente"); assert.match(x.json.texto, /no tiene condiciones de entrada/);
     assert.equal(existsSync(sin.fichero), false);
@@ -149,7 +150,7 @@ test("POST changes the state a connected client sees, writes funciones.json atom
     const r = await w.pedir("POST", "/funciones", { token: GESTOR, cuerpo: { funcion: "normas", activa: true } });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json.funcion, { id: "normas", activa: true, fija: false });
-    assert.deepEqual(r.json.funciones.map((f: any) => [f.id, f.activa]), [["normas", true], ["dardos", true], ["pesca", true]]);
+    assert.deepEqual(r.json.funciones.map((f: any) => [f.id, f.activa]), [["normas", true], ["dardos", true], ["pesca", true], ["cerradura", true], ["teletransporte", true], ["frases", true]]);
     assert.ok(await espera(() => a.f.actual().normas === true && b.f.actual().normas === true), "both connected pages see it");
     assert.deepEqual(w.leer(), { schema: ESQUEMA, normas: true });
     assert.deepEqual(readdirSync(w.entorno), ["funciones.json"], "no temporary file left");
@@ -164,7 +165,7 @@ test("POST changes the state a connected client sees, writes funciones.json atom
     assert.deepEqual(w.leer(), { schema: ESQUEMA, normas: true, dardos: false });
     a.f.ponerFuncion("pesca", false); // the verb, from inside
     assert.ok(await espera(() => b.f.actual().pesca === false));
-    assert.deepEqual((await w.pedir("GET", "/funciones", { token: GESTOR })).json.funciones.map((f: any) => f.activa), [true, false, false]);
+    assert.deepEqual((await w.pedir("GET", "/funciones", { token: GESTOR })).json.funciones.map((f: any) => f.activa), [true, false, false, true, true, true]);
     assert.deepEqual(w.leer(), { schema: ESQUEMA, normas: true, dardos: false, pesca: false });
     a.t.close(); b.t.close();
   } finally { await w.srv.close(); }

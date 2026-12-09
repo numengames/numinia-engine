@@ -262,7 +262,7 @@ test("page accessor: reads the public state (odd values read as the house defaul
   assert.deepEqual(pagina.lista(), []);
   // a fake ClientApi: the real runtime path is checked in the browser leg
   pagina.part.setup({
-    id: "burbuja", on: (e, f) => { eventos.set(e, f as never); }, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never,
+    id: "burbuja", on: (e, f) => { eventos.set(e, f as never); }, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never, estadoDe: () => ({ get: () => undefined, keys: () => [], onChange: () => {} }), lugar: () => {},
     state: { get: (k) => estado.get(k) as never, keys: () => [...estado.keys()], onChange: (f) => { cambio = f as never; } },
   });
   const vistos: [number, unknown][] = []; const entradas: [number, string][] = [];
@@ -287,7 +287,7 @@ test("page accessor: a listener that comes late is first told every bubble alrea
   const pagina = crearBurbujaPagina();
   const estado = new Map<string, Record<string, unknown>>([["4", { forma: "cupula", radio: 4, visible: "al-acercarte", mira: 9 }], ["8", { forma: "caja", radio: 3, visible: "siempre", mira: -1 }]]);
   pagina.part.setup({
-    id: "burbuja", on: () => {}, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never,
+    id: "burbuja", on: () => {}, send: () => ({ ok: true }), action: () => {}, self: () => 0, view: {} as never, estadoDe: () => ({ get: () => undefined, keys: () => [], onChange: () => {} }), lugar: () => {},
     state: { get: (k: string) => estado.get(k) as never, keys: () => [...estado.keys()], onChange: () => {} },
   } as never);
   const vistos: [number, string | null][] = [];

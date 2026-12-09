@@ -59,7 +59,7 @@ function mesa(opts: { director?: boolean } = {}) {
   /** The template's map: a card at the table, turned into a 2.2 × 1.5 m hole. */
   const hueco = (nombre = "El mapa de la mesa", marco: [number, number] = [2.2, 1.5], x = 3) => {
     assert.ok(a.b.colocarFichero(SHA.cartel, "png", nombre, { x, y: 1.1, z: -2 }).ok); pump();
-    const id = a.b.lista().find((o) => o.nombre === nombre)!.id;
+    const id = (a.b.lista() as { id: string; nombre?: string }[]).find((o) => o.nombre === nombre)!.id;
     assert.ok(a.b.hueco(id, marco[0], marco[1]).ok); pump(); return id;
   };
   const poner = (n: string) => { a.dj.escena(n); pump(); };

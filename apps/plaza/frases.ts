@@ -5,6 +5,7 @@
 // bubble over the speaker and the `frase` verb (chat order, agents) are.
 import { tx, ligar } from "../../packages/feature/src/idioma.ts";
 import { crearDialogo, anunciar } from "./paneles.ts";
+import { icono } from "./iconos.ts";
 import { idiomaDe, LISTA } from "../../features/frases/frases.ts";
 import type { Frase } from "../../features/frases/pagina.ts";
 import { gancho } from "../../features/frases/client.ts";
@@ -23,7 +24,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 
 export function montarFrases(frases: Pagina, o: { barra?: HTMLElement | null; idioma?: () => string } = {}): { abrir(): void; cerrar(): void; abierto(): boolean } {
   const idioma = o.idioma ?? (() => document.documentElement.lang);
-  const boton = ligar(el("button", { type: "button", id: "frases-abrir" }), "textContent", "Phrases", "Frases");
+  // pulido-hud: an icon like its neighbours on the bar; the name stays for screen readers and in the tooltip
+  const boton = el("button", { type: "button", id: "frases-abrir", className: "solo-icono" });
+  const nombre = ligar(el("span", { className: "solo-lector" }), "textContent", "Phrases", "Frases");
+  boton.innerHTML = icono("chat-text"); boton.append(nombre); // the icon is a constant house glyph
   ligar(boton, "title", "Say a fixed phrase: hello, thank you, help, follow me…", "Decir una frase fija: hola, gracias, ayuda, sígueme…");
   (o.barra ?? document.getElementById("barra-arriba") ?? document.body).appendChild(boton);
   const panel = crearDialogo({ id: "frases", titulo: () => tx("Phrases", "Frases"), tecla: "Backquote", accion: "frases", boton, alAbrir: () => { pintar(); primera()?.focus({ preventScroll: true }); } });

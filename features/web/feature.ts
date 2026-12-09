@@ -9,6 +9,7 @@
 // (plain http only for this machine, 127.0.0.1/localhost, for tests), never the engine's own origin; the iframe is
 // sandboxed with no camera, microphone, geolocation or top navigation; only owners and the Game Director put or take
 // screens (the action `dirigir` = STD-052 manage-rituals, which owners hold too).
+import { encontrado } from "../../packages/core/src/index.ts";
 import { defineFeature } from "../../packages/feature/src/index.ts";
 
 /** Longest address a screen takes (bytes). */
@@ -162,7 +163,7 @@ export function motivoUrl(url: string, dominios: readonly string[], idioma: stri
   return "";
 }
 
-/** Video screens (Pablo 22-10, «la pieza de compartir vídeo en un espacio»): a screen whose address is a YouTube video.
+/** Video screens (22-10, «la pieza de compartir vídeo en un espacio»): a screen whose address is a YouTube video.
  * The server stamps `inicio` (epoch seconds) when the video is put; every page draws the player already that many
  * seconds in, so everybody sees about the same moment (as close as their clocks agree: seconds, not frames).
  * Muted at the start (browsers only autoplay muted); the person unmutes with a tap on the player. */
@@ -228,7 +229,7 @@ export function leerWebMundo(crudo: unknown): { valor: WebMundo; problemas: Prob
   if (crudo === undefined || crudo === null) return { valor, problemas };
   const o = crudo as { schema?: unknown; dominios?: unknown; pantallas?: unknown };
   if (typeof crudo !== "object" || Array.isArray(crudo)) return { valor, problemas: [{ path: "web", message: "web.json es un objeto: { \"schema\": \"numinia-engine/web@1\", \"dominios\": [\"numinia.org\"], \"pantallas\": [] }" }] };
-  if (o.schema !== undefined && o.schema !== "numinia-engine/web@1") problemas.push({ path: "web.schema", message: "el esquema es \"numinia-engine/web@1\"" });
+  if (o.schema !== undefined && o.schema !== "numinia-engine/web@1") problemas.push({ path: "web.schema", message: `el esquema es "numinia-engine/web@1"${encontrado(o.schema)}` });
   if (o.dominios !== undefined && !Array.isArray(o.dominios)) problemas.push({ path: "web.dominios", message: "una lista de dominios: [\"numinia.org\"]" });
   for (const [i, d] of (Array.isArray(o.dominios) ? o.dominios : []).entries()) {
     const n = normalizarDominio(d);
@@ -240,7 +241,7 @@ export function leerWebMundo(crudo: unknown): { valor: WebMundo; problemas: Prob
   const vistos = new Set<string>();
   for (const [i, p] of (Array.isArray(o.pantallas) ? o.pantallas : []).entries()) {
     const path = `web.pantallas[${i}]`, e = p as Record<string, unknown>;
-    if (!e || typeof e !== "object") { problemas.push({ path, message: "cada pantalla es un objeto" }); continue; }
+    if (!e || typeof e !== "object") { problemas.push({ path, message: `cada pantalla es un objeto { id, url, titulo, x, z }${encontrado(e)}` }); continue; }
     const id = String(e.id ?? "");
     if (!/^[a-z0-9-]{1,16}$/.test(id) || vistos.has(id)) { problemas.push({ path: `${path}.id`, message: "un id único de 1 a 16 letras minúsculas, cifras o guiones" }); continue; }
     const url = String(e.url ?? ""), motivo = motivoUrl(url, valor.dominios);
@@ -248,7 +249,7 @@ export function leerWebMundo(crudo: unknown): { valor: WebMundo; problemas: Prob
     const titulo = String(e.titulo ?? "").trim();
     if (!titulo || new TextEncoder().encode(titulo).length > TITULO_MAX) { problemas.push({ path: `${path}.titulo`, message: `un título de 1 a ${TITULO_MAX} bytes (lo que dice el lector de pantalla)` }); continue; }
     const num = (k: string) => typeof e[k] === "number" && Number.isFinite(e[k]);
-    if (!num("x") || !num("z")) { problemas.push({ path, message: "x y z en metros (números)" }); continue; }
+    if (!num("x") || !num("z")) { const k = !num("x") ? "x" : "z"; problemas.push({ path: `${path}.${k}`, message: `x y z en metros (números): falta «${k}» o no es un número${encontrado(e[k])}` }); continue; }
     vistos.add(id);
     valor.pantallas.push({ id, url, titulo, texto: typeof e.texto === "string" ? e.texto : "", x: Number(e.x), y: num("y") ? Number(e.y) : undefined, z: Number(e.z), ry: num("ry") ? Number(e.ry) : undefined, ancho: num("ancho") ? Number(e.ancho) : undefined, alto: num("alto") ? Number(e.alto) : undefined });
     if (valor.pantallas.length >= PANTALLAS_MAX) break;

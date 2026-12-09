@@ -9,7 +9,9 @@
 //
 // Canon (manual 06, «Reliquias»): a relic's property is always articulated with a Competencia (the points in it are the dice
 // pool) and every relic has a Factor de Riesgo (what a Fracaso costs). A weapon needs the Competencia too; its Factor de
-// Riesgo is optional. `modelo` (weapons only) is what the avatar holds in its hand while it is carried (MIS-246 Y2).
+// Riesgo is optional. `visible` (relics only, default true): while a person carries the relic everyone reads its card (name, Competencia,
+// property, Factor de Riesgo) as a thing in the world; false = only its owner sees it. `modelo` (weapons only) is what the avatar holds in its hand while it is carried (MIS-246 Y2).
+import { CONSECUENCIA_MAX, DESCRIPCION_MAX } from "./ficha.ts";
 import { LIM, SHA256 } from "./reglas.ts";
 import type { Entrega } from "./reglas.ts";
 
@@ -17,6 +19,7 @@ export type FactorRiesgo = { nombre: string; consecuencia: string };
 export type ObjetoAventura = {
   id: string; tipo: "arma" | "reliquia"; clase: string; nombre: string; descripcion: string;
   competencia: string; propiedad: string; factorRiesgo: FactorRiesgo | null; modelo: string; icono: string; valor: number;
+  visible: boolean; // Y2 part 2: a carried relic is on show to everyone as a card (default yes); `"visible": false` keeps it private to its owner
 };
 export type LecturaObjeto = { ok: true; objeto: ObjetoAventura; avisos: string[] } | { ok: false; fichero: string; problemas: string[] };
 
@@ -46,13 +49,13 @@ export function leerObjeto(fichero: string, contenido: string): LecturaObjeto {
   const tipo = o.tipo;
   if (tipo !== "arma" && tipo !== "reliquia") p.push(`${quien}: «tipo» debe ser "arma" o "reliquia"${tipo === undefined ? " (falta)" : ` (es ${JSON.stringify(tipo)})`}`);
   const clase = texto(o, "clase", LIM.clase, quien, p, true), nombre = texto(o, "nombre", LIM.nombre, quien, p, true);
-  const descripcion = texto(o, "descripcion", 400, quien, p);
+  const descripcion = texto(o, "descripcion", DESCRIPCION_MAX, quien, p);
   const competencia = texto(o, "competencia", LIM.competencia, quien, p, true), propiedad = texto(o, "propiedad", LIM.propiedad, quien, p);
   let factorRiesgo: FactorRiesgo | null = null;
   const fr = o.factorRiesgo;
   if (fr !== undefined && fr !== null) {
     if (typeof fr !== "object" || Array.isArray(fr)) p.push(`${quien}: «factorRiesgo» debe ser { "nombre": …, "consecuencia": … }`);
-    else { const f = fr as Record<string, unknown>; factorRiesgo = { nombre: texto(f, "nombre", LIM.riesgo, `${quien} factorRiesgo`, p, true), consecuencia: texto(f, "consecuencia", 300, `${quien} factorRiesgo`, p, true) }; }
+    else { const f = fr as Record<string, unknown>; factorRiesgo = { nombre: texto(f, "nombre", LIM.riesgo, `${quien} factorRiesgo`, p, true), consecuencia: texto(f, "consecuencia", CONSECUENCIA_MAX, `${quien} factorRiesgo`, p, true) }; }
   } else if (tipo === "reliquia") p.push(`${quien}: una reliquia lleva «factorRiesgo» (qué cuesta un Fracaso al usarla)`);
   let modelo = "";
   if (o.modelo !== undefined && o.modelo !== "") {
@@ -60,11 +63,17 @@ export function leerObjeto(fichero: string, contenido: string): LecturaObjeto {
     else if (tipo !== "arma") avisos.push(`${quien}: «modelo» solo se dibuja en las armas; se ignora`);
     else modelo = o.modelo;
   }
+  let visible = true;
+  if (o.visible !== undefined) {
+    if (typeof o.visible !== "boolean") p.push(`${quien}: «visible» es true o false (por defecto true: la reliquia que se lleva se ve como ficha)`);
+    else if (tipo !== "reliquia") avisos.push(`${quien}: «visible» solo vale en las reliquias; se ignora`);
+    else visible = o.visible;
+  }
   const icono = texto(o, "icono", LIM.icono, quien, p);
   const valor = o.valor === undefined ? 0 : o.valor;
   if (typeof valor !== "number" || !Number.isInteger(valor) || valor < 0 || valor > 10000) p.push(`${quien}: «valor» es un entero de 0 a 10000`);
   if (p.length) return { ok: false, fichero, problemas: p };
-  return { ok: true, avisos, objeto: { id, tipo: tipo as "arma" | "reliquia", clase, nombre, descripcion, competencia, propiedad, factorRiesgo, modelo, icono, valor: valor as number } };
+  return { ok: true, avisos, objeto: { id, tipo: tipo as "arma" | "reliquia", clase, nombre, descripcion, competencia, propiedad, factorRiesgo, modelo, icono, valor: valor as number, visible } };
 }
 
 export type Catalogo = { objetos: Map<string, ObjetoAventura>; problemas: string[]; avisos: string[] };

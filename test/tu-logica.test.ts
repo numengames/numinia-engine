@@ -84,11 +84,12 @@ test("the device and identity rows speak English first", () => {
   assert.equal(a["Resolution"], "80 % (lowered to stay cool)"); assert.equal(a["Viewing on"], "screen");
   assert.equal(i["Name"], "Guest (waiting for the server…)");
 });
-test("«Tú» keeps three tabs and no «Próximamente»; the sheet no longer carries the device's numbers", () => {
+test("«Tú» keeps two tabs (badges live in the traveller's book) and no «Próximamente»; the sheet no longer carries the device's numbers", () => {
   const src = readFileSync(new URL("apps/plaza/ficha.ts", raiz), "utf8");
   assert.ok(!/Próximamente/i.test(src.replace(/\/\/.*$/gm, "")), "nothing «Próximamente» in what the player reads");
   assert.ok(!/Cuadros por segundo|Identificador de invitado|Ping/.test(src));
-  for (const id of ["personaje", "reserva", "insignias"]) assert.ok(src.includes(`id: "${id}"`));
+  for (const id of ["personaje", "reserva"]) assert.ok(src.includes(`id: "${id}"`));
+  assert.ok(!src.includes('id: "insignias"') && src.includes('abrir?.("insignias")'), "badges open the book, not a tab of the sheet");
   assert.ok(!src.includes('id: "misiones"') && !src.includes('id: "gente"'));
 });
 

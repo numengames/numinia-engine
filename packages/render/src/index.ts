@@ -475,7 +475,7 @@ export async function createView(parent: HTMLElement, opts: { forceWebGL?: boole
     return selfVR;
   };
   const avs = createAvatares({ world, mobile: power.mobile, xr: () => renderer.xr.isPresenting, catalogo: opts.avatares?.catalogo, yo: opts.avatares?.yo, mando: opts.avatares?.mando, compilar: (o) => renderer.compileAsync(o, camera, scene), reducido: () => opts.movimientoReducido?.() ?? false,
-    suelo: sueloDeVista(() => cajasM, () => sueloT),
+    suelo: sueloDeVista(() => cajasM, () => sueloT), punto: (x, z, y) => sueloT?.punto?.(x, z, y) ?? NaN,
     asentar: asentarVista, eleccion: opts.avatares?.eleccion });
   /** H12c: when the environment changes one of those keys after the loading screen, the world's programs for the new state link BEFORE it is drawn. */
   const vigilanteClaves = crearVigilanteClaves({ leer: clavesDeEscena, listo: () => compiles.estado().cargaLista, alCambiar: (motivos) => luzCambiada(motivos.some((m) => m.startsWith("tono:") || m.startsWith("xr:"))) });

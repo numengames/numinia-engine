@@ -26,6 +26,8 @@ import type { Capas } from "../../packages/client/src/mapa-interes.ts";
 import "./iconos-mapa.ts"; // the map's own icons, only in this lazy chunk
 import { t as tr } from "../../packages/client/src/idioma.ts";
 import { crearDialogo, anunciar } from "./paneles.ts";
+import { abrirLibroEn, cerrarLibro, libroEnSeccion } from "./libro-contexto.ts";
+import { adornosHtml } from "./marco-casa.ts";
 import { perfil, esTactil } from "./perfil-aparato.ts";
 import { icono, pathsIcono } from "./iconos.ts";
 import { frase } from "../../packages/client/src/ir-andando.ts";
@@ -53,7 +55,7 @@ export type HostMapa = {
   /** `globalThis.__numinia`, read at each use: the optional contracts of other branches (misiones, chat) live there. */
   otros(): Record<string, any>;
   /** U27 (MVL1): go to a marked site of the map (features/teletransporte): omitted = no «Ir» button (this world's page did not wire it). */
-  teletransporte?: { activo(): boolean; ir(x: number, z: number, nombre: string): void };
+  teletransporte?: { activo(): boolean; ir(x: number, z: number, nombre: string): void | { ok: true } | { ok: false; why: string } };
   /** MIS-257: walk by yourself to a point on the ground (packages/client/src/ir-andando.ts; the page feeds the stick). Omitted = no «Ir» that walks. */
   andar?: { ir(d: { x: number; z: number; nombre: string }): { ok: true } | { ok: false; motivo: "ya-estas" | "lejos" | "invalido" }; parar(): void; activo(): boolean };
   /** C2: called after «Ir» sent the trip, with what you went to (the page selects it in the builder, opens its card…). */
@@ -267,7 +269,7 @@ export function montarMapa(h: HostMapa) {
   // trust it. Groups AI inhabitants and organization agents apart from people on the map and its list.
   const esIA = (nombre: string): boolean => nombre.endsWith(MARCA_IA);
   fuentes.set("tu", () => (yo ? [{ id: "tu", tipo: "tu", nombre: h.session.who?.nombre ?? tx("You", "Tú"), x: yo.x, z: yo.z, yaw: yawYo }] : []));
-  fuentes.set("gente", () => h.session.remotePositions().map((r) => { const nombre = nombreDe(r.id); return { id: `p${r.id}`, tipo: esIA(nombre) ? (h.otros().ia?.de?.(r.id)?.estado === "dormida" ? "agente-dormida" : "agente") : "persona", nombre, x: r.x, z: r.z }; })); // ia-visible S5: a sleeping AI is drawn hollow (features/ia says its state)
+  fuentes.set("gente", () => h.session.remotePositions().map((r) => { const nombre = nombreDe(r.id); const ia = esIA(nombre), ficha = ia ? h.otros().ia?.ficha?.(r.id) : null, texto = ficha ? tx(ficha.en, ficha.es) : ""; return { id: `p${r.id}`, tipo: ia ? (h.otros().ia?.de?.(r.id)?.estado === "dormida" ? "agente-dormida" : "agente") : "persona", nombre, x: r.x, z: r.z, ...(texto ? { detalle: texto } : {}) }; })); // P4b: an AI's marker carries the words of its own card (what it is, its model, what it can do): the list and the detail say them // ia-visible S5: a sleeping AI is drawn hollow (features/ia says its state)
   // U14 (4): a person or a quest thing the server marks for you is drawn as «!» or «✓» (misiones.marcaDe), and a
   // person's trade goes next to the name in the list (misiones.oficioDe); re-read at once when the marks change.
   // E4: the cards are rebuilt only when something they come from changed — the shared state (`stateVersion`), the
@@ -312,11 +314,20 @@ export function montarMapa(h: HostMapa) {
   const limMini = crearLimitador(PASO_MS), limGrande = crearLimitador(PASO_MS);
   // C2: «Ir» remembers where you were so «Volver» takes you back (the server still spaces trips by a few seconds)
   let origenViaje: (Vec & { nombre: string }) | null = null;
+  /** 07-12: a trip closes the window (the book on its Map page, or the dialog where there is no book) so you SEE the light take you. */
+  function cerrarVentana(): void {
+    if (panel.abierto) panel.cerrar();
+    if (libroEnSeccion("mapa")) cerrarLibro();
+  }
   function irA(m: { id: string; nombre: string; x: number; z: number }): void {
     if (!h.teletransporte?.activo()) return;
-    if (yo) origenViaje = { x: yo.x, z: yo.z, nombre: tx("where you were", "donde estabas") };
+    const antes = yo ? { x: yo.x, z: yo.z, nombre: tx("where you were", "donde estabas") } : null;
     h.andar?.parar(); // a trip by teleport replaces a walk
-    h.teletransporte.ir(m.x, m.z, m.nombre);
+    const r = h.teletransporte.ir(m.x, m.z, m.nombre);
+    if (r && r.ok === false) { anunciar(r.why); return; } // refused before leaving: the window stays, with the reason in a notice
+    if (antes) origenViaje = antes;
+    cerrarVentana();
+    anunciar(tx(`Going to ${m.nombre}…`, `Vas a ${m.nombre}…`));
     h.alIr?.({ id: m.id, nombre: m.nombre, x: m.x, z: m.z });
     pintarDetalle();
   }
@@ -330,7 +341,7 @@ export function montarMapa(h: HostMapa) {
     if (!r.ok) { decir(frase(r.motivo, m.nombre)); return false; }
     if (!destino || destino.id !== m.id) marcarDestino(m);
     decir(frase("empieza", m.nombre));
-    if (panel.abierto) panel.cerrar(); // the big map is a modal dialog: close it so you see yourself walk
+    cerrarVentana(); // close the window so you see yourself walk
     pintarDetalle();
     return true;
   }
@@ -341,8 +352,12 @@ export function montarMapa(h: HostMapa) {
   }
   function volver(): boolean {
     if (!origenViaje || !h.teletransporte?.activo()) return false;
-    const o = origenViaje; origenViaje = null;
-    h.teletransporte.ir(o.x, o.z, o.nombre);
+    const o = origenViaje;
+    const r = h.teletransporte.ir(o.x, o.z, o.nombre);
+    if (r && r.ok === false) { anunciar(r.why); return false; }
+    origenViaje = null;
+    cerrarVentana();
+    anunciar(tx(`Going back to ${o.nombre}…`, `Vuelves a ${o.nombre}…`));
     pintarDetalle();
     return true;
   }
@@ -383,13 +398,21 @@ export function montarMapa(h: HostMapa) {
   // the usual radius. A bold «N» on an amber disc (it must read on the beige map and on a phone, where it stays: movil.css just makes it smaller).
   const caja = document.createElement("div"); caja.className = "caja";
   const bNorte = document.createElement("button"); bNorte.type = "button"; bNorte.className = "norte"; bNorte.id = "minimapa-norte";
-  bNorte.innerHTML = '<span class="letra" aria-hidden="true">N</span>'; ligar(bNorte, "aria-label", "North up: centre the minimap on you", "Norte arriba: centrar el minimapa en ti"); ligar(bNorte, "title", "North up · centre the minimap on you", "Norte arriba · centrar el minimapa en ti");
+  bNorte.innerHTML = icono("compass", 20); ligar(bNorte, "aria-label", "North up: centre the minimap on you", "Norte arriba: centrar el minimapa en ti"); ligar(bNorte, "title", "North up · centre the minimap on you", "Norte arriba · centrar el minimapa en ti");
   // Map v2.2: the filter is a panel apart, opened by a small magnifying glass on the minimap's lower-left rim (and one on the big map)
   const bFiltroMini = document.createElement("button"); bFiltroMini.type = "button"; bFiltroMini.className = "filtro-boton"; bFiltroMini.id = "minimapa-filtro";
-  bFiltroMini.innerHTML = icono("magnifying-glass", 16); ligar(bFiltroMini, "aria-label", "Filter the map: what to show", "Filtrar el mapa: qué mostrar"); ligar(bFiltroMini, "title", "Filter the map: what to show", "Filtrar el mapa: qué mostrar");
+  bFiltroMini.innerHTML = icono("magnifying-glass", 20); ligar(bFiltroMini, "aria-label", "Filter the map: what to show", "Filtrar el mapa: qué mostrar"); ligar(bFiltroMini, "title", "Filter the map: what to show", "Filtrar el mapa: qué mostrar");
   bFiltroMini.setAttribute("aria-haspopup", "dialog"); bFiltroMini.setAttribute("aria-controls", "mapa-filtro");
-  caja.append(bMapa, bNorte, bFiltroMini);
-  mini.append(caja, miniTexto);
+  // 07-12: «el mapa de la derecha no casa con el resto». The house frame (marco-casa: glass, brass hairline, stepped corners) and
+  // three 44 px buttons in a column beside the disc (open the map · north up · filter), all Phosphor, in the house states (mapa.css).
+  const bAbrir = document.createElement("button"); bAbrir.type = "button"; bAbrir.className = "mm-abrir"; bAbrir.id = "minimapa-libro";
+  bAbrir.innerHTML = icono("map-trifold", 20); bAbrir.setAttribute("aria-haspopup", "dialog"); bAbrir.setAttribute("aria-controls", "libro");
+  alCambiarIdioma(() => { const t = tituloDe("mapa"); bAbrir.title = t; bAbrir.setAttribute("aria-label", t); });
+  const botonera = document.createElement("div"); botonera.className = "mm-botonera"; botonera.append(bAbrir, bNorte, bFiltroMini);
+  const adornos = document.createElement("div"); adornos.innerHTML = adornosHtml("otro"); // constants of marco-casa.ts, nothing from the world
+  const marco = adornos.firstElementChild!; marco.querySelector(".mc-abanico")?.remove(); // a corner frame, no fan: it is a gauge, not a panel
+  caja.append(botonera, bMapa);
+  mini.append(caja, marco, miniTexto);
   document.body.appendChild(mini);
   // a touch here is not the walking joystick; a mouse click leaves no focus behind (Space must jump, not open the map)
   mini.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -407,10 +430,12 @@ export function montarMapa(h: HostMapa) {
   }, { passive: false });
   const ponerGiro = (si: boolean) => { if (si === gira) return; gira = si; limMini.forzar(); textoT = -Infinity; };
   /** The north button: centred on you, north up, the usual radius. Says so for screen readers, and redraws at once. */
+  let norteGrados = NaN;
   function recentrarMini(): void {
     ponerZoom(ZOOM_INICIAL); ponerGiro(false); recentrados++; limMini.forzar(); textoT = -Infinity;
     anunciar(tx("Minimap centred on you, north up.", "Minimapa centrado en ti, norte arriba."));
   }
+  bAbrir.addEventListener("click", (e) => { panel.alternar(); if (e.detail > 0) bAbrir.blur(); });
   bNorte.addEventListener("click", (e) => { recentrarMini(); if (e.detail > 0) bNorte.blur(); });
   bFiltroMini.addEventListener("click", (e) => { abrirFiltro(bFiltroMini); if (e.detail > 0) bFiltroMini.blur(); });
   // on touch screens the features' buttons live in the bottom-right corner: sit to their left
@@ -491,8 +516,9 @@ export function montarMapa(h: HostMapa) {
     }
     g.restore();
     g.strokeStyle = BYN ? "#fff" : pintado ? "rgba(58,51,45,0.9)" : "rgba(20,24,30,0.85)"; g.lineWidth = 2.5; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
-    const n = puntoNorte(v.giro, c, r - 10); // the north button sits just inside the rim where north is (never over the clock above) (a CSS transform: no layout)
-    bNorte.style.transform = `translate(${n.x.toFixed(1)}px, ${n.y.toFixed(1)}px) translate(-50%, -50%)`;
+    const n = puntoNorte(v.giro, c, r - 10); // where north is on the disc; the compass needle of the north button points there (a CSS variable: no layout)
+    const grados = Math.round((Math.atan2(n.x - c, c - n.y) * 180) / Math.PI);
+    if (grados !== norteGrados) { norteGrados = grados; bNorte.style.setProperty("--norte", `${grados}deg`); bNorte.style.setProperty("--norte-x", `${n.x.toFixed(1)}px`); bNorte.style.setProperty("--norte-y", `${n.y.toFixed(1)}px`); } // the folded phone minimap (mapa.css) shows the N riding the rim where north is
     dibujado.mini = vistos;
   }
 
@@ -509,7 +535,10 @@ export function montarMapa(h: HostMapa) {
   }
 
   // ---------- big map (dialog) ----------
-  const panel = crearDialogo({ id: "mapa-grande", titulo: () => tituloDe("mapa").replace(/ \(\w+\)$/, ""), tecla: "KeyM", accion: "mapa", boton: bMapa, alAbrir: () => abrirGrande(), alCerrar: () => { arrastre.clear(); } });
+  // 07-12: «salen dos mapas distintos». The map lives in ONE place: the traveller's book, on its Map page (libro-mapa.ts lends it
+  // this drawing, the detail card and the list). The dialog below stays only as the holder of those pieces, and as the way out on a page
+  // that has no book (a test page): M, the minimap and `abrir()` open the book; M again closes it.
+  const panel = crearDialogo({ id: "mapa-grande", titulo: () => tituloDe("mapa").replace(/ \(\w+\)$/, ""), tecla: "KeyM", accion: "mapa", boton: bMapa, alAbrir: () => { devolver(); abrirGrande(); }, alCerrar: () => { arrastre.clear(); } });
   const zonaLienzo = document.createElement("div"); zonaLienzo.className = "lienzo";
   const gCanvas = document.createElement("canvas"); gCanvas.tabIndex = 0;
   gCanvas.setAttribute("role", "img");
@@ -529,6 +558,35 @@ export function montarMapa(h: HostMapa) {
   const lista = document.createElement("ul"); lista.id = "mapa-lista"; lista.setAttribute("aria-labelledby", hLista.id);
   lado.append(detalle, hLista, buscar, lista); // Map v2.2: the switches are not here any more: the filter is a panel apart (the magnifying glass)
   panel.cuerpo.append(zonaLienzo, lado);
+  // The traveller's book (libro-mapa.ts) borrows the drawing, the detail card and the list for its page: same canvas, same picks, same
+  // rows. If something opens the dialog (only a page with no book), the dialog takes them back first (`alAbrir`).
+  let prestado = false;
+  const enLibro = (): boolean => libroEnSeccion("mapa");
+  // alive = somebody can see it: the dialog, or the book showing its Map page (a closed book keeps the page mounted: no redraws then)
+  const vivo = (): boolean => panel.abierto || (prestado && enLibro());
+  function devolver(): void { if (!prestado) return; prestado = false; panel.cuerpo.prepend(zonaLienzo); lado.prepend(detalle); lado.append(hLista, buscar, lista); }
+  function prestar(lienzoDestino: HTMLElement, detalleDestino: HTMLElement, listaDestino?: HTMLElement): { soltar(): void; grupos(): { id: string; activa: boolean; total: number }[] } {
+    if (panel.abierto) panel.cerrar();
+    prestado = true; lienzoDestino.append(zonaLienzo); detalleDestino.append(detalle);
+    if (listaDestino) listaDestino.append(hLista, buscar, lista);
+    abrirGrande();
+    return { soltar: () => { if (prestado && zonaLienzo.parentElement === lienzoDestino) devolver(); }, grupos: () => agrupar(todos, capas).map((g) => ({ id: g.id, activa: g.activa, total: g.total })) };
+  }
+  const panelAbrir = panel.abrir.bind(panel);
+  function abrirVentana(): void {
+    if (enLibro() || panel.abierto) return;
+    const yaMontado = prestado; // the book kept its Map page mounted: it must look at where you are NOW
+    for (const d of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) d.close(); // a modal dialog would leave the book inert
+    if (!abrirLibroEn("mapa")) { panelAbrir(); return; } // no book on this page: the dialog, as before
+    if (yaMontado && enLibro()) abrirGrande();
+    marcarBoton();
+  }
+  /** M, the minimap and the verbs all land here: closed → open the book on «Mapa»; open → close it. */
+  panel.abrir = abrirVentana;
+  panel.alternar = () => { if (enLibro()) cerrarLibro(); else if (panel.abierto) panel.cerrar(); else abrirVentana(); };
+  const marcarBoton = (): void => { const a = String(enLibro() || panel.abierto); bMapa.setAttribute("aria-expanded", a); bAbrir.setAttribute("aria-expanded", a); };
+  bMapa.setAttribute("aria-controls", "libro");
+  { const l = document.getElementById("libro"); if (l && typeof MutationObserver === "function") new MutationObserver(marcarBoton).observe(l, { attributes: true, attributeFilter: ["hidden"] }); }
   const lg = lienzo(gCanvas);
   const gv: Vista = { cx: 0, cz: 0, escala: 3, giro: 0, ancho: 1, alto: 1 };
   let elegido: { id: string; nombre: string; tipo: string; x: number; z: number; detalle?: string } | null = null;
@@ -557,7 +615,7 @@ export function montarMapa(h: HostMapa) {
       estadoImagen.textContent = "";
       prepararPintado();
       limMini.forzar(); limGrande.forzar();
-      if (panel.abierto) pedir(); // a picture made for the minimap (U14) does not redraw a closed big map
+      if (vivo()) pedir(); // a picture made for the minimap (U14) does not redraw a closed big map
     } catch (e) { estadoImagen.textContent = tx(`Could not draw the area: ${String((e as Error)?.message ?? e).slice(0, 80)}`, `No se pudo dibujar la zona: ${String((e as Error)?.message ?? e).slice(0, 80)}`); }
     finally { generando = false; }
   }
@@ -568,7 +626,7 @@ export function montarMapa(h: HostMapa) {
     g.fillStyle = pintado ? SUELO : imagen?.fondo ?? SUELO; g.fillRect(0, 0, lg.ancho, lg.alto); // the ground goes on beyond the picture
     if (imagen && pintado && prep) { // Map v2.2: the painted window; stale for a moment while you drag or zoom, then repainted sharp
       if (!capa) pintarCapa();
-      else if (!capaVale()) { window.clearTimeout(capaT); capaT = window.setTimeout(() => { capaT = 0; if (panel.abierto) { pintarCapa(); pedir(); } }, 140) as unknown as number; }
+      else if (!capaVale()) { window.clearTimeout(capaT); capaT = window.setTimeout(() => { capaT = 0; if (vivo()) { pintarCapa(); pedir(); } }, 140) as unknown as number; }
       if (capa) { const a = proyectar(gv, capa.x0, capa.z0), b = proyectar(gv, capa.x1, capa.z1); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(capa.canvas, a.px, a.py, b.px - a.px, b.py - a.py); }
     } else if (imagen) {
       const a = proyectar(gv, imagen.x0, imagen.z0), b = proyectar(gv, imagen.x1, imagen.z1);
@@ -653,7 +711,7 @@ export function montarMapa(h: HostMapa) {
     }
     if (h.puedeEditar?.(e) && h.alEditar) { // MIS-240: a thing of the world, and you may build: open it in the builder
       const ed = boton(tx("Edit this object", "Editar este objeto"), tx(`Open ${e.nombre} in Build`, `Abrir ${e.nombre} en Construir`)); ed.className = "editar";
-      ed.addEventListener("click", () => { if (h.alEditar!(e) && panel.abierto) panel.cerrar(); });
+      ed.addEventListener("click", () => { if (h.alEditar!(e)) cerrarVentana(); });
       detalle.append(ed);
     }
     if (h.teletransporte) { // U27 (MVL1): pick a site, press «Ir de golpe», appear there (the server decides; same in VR)
@@ -782,7 +840,7 @@ export function montarMapa(h: HostMapa) {
   /** A click in the list: show it on the big map (opening it if need be), centred and picked. */
   function irAlPunto(m: Marcador): void {
     filtro.close();
-    if (!panel.abierto) panel.abrir();
+    if (!vivo()) abrirVentana();
     elegir({ id: m.id === "destino" && destino ? destino.id : m.id, nombre: m.nombre, tipo: m.tipo, x: m.x, z: m.z, detalle: m.detalle }, true);
     gv.escala = Math.max(gv.escala, 3); pedir();
   }
@@ -867,7 +925,7 @@ export function montarMapa(h: HostMapa) {
   gMas.addEventListener("click", () => zoomEn(1.25));
   gMenos.addEventListener("click", () => zoomEn(0.8));
   gCentro.addEventListener("click", () => { if (yo) { gv.cx = yo.x; gv.cz = yo.z; pedir(); } });
-  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (panel.abierto && lg.ajustar()) pedir(); }).observe(zonaLienzo);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (vivo() && lg.ajustar()) pedir(); }).observe(zonaLienzo);
 
   // ---------- the clock: 5 looks per second; draws only what changed ----------
   let vueltas = 0, ocultas = 0;
@@ -907,7 +965,7 @@ export function montarMapa(h: HostMapa) {
     if (limMini.debe(ahora, `${firma(vm, ultimos, alBordeDe)}|${huellasV}|${imagenes}`)) pintarMini(vm, ultimos);
     if (ahora - textoT >= TEXTO_MS) { textoT = ahora; textoMini(ultimos); }
     if (filtro.open) pintarFiltro(); // the filter list follows the world while it is open (it rebuilds only when its content changed)
-    if (panel.abierto) {
+    if (vivo()) {
       if (limGrande.debe(ahora, `${firma(gv, ultimos, alBordeDe)}|${huellasV}|${imagenes}`)) pintarGrande();
       if (ahora - listaT >= LISTA_MS) { listaT = ahora; pintarLista(); }
       if (v !== imagenV && corte <= 0) void generarImagen(false);
@@ -941,7 +999,9 @@ export function montarMapa(h: HostMapa) {
     irAndando, andandoTermino,
     /** Rediseño v2 (the VR menu's «Mapa»): go to a marker as the map's own «Ir» does, and whether trips are allowed now. */
     ir: (m: { id: string; nombre: string; x: number; z: number }): void => irA(m), puedeIr: (): boolean => !!h.teletransporte?.activo(),
-    abrir: () => panel.abrir(), cerrar: () => panel.cerrar(), abierto: () => panel.abierto,
+    abrir: abrirVentana, alternar: () => panel.alternar(), cerrar: cerrarVentana, abierto: () => panel.abierto || enLibro(),
+    /** The book's «Mapa» section: draw the map, its detail card and its list inside these elements until `soltar()`. */
+    prestar,
     /** The zone's picture: how it was made, what it cost, whether it has something in it (U14: where it was cut and how
      * many segments the cut gave). */
     imagen: () => (imagen ? { modo: imagen.modo, ms: imagen.ms, partes: imagen.partes, px: imagen.px, conCosas: imagen.conCosas, x0: imagen.x0, z0: imagen.z0, x1: imagen.x1, z1: imagen.z1, error: imagen.error,

@@ -1,6 +1,6 @@
 // cerradura — declaration (D-042, historias 1-2): a lock that opens with a code typed on a numeric keypad (also a
 // real HTML keypad: apps/plaza/cerradura.ts, so it works without a 3D hand and reads well on any device) or with a
-// key a guest is given. The server always decides: the code never leaves it (kept in `store`, never in `state`) and
+// key a guest is given. The server always decides: the code never leaves it (kept in `store` as a salted hash, never in clear, never in `state`) and
 // a key is checked against what that guest was given (`api.store`, by guest id, I1 — never by entity). A lock is a
 // thing of the world (state.card, J4 `interact`): the nearest one offers «E: abrir <nombre>»; for a code lock the
 // page opens its keypad first (apps/plaza/cerradura.ts, same `local()` trick as huecos, U12) instead of sending the
@@ -33,7 +33,7 @@ export const cerradura = defineFeature({
   version: 1,
   level: "base",
   describe: "Una cerradura que se abre con un código (teclado numérico, también en HTML, de 3 a 8 cifras) o con una llave que te hayan dado. El servidor decide siempre: el código no sale nunca de él y la llave se comprueba contra lo que esa persona tiene.",
-  store: { describe: "Por cerradura, el código que la abre (`c:<id>`, nunca va a las páginas) y cuántas veces seguidas falló cada invitado (`f:<id>:<quienId>`); por invitado, qué llaves tiene (`k:<quienId>`). Nada de esto va a las páginas." },
+  store: { describe: "Por cerradura, la huella con sal del código que la abre (`h:<id>`: el código nunca se guarda en claro ni va a las páginas) y cuántas veces seguidas falló cada invitado (`i:<id>:<quienId>`); por invitado, qué llaves tiene (`k:<quienId>:<llave>`). Nada de esto va a las páginas." },
   state: {
     describe: "Una entrada por cerradura (clave = su id). metodo = codigo o llave; llave = el id de la llave que la abre (solo si metodo=llave; el código de una cerradura de código nunca está aquí). abierta = si está abierta ahora. nombre, x, y, z = dónde está. evento = el nombre que oye el cable cuando se abre (D-041 h5; vacío = no dispara nada).",
     fields: { metodo: METODO, llave: LLAVE, abierta: { kind: "bool", default: false }, nombre: NOMBRE, x: POS, y: Y, z: POS, evento: EVENTO },

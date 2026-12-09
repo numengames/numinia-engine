@@ -111,23 +111,18 @@ test("Impulso: its own inline icon, in the house style, on the phone button and 
   assert.doesNotMatch(m, /icono\("lightning"/, "the dash no longer wears the wiring's lightning");
 });
 
-test("Minimap on touch: its compass and magnifier are 44 px boxes (pointer: coarse), the folded phone map keeps only the N, the search box is a touch target", () => {
-  const tema = leer("apps/plaza/tema.css");
-  const bloque = tema.slice(tema.indexOf("@media (pointer: coarse) {\n  #minimapa #minimapa-norte"));
-  const regla = bloque.slice(0, bloque.indexOf("\n}\n"));
-  assert.match(regla, /#minimapa #minimapa-norte, #minimapa #minimapa-filtro \{ width: 44px; height: 44px;/, "both buttons, 44 × 44");
-  assert.match(regla, /#minimapa #minimapa-filtro \{ left: -8px; bottom: -8px; \}/, "the lower-left one tucks into the square's empty corner");
-  assert.match(tema, /#minimapa #minimapa-norte \{[^}]*width: 24px; height: 24px;/, "with a mouse the north keeps its small N disc");
-  assert.match(tema, /#minimapa #minimapa-filtro \{[^}]*width: 26px; height: 26px;/, "and the magnifier its small round look");
-  assert.match(regla, /#minimapa #minimapa-norte \{ background: radial-gradient\(circle closest-side, var\(--n-ambar\) 0 10px/, "on touch the north stays an amber disc, so its dark N still reads");
-  // the picture stays the small ring: the 44 px box paints a 28 px disc (radius 14), the rest is only touchable air
-  assert.match(regla, /radial-gradient\(circle closest-side, var\(--n-fondo\) 0 12\.5px, var\(--n-ambar\) 13px 14px, transparent 14\.5px\)/);
-  // a phone's folded minimap is ONE 62 px target: only the small N is drawn there, so nothing new covers the 360 × 640 map
+test("Minimap on touch: its three buttons are 44 px boxes in the house frame, the folded phone map keeps only the N, the search box is a touch target", () => {
+  const mapaCss = leer("apps/plaza/mapa.css");
+  // the buttons live beside the disc (mapa.css, the house frame): 44 × 44 on every device, so a thumb hits them
+  assert.match(mapaCss, /#minimapa-libro, html body #minimapa #minimapa-norte, html body #minimapa #minimapa-filtro \{[^}]*width: 44px; height: 44px; min-width: 44px !important; min-height: 44px !important;/, "all three buttons, 44 × 44");
+  // a phone's folded minimap is ONE 62 px target: only the small N is drawn there (an amber disc with a bold N on the rim), so nothing new covers the 360 × 640 map
+  assert.match(mapaCss, /html\[data-aparato\^="movil"\] body #minimapa #minimapa-norte \{[^}]*width: 20px; height: 20px;/, "the N stays on the folded phone minimap (the owner could not find north on a phone)");
+  assert.match(mapaCss, /#minimapa-norte::after \{ content: "N"/, "…and it reads as a letter");
+  assert.match(mapaCss, /:is\(#minimapa-libro, #minimapa-filtro\) \{ display: none !important; \}/, "the other two buttons are not on the phone's folded map");
   const movil = leer("apps/plaza/movil.css");
-  assert.match(movil, /#minimapa \.norte \{ width: 20px !important; height: 20px !important;/, "the N stays on the folded phone minimap (the owner could not find north on a phone)");
   assert.match(movil, /#minimapa \.filtro-boton \{ display: none !important; \}/);
   assert.match(movil, /#minimapa canvas \{ width: 62px !important; height: 62px !important;/);
-  assert.match(leer("apps/plaza/mapa.css"), /@media \(pointer: coarse\) \{ #mapa-buscar \{ min-height: 44px; font-size: 16px; \} \}/);
+  assert.match(mapaCss, /@media \(pointer: coarse\) \{ #mapa-buscar \{ min-height: 44px; font-size: 16px; \} \}/);
   // the browser check counts the map's buttons on touch and covers the small phones and a touch screen with the desktop layout
   const tool = leer("tools/hud-solapes.mjs");
   for (const n of ["movil-320x568", "movil-568x320", "tactil-escritorio-1280x720"]) assert.ok(tool.includes(n), n);

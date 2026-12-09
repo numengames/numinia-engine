@@ -1,0 +1,90 @@
+/* «Ajustes» (O): 704×560, the inside only. Categories on the left (192 px), the settings of one category on the right, a footer 56 px tall
+   with the resets and the version. A row is the name and a hint on the left and its control on the right; a slider stacks under its name.
+   The frame (corners, fan, Esc + close, the search in the header) is not drawn here. Loaded after the first frame (ajustes-estilo.ts).
+   Look: maqueta pack/ajustes.js. Folded sections (a phone or a window narrower than 700 px) keep their own rules at the end. */
+dialog#ajustes { width: min(var(--mc-ancho, 704px), calc(100vw - 16px)) !important; height: min(var(--mc-alto, 560px), calc(100vh - 16px)); } /* the frame (marco-casa.css) wins on wide screens */
+@media (max-width: 700px) { dialog#ajustes { height: calc(100vh - 16px); } }
+#ajustes .estado:empty { display: none; }
+#ajustes .estado { padding: 6px 16px 0; font: 400 12px/1.4 "Geist Mono", ui-monospace, monospace; }
+#ajustes .ajustes-cuerpo { flex: 1; display: flex; min-height: 0; }
+
+/* left: the categories */
+#ajustes nav { width: 192px; flex: none; padding: 8px; border-right: 1px solid var(--n-linea); overflow: auto; scrollbar-width: thin; }
+#ajustes nav [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
+#ajustes nav button { display: flex; gap: 12px; align-items: center; justify-content: flex-start; text-align: left; min-height: 48px; padding: 0 12px !important; font: 500 14px var(--n-titulos) !important; background: transparent !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto2) !important; }
+#ajustes nav button:hover { color: var(--n-texto) !important; background: color-mix(in srgb, var(--n-elev) 55%, transparent) !important; }
+#ajustes nav button[aria-selected="true"] { background: var(--n-elev) !important; border-color: var(--n-linea) !important; color: var(--n-texto) !important; box-shadow: inset 2px 0 var(--n-turquesa); }
+#ajustes nav button[hidden] { display: none; }
+#ajustes nav button svg { flex: none; }
+
+/* right: one category */
+#ajustes #ajustes-grupos { flex: 1; min-width: 0; overflow: auto; padding: 8px 24px 16px; scrollbar-width: thin; container-type: inline-size; }
+#ajustes #ajustes-grupos fieldset { border: 0 !important; padding: 0; margin: 0 0 8px; min-width: 0; }
+#ajustes #ajustes-grupos legend { display: flex; align-items: center; gap: 8px; width: 100%; padding: 16px 0 4px; font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .15em; text-transform: uppercase; color: var(--n-texto2); }
+#ajustes #ajustes-grupos legend::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--n-linea), transparent); }
+#ajustes #ajustes-grupos fieldset > .describe { margin: 0 0 4px; font-size: 13px; color: var(--n-texto2); }
+#ajustes .vacio { padding: 24px 0; color: var(--n-texto2); }
+
+/* a setting: name + hint left, control right (a slider stacks: name · value, then the bar) */
+#ajustes .ajuste { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; min-height: 64px; padding: 12px 0; border-bottom: 1px solid var(--n-linea); }
+#ajustes .ajuste[hidden] { display: none; }
+#ajustes .ajuste label, #ajustes .ajuste .nombre { grid-column: 1; grid-row: 1; font: 500 15px/1.3 var(--n-titulos); color: var(--n-texto); }
+#ajustes .ajuste .describe { grid-column: 1; grid-row: 2; margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--n-texto2); }
+#ajustes .ajuste .nota { grid-column: 1 / -1; grid-row: 3; margin: 4px 0 0; font-size: 12px; color: var(--n-ambar); }
+#ajustes .ajuste > input[type="checkbox"], #ajustes .ajuste > select, #ajustes .ajuste > kbd { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+#ajustes .ajuste.bool > input[type="checkbox"] { width: 22px; height: 22px; margin: 0; }
+#ajustes .ajuste > select { min-height: 44px; max-width: 220px; padding: 0 8px; border-radius: 6px !important; font: 500 14px var(--n-titulos); }
+#ajustes .ajuste > select:focus-visible, #ajustes .ajuste > input:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#ajustes .ajuste.numero > output { grid-column: 2; grid-row: 1; justify-self: end; min-width: 48px; text-align: right; font: 500 13px "Geist Mono", ui-monospace, monospace; color: var(--n-verdemar); }
+#ajustes .ajuste.numero > input[type="range"] { grid-column: 1 / -1; grid-row: 2; width: 100%; min-height: 32px; margin: 4px 0 0; }
+#ajustes .ajuste.numero > .describe { grid-column: 1 / -1; grid-row: 3; }
+#ajustes .ajuste.numero > .nota { grid-row: 4; }
+#ajustes kbd { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--n-linea); border-bottom-width: 2px; border-radius: 4px; background: var(--n-elev); color: var(--n-texto); font: 500 12px "Geist Mono", ui-monospace, monospace; }
+#ajustes button.grande { width: 100%; min-height: 44px; margin-top: 16px; background: var(--n-accion) !important; border-color: var(--n-accion) !important; color: var(--n-accion-tinta) !important; }
+#ajustes button.grande:hover { background: var(--n-accion-h) !important; }
+#ajustes fieldset.solo-lectura .ajuste.info { display: block; min-height: 0; border-bottom: 0; }
+
+/* footer: the resets, and the version on the left of the same line */
+#ajustes .pie { flex: none; box-sizing: border-box; height: 56px; margin: 0; padding: 0 16px; border-top: 1px solid var(--n-linea); display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+#ajustes .pie button { min-height: 40px; padding: 0 16px !important; background: transparent !important; font-weight: 500; }
+#ajustes .version-motor { position: absolute; left: 16px; bottom: 0; height: 56px; margin: 0; padding: 0; display: flex; align-items: center; pointer-events: none; font: 400 12px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
+#ajustes .version-motor:empty { display: none; }
+
+/* the keys of the game (Controls): Default | Yours */
+#ajustes .controles-tabla { margin-top: 8px; }
+#ajustes .controles-tabla table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#ajustes .controles-tabla caption { text-align: left; color: var(--n-texto2); padding: 4px 0 8px; font-size: 13px; }
+#ajustes .controles-tabla th, #ajustes .controles-tabla td { padding: 4px 8px 4px 0; text-align: left; border-bottom: 1px solid var(--n-linea); vertical-align: middle; }
+#ajustes .controles-tabla tbody tr:not(.grupo) { height: 52px; }
+#ajustes .controles-tabla thead th { position: sticky; top: 0; z-index: 1; background: var(--n-sup, var(--n-fondo)); font: 500 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--n-texto2); }
+#ajustes .controles-tabla tr.grupo th { padding-top: 16px; border-bottom: 0; color: var(--n-verdemar); font: 500 11px "Geist Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .15em; }
+#ajustes .controles-tabla td.defecto kbd { margin-right: 4px; }
+#ajustes .controles-tabla td.fija { opacity: .55; }
+#ajustes .controles-tabla .suya-boton { min-width: 96px; min-height: 44px; padding: 0 12px; border: 1px dashed var(--n-linea); border-radius: 6px; background: transparent; color: var(--n-verdemar); font: 500 13px "Geist Mono", ui-monospace, monospace; cursor: pointer; }
+#ajustes .controles-tabla .suya-boton:hover { border-color: var(--n-verdemar); }
+#ajustes .controles-tabla .suya-boton.escuchando { border-style: solid; border-color: var(--n-turquesa); outline: 2px solid var(--n-turquesa); outline-offset: 1px; color: var(--n-texto); }
+#ajustes .controles-tabla .suya-borrar { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--n-texto2); cursor: pointer; font-size: 16px; }
+#ajustes .controles-tabla .controles-aviso { min-height: 1.6em; margin: 6px 0; color: var(--n-grana); font-size: 13px; }
+#ajustes .controles-tabla .controles-reset { float: right; margin: 4px 0; min-height: 40px; }
+#ajustes .controles-tabla .controles-otros { margin-top: 12px; font-size: 12px; color: var(--n-texto2); }
+#ajustes .controles-tabla .controles-otros ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* MIS-239: folded sections (a phone / a narrow window, class set by menu-ajustes.ts): no strip of tabs, each category is a
+   heading that opens its settings under it — one open at a time */
+#ajustes .cat-cab { display: none; }
+#ajustes.acordeon nav { display: none; }
+#ajustes.acordeon .ajustes-cuerpo { flex-direction: column; }
+#ajustes.acordeon #ajustes-grupos { padding: 4px 12px 16px; }
+#ajustes.acordeon .cat { border-bottom: 1px solid var(--n-linea); }
+#ajustes.acordeon .cat-cab { display: flex; width: 100%; min-height: 48px; gap: 12px; align-items: center; justify-content: flex-start; text-align: left; padding: 8px 6px !important; background: transparent !important; border: 0 !important; color: var(--n-texto) !important; font: 500 15px var(--n-titulos) !important; }
+#ajustes.acordeon .cat-cab > span { flex: 1; }
+#ajustes.acordeon .cat-cab > svg:last-child { transition: transform .15s; }
+#ajustes.acordeon .cat-cab[aria-expanded="true"] { color: var(--n-turquesa) !important; font-weight: 600 !important; }
+#ajustes.acordeon .cat-cab[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: none; }
+#ajustes.acordeon .cat-cuerpo { padding: 0 6px 8px; }
+#ajustes.acordeon .cat:not(.abierta) > .cat-cuerpo { display: none; }
+#ajustes.acordeon .ajuste > select { max-width: 150px; }
+#ajustes.acordeon .pie { height: auto; min-height: 56px; padding: 8px 12px; flex-wrap: wrap; }
+#ajustes.acordeon .pie button { flex: 1 1 140px; }
+#ajustes.acordeon .version-motor { position: static; height: auto; padding: 4px 16px 8px; justify-content: flex-end; }

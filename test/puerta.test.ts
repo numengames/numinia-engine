@@ -17,7 +17,7 @@ import type { FeatureStorage, Saved, StorageOp, Msg } from "../packages/feature/
 import { Cuerpo } from "../packages/agent/src/index.ts";
 import { clavePrivada, clavePublica, firmarBillete, nuevaPareja, textoClave } from "../packages/agent/src/llave.ts";
 import { leerAgentes, validarAgente, pareceClavePrivada } from "../packages/server/src/aventura.ts";
-import { crearPuerta } from "../packages/server/src/puerta.ts";
+import { crearPuerta, RELEER_MS } from "../packages/server/src/puerta.ts";
 import { crearRoles, PERMISOS_IA } from "../packages/server/src/roles-mundo.ts";
 import { plantilla } from "../packages/server/src/roles.ts";
 import { CIERRE_ROLES } from "../packages/server/src/server.ts";
@@ -45,7 +45,7 @@ const HOST = "mundo.prueba:8790";
 const BLOQUE = (JSON.parse(readFileSync("features/objetos/biblioteca.json", "utf8")).modelos as { id: string; modelo: string }[]).find((m) => m.id === "bloque")!.modelo;
 const keeper = (): GuestKeeper => { let t: string | null = null; return { load: () => t, save: (x) => { t = x; } }; };
 const par = () => { const p = nuevaPareja(); return { ...p, privada: clavePrivada(p.privadaPem) }; };
-const fichero = (id: string, clave: string, extra: Record<string, unknown> = {}) => ({ formato: "agente@1", id, nombre: "Hermes", responsable: "Pablo", clave, ...extra });
+const fichero = (id: string, clave: string, extra: Record<string, unknown> = {}) => ({ formato: "agente@1", id, nombre: "Hermes", responsable: "Prueba", clave, ...extra });
 
 /** An adventure folder with these agents (and Lía as an inhabitant, for the clash). */
 function aventura(agentes: Record<string, unknown>[]): string {
@@ -238,4 +238,18 @@ test("/agente añadir|quitar: only with manage-organization; writes the file (th
   W.pump(4);
   assert.equal(W.inst.who(otraVez.c.entidad), null, "removed = not listed any more");
   assert.equal(textoClave(A.privada), A.publica);
+});
+
+test("a file put in aventura/agentes/ BY HAND lets the agent in without a restart; the folder is read again at most once every RELEER_MS", () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "puerta-a-mano-")), A = par(), reloj = { ms: 1_800_000_000_000 }, log: string[] = [];
+  const P = crearPuerta({ aventura: dir, ahora: () => reloj.ms, log: (l) => log.push(l) }); P.leer();
+  const billete = () => firmarBillete({ id: "visita", privada: A.privada, mundo: HOST, ahora: reloj.ms });
+  assert.equal(P.verificar(billete(), HOST), null, "not listed yet");
+  mkdirSync(join(dir, "agentes"), { recursive: true });
+  writeFileSync(join(dir, "agentes", "visita.json"), JSON.stringify({ formato: "agente@1", id: "visita", nombre: "Visita", responsable: "Prueba", clave: A.publica }));
+  reloj.ms += RELEER_MS - 1;
+  assert.equal(P.verificar(billete(), HOST), null, "a burst of unknown tickets does not read the disk each time");
+  reloj.ms += 1;
+  assert.deepEqual(P.verificar(billete(), HOST), { id: "visita", nombre: "Visita" }, "found after the pause, no restart");
+  assert.ok(log.some((l) => /«visita» no está en aventura\/agentes\//.test(l)));
 });

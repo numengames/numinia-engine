@@ -1,5 +1,6 @@
 // schema: every component and message is described once. Types, defaults, validation (with error
 // paths, never throwing) and the wire cost in bits all derive from this description.
+import { encontrado, quisisteDecir } from "../../core/src/index.ts";
 import type { Issue, Result } from "../../core/src/index.ts";
 
 export type Field =
@@ -59,18 +60,18 @@ export function validate(s: Schema, input: unknown, path = s.name): Result<Recor
     const v = value[k];
     const p = `${path}.${k}`;
     if (f.kind === "bool") {
-      if (typeof v !== "boolean") issues.push({ path: p, message: "expected boolean" });
+      if (typeof v !== "boolean") issues.push({ path: p, message: `expected boolean (true or false)${encontrado(v, true)}` });
     } else if (f.kind === "enum") {
-      if (typeof v !== "string" || !f.values.includes(v)) issues.push({ path: p, message: `expected one of: ${f.values.join(", ")}` });
+      if (typeof v !== "string" || !f.values.includes(v)) issues.push({ path: p, message: `expected one of: ${f.values.join(", ")}${encontrado(v, true)}${quisisteDecir(v, f.values, true)}` });
     } else if (f.kind === "text") {
-      if (typeof v !== "string") issues.push({ path: p, message: "expected text" });
-      else if (utf8Bytes(v) > f.maxBytes) issues.push({ path: p, message: `text longer than ${f.maxBytes} bytes (UTF-8): shorten it` });
+      if (typeof v !== "string") issues.push({ path: p, message: `expected text${encontrado(v, true)}` });
+      else if (utf8Bytes(v) > f.maxBytes) issues.push({ path: p, message: `text longer than ${f.maxBytes} bytes (UTF-8): shorten it (it has ${utf8Bytes(v)})` });
     } else if (typeof v !== "number" || !Number.isFinite(v)) {
-      issues.push({ path: p, message: "expected a finite number" });
+      issues.push({ path: p, message: `expected a finite number${f.kind === "int" || f.kind === "fixed" ? ` between ${f.min} and ${f.max}` : ""}${encontrado(v, true)}` });
     } else if (v < f.min || v > f.max) {
-      issues.push({ path: p, message: `out of range [${f.min}, ${f.max}]` });
+      issues.push({ path: p, message: `out of range [${f.min}, ${f.max}]${encontrado(v, true)}` });
     } else if (f.kind === "int" && !Number.isInteger(v)) {
-      issues.push({ path: p, message: "expected an integer" });
+      issues.push({ path: p, message: `expected an integer (no decimals)${encontrado(v, true)}` });
     }
   }
   return issues.length ? { ok: false, issues } : { ok: true, value };

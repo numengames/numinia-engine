@@ -13,3 +13,20 @@ export function ponerFuentes(doc: Document = document): void {
   s.textContent = CSS_FUENTES;
   doc.head.appendChild(s);
 }
+
+// The traveller's book reads in Alegreya (title in small caps, lore in italic). Declared here and added only when the
+// book is dressed (marco-casa.ts → vestirPaneles); a face that no visible text uses is never fetched, so the first load
+// does not carry these ~550 kB (the book's text is what asks for them, when it is first shown).
+export const CSS_FUENTES_LIBRO =
+  '@font-face { font-family: "Alegreya"; src: url("/fuentes/Alegreya-Variable.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }\n' +
+  '@font-face { font-family: "Alegreya"; src: url("/fuentes/Alegreya-Italic-Variable.woff2") format("woff2"); font-weight: 400 900; font-style: italic; font-display: swap; }\n' +
+  '@font-face { font-family: "Alegreya SC"; src: url("/fuentes/AlegreyaSC-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }\n' +
+  '@font-face { font-family: "Alegreya SC"; src: url("/fuentes/AlegreyaSC-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }';
+
+export function ponerFuentesLibro(doc: Document = document): void {
+  if (doc.getElementById("fuentes-libro")) return;
+  const s = doc.createElement("style");
+  s.id = "fuentes-libro";
+  s.textContent = CSS_FUENTES_LIBRO;
+  doc.head.appendChild(s);
+}

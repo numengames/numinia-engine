@@ -23,6 +23,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, re
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Motor } from "./version.ts";
+import { IDIOMA_CODIGO } from "./idiomas.ts";
 
 export const ESQUEMA_MUNDO = "numinia-engine/mundo@2";
 /** The adventure a new world starts with (shipped inside the engine: aventuras/ejemplo). */
@@ -94,6 +95,29 @@ export function sembrar(c: Carpeta, log: (l: string) => void = () => {}, ejemplo
   if (existsSync(c.aventura) || !existsSync(ejemplo)) return false;
   copiarEntero(ejemplo, c.aventura, c.raiz);
   log(`[mundo] mundo nuevo: su aventura es una copia de la de ejemplo (${c.aventura}); desde ahora es suya`);
+  return true;
+}
+
+/** MOTOR_IDIOMA → the language a NEW world is born in. Unset or empty = null (the template's own language). A code that is not a
+ * language code (idiomas.ts IDIOMA_CODIGO: «en», «es», «pt-br») is a Result error that says what to write (it never throws). */
+export function idiomaDeNacimiento(valor: string | undefined): { ok: true; idioma: string | null } | { ok: false; error: string } {
+  const v = (valor ?? "").trim().toLowerCase();
+  if (!v) return { ok: true, idioma: null };
+  return IDIOMA_CODIGO.test(v) ? { ok: true, idioma: v } : { ok: false, error: `MOTOR_IDIOMA «${v.slice(0, 20)}» no es un código de idioma (escribe uno corto como «es», «en» o «pt-br»)` };
+}
+
+/** A world just born speaks `idioma`: it lands in its aventura/ficha.json (`idioma`, file over app), so from then on the world's own
+ * file says it and the owner changes it there. Only the ficha's `idioma` changes; a template without a ficha.json gets none (a ficha
+ * needs a name) and the log says so. Call it only for a world that was NEW before `sembrar`. Returns true when it wrote the language. */
+export function sembrarIdioma(c: Carpeta, idioma: string, log: (l: string) => void = () => {}): boolean {
+  const p = join(c.aventura, "ficha.json");
+  let o: unknown;
+  try { o = JSON.parse(readFileSync(p, "utf8")); } catch { log(`[mundo] MOTOR_IDIOMA=${idioma}: la plantilla no trae aventura/ficha.json válida; el mundo nace en su idioma de siempre`); return false; }
+  if (!o || typeof o !== "object" || Array.isArray(o)) { log(`[mundo] MOTOR_IDIOMA=${idioma}: ${p} no es un objeto; el mundo nace en su idioma de siempre`); return false; }
+  const tmp = `${p}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ ...(o as Record<string, unknown>), idioma }, null, 2) + "\n");
+  renameSync(tmp, p);
+  log(`[mundo] mundo nuevo en «${idioma}» (MOTOR_IDIOMA): queda en ${p}; desde ahora lo dice su ficha`);
   return true;
 }
 

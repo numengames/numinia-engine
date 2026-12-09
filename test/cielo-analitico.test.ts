@@ -59,7 +59,7 @@ test("E04 nodes: the sky function builds in node (dome colour, fog far stop, far
   const u = { cenit: new THREE.Color(), alto: new THREE.Color(), horizonte: new THREE.Color(), suelo: new THREE.Color(), sol: new THREE.Color() };
   const { uniform, vec3 } = THREE.TSL;
   const n = cieloAnalitico({ ...Object.fromEntries(Object.entries(u).map(([k, c]) => [k, uniform(c)])), dia: uniform(1), solDir: uniform(new THREE.Vector3(0, 1, 0)) } as never);
-  assert.ok(n.domo(vec3(0, 1, 0)) && n.lejos(vec3(1, 0, 0)) && n.vertice);
+  assert.ok(n.domo(vec3(0, 1, 0) as never) && n.lejos(vec3(1, 0, 0) as never) && n.vertice);
 });
 
 test("E04 entorno: the analytic dome is live on EVERY tier, drawn last and depth-tested at the far plane, one sky mesh; the undo restores R7.1/world", () => {

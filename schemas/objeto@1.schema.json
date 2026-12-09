@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:objeto@1",
+  "title": "objeto@1 — a weapon or relic an adventure defines",
+  "description": "<world>/aventura/objetos/<id>.json (features/inventario/objeto.ts, leerObjeto). A `coge` step of a quest may hand one over (`otorga`). Canon: a relic's property is articulated with a Competencia (the points in it are the dice pool) and every relic has a Factor de Riesgo (what a Fracaso costs); a weapon needs the Competencia too, its Factor de Riesgo is optional. Texts are trimmed and then limited in UTF-8 BYTES (`maxLength` counts characters, so it never rejects what the engine accepts; the exact limit is in `x-maxBytes`). An empty string counts as absent for the optional texts. Unknown fields are ignored. Engine-only: ids must be unique in the world.",
+  "type": "object",
+  "required": ["formato", "id", "tipo", "clase", "nombre", "competencia"],
+  "properties": {
+    "formato": { "const": "objeto@1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "Lowercase letters, digits and dashes, 1–32, no spaces." },
+    "tipo": { "enum": ["arma", "reliquia"] },
+    "clase": { "type": "string", "pattern": "\\S", "maxLength": 32, "x-maxBytes": 32, "description": "What kind of thing it is («lira», «espada»)." },
+    "nombre": { "type": "string", "pattern": "\\S", "maxLength": 40, "x-maxBytes": 40 },
+    "descripcion": { "type": "string", "maxLength": 400, "x-maxBytes": 400 },
+    "competencia": { "type": "string", "pattern": "\\S", "maxLength": 32, "x-maxBytes": 32, "description": "The Competencia whose points are the dice pool." },
+    "propiedad": { "type": "string", "maxLength": 40, "x-maxBytes": 40, "description": "The property of a relic, articulated with the Competencia." },
+    "factorRiesgo": {
+      "type": ["object", "null"],
+      "required": ["nombre", "consecuencia"],
+      "description": "What a Fracaso costs. Required for a relic, optional for a weapon.",
+      "properties": {
+        "nombre": { "type": "string", "pattern": "\\S", "maxLength": 40, "x-maxBytes": 40 },
+        "consecuencia": { "type": "string", "pattern": "\\S", "maxLength": 300, "x-maxBytes": 300 }
+      }
+    },
+    "modelo": { "type": "string", "pattern": "^$|^[0-9a-f]{64}$", "description": "The sha256 of a .glb the avatar holds in its hand while carrying it. Only drawn for weapons (ignored, with a warning, on a relic)." },
+    "icono": { "type": "string", "maxLength": 24, "x-maxBytes": 24 },
+    "valor": { "type": "integer", "minimum": 0, "maximum": 10000, "description": "0 when absent." }
+  },
+  "if": { "required": ["tipo"], "properties": { "tipo": { "const": "reliquia" } } },
+  "then": { "required": ["factorRiesgo"], "properties": { "factorRiesgo": { "type": "object" } } }
+}

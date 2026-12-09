@@ -3,6 +3,7 @@
 // says nothing (the world keeps what it does today). `normas` is the gate of the conditions of entry and, when it is there, it beats the
 // `puerta` of aventura/condiciones.json (the environment's MOTOR_CONDICIONES_PUERTA and startServer's `condicionesPuerta` still beat it).
 // An unknown key or a non-boolean value is an issue that says how to fix it (never thrown); a wrong file is not used.
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 import { FUNCIONES } from "./feature.ts";
 import type { Funcion } from "./feature.ts";
@@ -16,12 +17,12 @@ const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" 
 export function leerFunciones(json: unknown): Result<FuncionesMundo> {
   if (!obj(json)) return { ok: false, issues: [{ path: "funciones", message: `un objeto JSON, p. ej. { "schema": "${ESQUEMA}", "normas": false }` }] };
   const issues: Issue[] = [], v: FuncionesMundo = {};
-  for (const k of Object.keys(json)) if (k !== "schema" && !(FUNCIONES as readonly string[]).includes(k)) issues.push({ path: `funciones.${k}`, message: `clave desconocida: quítala o corrige el nombre (las claves son: ${FUNCIONES.join(", ")})` });
-  if (json.schema !== undefined && json.schema !== ESQUEMA) issues.push({ path: "funciones.schema", message: `debe ser "${ESQUEMA}" (o no estar)` });
+  for (const k of Object.keys(json)) if (k !== "schema" && !(FUNCIONES as readonly string[]).includes(k)) issues.push({ path: `funciones.${k}`, message: `clave desconocida: quítala o corrige el nombre (las claves son: ${FUNCIONES.join(", ")})${quisisteDecir(k, FUNCIONES)}` });
+  if (json.schema !== undefined && json.schema !== ESQUEMA) issues.push({ path: "funciones.schema", message: `debe ser "${ESQUEMA}" (o no estar)${encontrado(json.schema)}` });
   for (const f of FUNCIONES) {
     const x = json[f];
     if (x === undefined) continue;
-    if (typeof x === "boolean") v[f] = x; else issues.push({ path: `funciones.${f}`, message: "true o false (true enciende la función, false la apaga)" });
+    if (typeof x === "boolean") v[f] = x; else issues.push({ path: `funciones.${f}`, message: `true o false (true enciende la función, false la apaga)${encontrado(x)}` });
   }
   return issues.length ? { ok: false, issues } : { ok: true, value: v };
 }

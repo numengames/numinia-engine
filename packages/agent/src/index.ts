@@ -10,6 +10,7 @@ import type { Transport } from "../../net/src/index.ts";
 import type { Msg, CardView } from "../../feature/src/index.ts";
 import { MARCA_IA } from "../../instance/src/identidad.ts";
 import { BTN_RUN, STICK_MAX } from "../../sim/src/index.ts";
+import { limpia } from "./percepcion.ts";
 
 export const LLEGADO_M = 0.6;   // a walk ends this close to its point
 export const CORRER_M = 12;     // farther than this it runs (6 m/s instead of 2)
@@ -144,7 +145,30 @@ export class Cuerpo {
 
   private t(): void { (this.s.t as Transport & { flush?: () => void }).flush?.(); }
 
+  /** Does this world run the feature `id`? (The catalogue the server sent on joining.) */
+  tiene(id: string): boolean { return !!this.s.features.catalog?.features.some((f) => f.id === id); }
+
+  /** Its own Bolsa as the server last sent it (inventario `lista` + `objeto`): what it owns and the 0-based slot of each thing.
+   * Empty when the world has no inventario. Names are untrusted text: clean them before they reach a prompt. */
+  bolsa(): { huecos: number; objetos: readonly ObjetoBolsa[] } { return { huecos: this.bolsaHuecos, objetos: this.bolsaObjetos }; }
+  private bolsaObjetos: ObjetoBolsa[] = [];
+  private bolsaLlegando: ObjetoBolsa[] | null = null;
+  private bolsaEsperados = 0;
+  private bolsaHuecos = 0;
+
+  /** The inventario's `lista` (how many objects follow, how many slots) and each `objeto` after it, the way the page's own client keeps them. */
+  private eventoBolsa(event: string, msg: Msg): void {
+    if (event === "lista") {
+      this.bolsaHuecos = Number(msg.huecos) || 0; this.bolsaEsperados = Number(msg.total) || 0; this.bolsaLlegando = [];
+      if (this.bolsaEsperados === 0) { this.bolsaObjetos = []; this.bolsaLlegando = null; }
+    } else if (event === "objeto" && this.bolsaLlegando) {
+      this.bolsaLlegando.push({ id: String(msg.id), nombre: String(msg.nombre ?? ""), tipo: String(msg.tipo ?? ""), n: Number(msg.n) || 1, portado: msg.portado === true, hueco: Number.isInteger(msg.hueco) ? Number(msg.hueco) : -1 });
+      if (this.bolsaLlegando.length >= this.bolsaEsperados) { this.bolsaObjetos = this.bolsaLlegando; this.bolsaLlegando = null; }
+    }
+  }
+
   private evento(feature: string, event: string, msg: Msg): void {
+    if (feature === "inventario") { this.eventoBolsa(event, msg); return; }
     if (feature !== "chat") return;
     const quien = Number(msg.quien);
     if (event === "nombre") { if (msg.nombre) this.nombres.set(quien, String(msg.nombre)); else this.nombres.delete(quien); return; }
@@ -157,5 +181,7 @@ export class Cuerpo {
   }
 }
 
-/** Untrusted text inside <material>: one line, and nothing that could close or open the fence (AGW-004). */
-export const limpia = (t: string, max = 200): string => String(t).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/<\/?\s*material\s*>/gi, "[material]").replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›")).slice(0, max);
+export type ObjetoBolsa = { id: string; nombre: string; tipo: string; n: number; portado: boolean; hueco: number };
+
+// `limpia` (untrusted text inside <material>, AGW-004) lives in percepcion.ts with the rest of what an AI perceives; kept exported from here.
+export { limpia };

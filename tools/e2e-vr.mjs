@@ -9,9 +9,10 @@
 // Usage: taskset -c 0-1 nice -n 19 node tools/e2e-vr.mjs
 import { createRequire } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
+import { resolveChrome } from "./e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../node_modules/playwright-core", import.meta.url).pathname; // devDependency, exact version (1.64.1: Firefox 1555)
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
@@ -38,7 +39,16 @@ const shown = () => getComputedStyle(document.getElementById("vr")).display !== 
   const ctx = await browser.newContext({ viewport: { width: 480, height: 300 } });
   await ctx.addInitScript(IWER + `;
     Object.defineProperty(IWER.XRWebGLLayer.prototype, 'framebuffer', { get() { return this.__fb ??= this.context.createFramebuffer(); } });
-    const dev = new IWER.XRDevice(IWER.metaQuest3); dev.installRuntime({ forceInstall: true }); globalThis.__iwer = dev;`);
+    const dev = new IWER.XRDevice(IWER.metaQuest3); dev.installRuntime({ forceInstall: true }); globalThis.__iwer = dev;
+    // The emulator's getOffsetReferenceSpace (iwer 2.7.0) hands the XRRigidTransform itself to a constructor that wants its 4x4 matrix:
+    // the new space's offset is all NaN and a pose in it silently equals the base pose (measured: eye y 1.6 in the base space and in
+    // a -0.10 m space alike). A real browser follows the WebXR spec, which is what vr.ts relies on for «Altura del suelo en VR».
+    // Until the emulator is fixed, give it the matrix; once it returns a finite offset by itself this changes nothing.
+    {
+      const proto = globalThis.XRReferenceSpace.prototype, original = proto.getOffsetReferenceSpace;
+      const offsetOf = (s) => { const k = Object.getOwnPropertySymbols(s).find((x) => x.description === "@iwer/xr-space"); return k ? s[k].offsetMatrix : null; };
+      proto.getOffsetReferenceSpace = function (t) { const s = original.call(this, t); const m = offsetOf(s); return m && Number.isNaN(m[0]) && t?.matrix ? original.call(this, t.matrix) : s; };
+    }`);
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
@@ -106,25 +116,33 @@ const shown = () => getComputedStyle(document.getElementById("vr")).display !== 
     // forward moves must land on opposite sides (not both the same way, and not both straight ahead)
     const forwardAfterTurns = async (steps) => { // steps: array of thumbstick x pushes, +1 = right, -1 = left
       for (const s of steps) {
+        // one push = one snap: wait for the snap to land (the page may be running at 2 fps under load: a fixed 220 ms pulse can fall between two frames and be lost), then release
+        const yaw0 = await p.evaluate(() => globalThis.__numinia.view.vr.yawDegrees);
         await p.evaluate((x) => globalThis.__iwer.controllers.right.updateAxes("thumbstick", x, 0), s);
-        await p.waitForTimeout(220);
+        await p.waitForFunction((y) => globalThis.__numinia.view.vr.yawDegrees !== y, yaw0, { timeout: 4000 }).catch(() => {});
         await p.evaluate(() => globalThis.__iwer.controllers.right.updateAxes("thumbstick", 0, 0));
         await p.waitForTimeout(220);
       }
       const before = await pos();
       await p.evaluate(() => globalThis.__iwer.controllers.left.updateAxes("thumbstick", 0, -1));
       await p.waitForTimeout(1200);
+      // the same low frame rate can leave the avatar standing after 1.2 s: keep the stick forward until it has really moved a metre
+      await p.waitForFunction(([x, z]) => { const q = globalThis.__numinia.session.selfPosition(0); return Math.hypot(q.x - x, q.z - z) > 1; }, before, { timeout: 4000 }).catch(() => {});
       await p.evaluate(() => globalThis.__iwer.controllers.left.updateAxes("thumbstick", 0, 0));
       const afterP = await pos();
+      (results.walks ??= []).push({ desde: before.map((v) => Math.round(v * 100) / 100), hasta: afterP.map((v) => Math.round(v * 100) / 100) });
       return [afterP[0] - before[0], afterP[1] - before[1]];
     };
     const right3 = await forwardAfterTurns([1, 1, 1]); // 3 snaps right (90°)
     const left6 = await forwardAfterTurns([-1, -1, -1, -1, -1, -1]); // undo + 3 more left (90° the other way)
     results.deltaAfterRight3 = right3.map((v) => Math.round(v * 100) / 100);
     results.deltaAfterLeft3 = left6.map((v) => Math.round(v * 100) / 100);
-    // opposite turns must send you to opposite sides: same magnitude, flipped sign, not both ~0
-    results.turnsOpposite = Math.hypot(...right3) > 0.3 && Math.hypot(...left6) > 0.3
-      && Math.hypot(right3[0] + left6[0], right3[1] + left6[1]) < 0.3 * Math.hypot(...right3);
+    // opposite turns must send you to opposite sides: opposite DIRECTIONS (within ~18°), both really moved. The distance is not compared:
+    // each walk is a fixed 1.2 s of wall time, and under load the server's 20 Hz inputs make one reach 4.3 m and the other 1.1 m (measured)
+    // with the direction unchanged. Direction is what the stale-camera bug got wrong.
+    const largo = (v) => Math.hypot(...v);
+    results.turnsOpposite = largo(right3) > 0.3 && largo(left6) > 0.3
+      && (right3[0] * left6[0] + right3[1] * left6[1]) / (largo(right3) * largo(left6)) < -0.95;
 
     // controllers put down mid-push (Quest switches to hands): the stick's last value must not stay as intention
     await p.evaluate(() => globalThis.__iwer.controllers.left.updateAxes("thumbstick", 0, -1));

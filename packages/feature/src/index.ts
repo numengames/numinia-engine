@@ -36,7 +36,9 @@ export type Announce = { text: string; sound: Sound; importance?: Importance; at
 export type Card = { role: Role; name: string; description?: string; importance?: Importance; sound?: Sound; actions?: string[]; at?: [string, string]; interact?: Interact;
   /** The name of a `bool` state field: while it is true in an entry, that entry has no card (not in `cards()`, not in `reachable()`, not within `api.within`).
    * For a thing that is in the world's state but must not be perceived or used (a person the world's file hides until a button shows it). */
-  hiddenWhen?: string };
+  hiddenWhen?: string;
+  /** P4b: the English of the card's text, for a page in English (the text above is what an `es` page reads). Only the description: a name is data and is the same in both. Same `{field}` holes. */
+  en?: { description?: string } };
 /** The entry's value says it is hidden by its card's `hiddenWhen` field. */
 const tarjetaOculta = (c: Card | undefined, v: Record<string, unknown> | undefined): boolean => !!c?.hiddenWhen && v?.[c.hiddenWhen] === true;
 /** J4: something a person uses from close by (talk to someone, take a thing, open a door). The page shows «E: <prompt>»
@@ -93,7 +95,7 @@ const TICK_HZ = 20;                        // same as sim; repeated to keep this
  * repeat). Plain floats, not fixed point: this builds world geometry (a box, a collision mesh), never a sim
  * decision, and lives below `sim` in the layers (`feature` cannot import it) — `packages/server` quantizes its
  * own output with `quantizeTriangles` before it reaches the simulation. */
-export function transformarPuntos(xyz: ArrayLike<number>, o: { x: unknown; y: unknown; z: unknown; rx: unknown; ry: unknown; rz: unknown; sx: unknown; sy: unknown; sz: unknown }): Float64Array {
+export function transformarPuntos(xyz: ArrayLike<number>, o: { x?: unknown; y?: unknown; z?: unknown; rx?: unknown; ry?: unknown; rz?: unknown; sx?: unknown; sy?: unknown; sz?: unknown }): Float64Array {
   const R = Math.PI / 180, [ax, ay, az] = [Number(o.rx) * R, Number(o.ry) * R, Number(o.rz) * R];
   const [cx, sx_] = [Math.cos(ax), Math.sin(ax)], [cy, sy_] = [Math.cos(ay), Math.sin(ay)], [cz, sz_] = [Math.cos(az), Math.sin(az)];
   const SX = Number(o.sx), SY = Number(o.sy), SZ = Number(o.sz), OX = Number(o.x), OY = Number(o.y), OZ = Number(o.z);
@@ -187,6 +189,7 @@ export function defineFeature(decl: FeatureDecl): Feature {
       if (!ROLES.includes(c.role)) issues.push({ path: `${p}.role`, message: `what it is: ${ROLES.join(", ")}` });
       checkTemplate(c.name, CARD_NAME_MAX, names, `${p}.name`, issues, "its name, as said aloud");
       if (c.description !== undefined) checkTemplate(c.description, ANNOUNCE_MAX, names, `${p}.description`, issues, "a short description");
+      if (c.en !== undefined) { if (c.en.description !== undefined) checkTemplate(c.en.description, ANNOUNCE_MAX, names, `${p}.en.description`, issues, "its description in English"); if (c.en.description === undefined) issues.push({ path: `${p}.en`, message: "en: { description } the English of the card's description" }); }
       if (!okImportance(c.importance)) issues.push({ path: `${p}.importance`, message: "0 ambient, 1 normal, 2 important, 3 safety" });
       if (c.sound !== undefined && !SOUNDS.includes(c.sound)) issues.push({ path: `${p}.sound`, message: `one of: ${SOUNDS.join(", ")}` });
       for (const v of c.actions ?? []) if (!decl.intents?.[v]) issues.push({ path: `${p}.actions`, message: `'${v}' is not an intent of this feature` });
@@ -267,7 +270,11 @@ export function decodeState(bytes: Uint8Array, fieldsOf: (pos: number) => Fields
  * gives a file-backed one (packages/server/src/datos.ts); without one, everything lives in memory only. */
 export type Saved = { version: number; state: [string, { value: Msg; at?: { x: number; z: number } }][]; store: [string, unknown][] };
 export type StorageOp = { op: "s"; key: string; value: Msg; at?: { x: number; z: number } } | { op: "sd"; key: string } | { op: "k"; key: string; value: unknown } | { op: "kd"; key: string };
-export interface FeatureStorage { load(feature: string): Saved | null; record(feature: string, version: number, op: StorageOp): void }
+export interface FeatureStorage {
+  load(feature: string): Saved | null; record(feature: string, version: number, op: StorageOp): void;
+  /** Optional: fold this feature's journal into a fresh snapshot at the next flush, so values that were replaced or deleted no longer sit in the files (a migration of a secret). */
+  purgar?(feature: string): void;
+}
 /** E6: the fields the simulation's solid boxes are made of (U10's `solidsFrom`: `solido: true` and the world box). */
 const CAJA = ["bx0", "by0", "bz0", "bx1", "by1", "bz1"] as const;
 /** E6: what of a state value the solid boxes see: null when it is not `solido: true`, else its box numbers as one
@@ -293,6 +300,7 @@ export type ServerHost = {
   who?(entity: number): { id: string; nombre: string } | null;  // I1: the guest behind an entity (null for bots)
   puede?(entity: number, accion: string): boolean;              // H1: may this player do this ("construir"…)? none = no. H3 makes it roles
   activo?(sha256: string, ext: string): boolean;                // H9: is there a file /a/<sha256>.<ext> on this server? none = no
+  avatarPropio?(sha256: string, ext: string): string | null;    // AVL2: may this uploaded file be a person's OWN avatar? null = yes, else why not; none = null
   medidas?(sha256: string, ext: string): { ancho: number; alto: number } | null; // U12: a picture's size in pixels; none = null
   trazoPuntos?(sha256: string): number | null;                  // J18b: how many points the stroke file /a/<sha256>.trazo holds; none = null
   visible?(entity: number): readonly number[];                  // J3: who this player's page draws (its last snapshot); none = []
@@ -366,7 +374,9 @@ export type ServerApi = {
   /** Shared state by key, validated against the declared state, sent to everyone (and to whoever joins later). `at` is kept for area-of-interest scoping later (J9). */
   state: { get(key: string): Msg | undefined; set(key: string, value: Msg, opts?: { at?: { x: number; z: number } }): boolean; delete(key: string): void; keys(): string[] };
   /** S4: server-only data that survives restarts (declare `store` first). JSON values up to STORE_VALUE_MAX bytes, STORE_KEYS_MAX keys. Never sent to pages. */
-  store: { get(key: string): unknown; set(key: string, value: unknown): boolean; delete(key: string): void; keys(): string[] };
+  store: { get(key: string): unknown; set(key: string, value: unknown): boolean; delete(key: string): void; keys(): string[];
+    /** Rewrite this feature's saved files from what the store holds now, dropping every older value of a key (the files keep a journal of changes, so a replaced or deleted secret would otherwise stay in it until it is folded). Use it once after migrating a secret; no-op without a data folder. */
+    purge?(): void };
   /** An HTTP route on the instance's own port (e.g. the URL a QR opens). Paths like "/e/:token". */
   route(method: "GET" | "POST", path: string, fn: (req: HttpRequest) => HttpReply): void;
   onJoin(fn: (entity: number) => void): void;
@@ -398,6 +408,11 @@ export type ServerApi = {
   /** H9: is there a file /a/<sha256>.<ext> on this server — the house library or something a builder uploaded?
    * (ext defaults to "glb"). Read-only; ask it before putting a model in the world. */
   activo(sha256: string, ext?: string): boolean;
+  /** AVL2: may the file /a/<sha256>.<ext> be a person's OWN avatar? null = yes; otherwise the reason it is not (short text, to
+   * announce to that person). The server answers with the file's own licence: a CC0 avatar passes; a CC BY one passes only if
+   * the world lists it (entorno/avatares.json, with its credit). A host that does not answer allows (null). Ask it before storing
+   * a person's pick of an uploaded avatar; a world's own listing and a house avatar never go through it. Read-only. */
+  avatarPropio(sha256: string, ext?: string): string | null;
   /** U12: how many pixels a picture on this server measures (png, jpg, webp: read from the file's header, never from a
    * page), or null (not here, not a picture). A phone photo turned by its EXIF orientation is measured standing. */
   medidas(sha256: string, ext: string): { ancho: number; alto: number } | null;
@@ -750,6 +765,7 @@ export class ServerRuntime {
           return true;
         },
         delete: (key) => { if (box.delete(key)) save({ op: "kd", key }); },
+        purge: () => { storage?.purgar?.(id); },
       },
       route: (method, path, fn) => {
         const clean = "/" + path.split("/").filter(Boolean).join("/");
@@ -788,6 +804,7 @@ export class ServerRuntime {
       onZona: (fn) => { this.hooks.zona.push([id, fn]); },
       puede: (e, accion) => { try { return this.host.puede?.(e, accion) ?? false; } catch { return false; } },
       activo: (sha256, ext = "glb") => { try { return /^[0-9a-f]{64}$/.test(sha256) && (this.host.activo?.(sha256, ext) ?? false); } catch { return false; } },
+      avatarPropio: (sha256, ext = "vrm") => { try { return /^[0-9a-f]{64}$/.test(sha256) ? this.host.avatarPropio?.(sha256, ext) ?? null : null; } catch (x) { log(`avatarPropio: ${String((x as Error)?.message ?? x)}`); return "no se pudo comprobar la licencia de ese avatar"; } },
       medidas: (sha256, ext) => { try { return /^[0-9a-f]{64}$/.test(sha256) ? this.host.medidas?.(sha256, ext) ?? null : null; } catch { return null; } },
       trazoPuntos: (sha256) => { try { return /^[0-9a-f]{64}$/.test(sha256) ? this.host.trazoPuntos?.(sha256) ?? null : null; } catch { return null; } },
       listen: (feature, event, fn) => {
@@ -1095,7 +1112,9 @@ export const NO_VIEW: ViewHooks = { label() {}, bounce() {} };
 export type Announcement = { feature: string; event: string; text: string; sound: Sound; importance: Importance; at?: { x: number; z: number }; who?: number;
   /** The English of `text` when the source text is Spanish (avisos-en.ts), filled in. Not enumerable: the log and the tests see only the source. */ readonly en?: string };
 /** A thing in the world as a screen reader or an agent reads it (V1). */
-export type CardView = { feature: string; key: string; role: Role; name: string; description?: string; importance: Importance; actions: string[]; at?: { x: number; z: number } };
+export type CardView = { feature: string; key: string; role: Role; name: string; description?: string; importance: Importance; actions: string[]; at?: { x: number; z: number };
+  /** P4b: the description in English when the card declares it (`Card.en`). Not enumerable: a card compared or serialised is what it always was; a page in English reads `c.en?.description ?? c.description`. */
+  readonly en?: { description?: string } };
 /** J4: a thing in reach as the page offers it: «E: <prompt>»; `use(feature, key)` sends its intent.
  * `hold` (seconds, J4 mantener-pulsado): undefined/0 = fires at once; otherwise the page must hold the key/button/
  * trigger that long (showing a progress ring) before it sends the intent.
@@ -1210,6 +1229,7 @@ export class ClientRuntime {
         if (!name) continue; // H1: no name = decorative (like alt=""): not listed for screen readers nor agents
         const card: CardView = { feature: f.id, key, role: c.role, name, importance: c.importance ?? 1, actions: c.actions ?? [] };
         if (c.description) card.description = fillTemplate(c.description, vals);
+        if (c.en?.description) Object.defineProperty(card, "en", { value: { description: fillTemplate(c.en.description, vals) }, enumerable: false });
         const L = this.lugares.size ? this.lugares.get(`${f.id}:${key}`) : undefined; // P2
         if (c.at) card.at = L ? { x: L.x, z: L.z } : { x: Number(v[c.at[0]]), z: Number(v[c.at[1]]) };
         out.push(card);

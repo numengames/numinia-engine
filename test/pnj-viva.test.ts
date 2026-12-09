@@ -279,7 +279,7 @@ test("over the plug: a world WITHOUT `posiciones` never sends a `sitio`; its peo
   assert.equal(W.eventos(a, "sitio"), 0);
   const d = a.ultimo("pnj:cosimo")!;
   assert.deepEqual([d.x, d.z, d.ry, d.animate], [10, 0, 0, false]);
-  assert.deepEqual(d.vida, { id: "cosimo", reposo: true, mira: 9 }, "alive by default; `mira` = 3 × his radio (Pablo 11-11: she follows you with her eyes)");
+  assert.deepEqual(d.vida, { id: "cosimo", reposo: true, mira: 9 }, "alive by default; `mira` = 3 × his radio (11-11: she follows you with her eyes)");
   assert.deepEqual(a.s.features.cards().find((c) => c.key === "cosimo")?.at, { x: 10, z: 0 });
   W.ir(a, 9, 0); a.m.hablar("cosimo"); W.pump(3);
   assert.equal(a.m.dialogo()?.nombre, "Cosimo");
@@ -298,7 +298,7 @@ test("vidaPnj: the flags of the state, atiende and camina only when asked", () =
 
 test("the declarations: pnj v6 has `reposo`, `mira` and the per-player event `sitio`", () => {
   assert.deepEqual(pnjDecl.issues, []);
-  assert.equal(pnjDecl.version, 7); // v7: `oculto` (test/pnj-oculto.test.ts)
+  assert.equal(pnjDecl.version, 9); // v9: the offer card on `dialogo` (test/lector.test.ts); v8: the QA event `prueba`; // v7: `oculto` (test/pnj-oculto.test.ts)
   assert.deepEqual([pnjDecl.state!.fields.reposo, pnjDecl.state!.fields.mira], [{ kind: "bool", default: true }, { kind: "bool", default: true }]);
   assert.deepEqual(Object.keys(pnjDecl.events!.sitio.fields), ["pnj", "x", "z", "y", "giro"]);
   assert.equal(pnjDecl.events!.sitio.announce, "silent");

@@ -205,7 +205,7 @@ export function crearAjustes(opts: { capacidades: CapacidadesVivas; guardado?: G
         const id = `${grupo}.${nombre}`;
         if (!v.length && entradas.has(id)) v.push({ path: ruta, message: `'${id}' is already declared (by ${origenTexto(entradas.get(id)!.origen)})` });
         if (v.length) { if (origen.de !== "funcion") issues.push(...v); return; }
-        const alcance = d.alcance ?? (origen.de === "motor" ? "aparato" : "mundo");
+        const alcance: Alcance = d.alcance ?? (origen.de === "motor" ? "aparato" : "mundo");
         entradas.set(id, { decl: enIngles(d) as AjusteDecl, nombre: d.nombre, describe: d.describe, id, grupo, origen, defecto: d.defecto, alcance });
         const p = pendientes[alcance];
         if (p.has(id)) {

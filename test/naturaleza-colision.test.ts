@@ -19,7 +19,7 @@ import type { NaturalezaMundo } from "../features/naturaleza/esquema.ts";
 
 const U = FX_ONE;
 const MUNDO_1234 = { semilla: 1234, tamano: 200, plaza: 12, estanque: true };
-const NAT: NaturalezaMundo = { activa: true, semilla: 1234, tamano: 200, plaza: 12, arboles: 1, hierba: 1, estanque: true, paleta: "verano" };
+const NAT = { activa: true, semilla: 1234, tamano: 200, plaza: 12, arboles: 1, hierba: 1, estanque: true, paleta: "verano" } as NaturalezaMundo;
 const T1234 = terrenoMalla(MUNDO_1234);
 
 /** Walk a fresh avatar from `r0` m out along heading k/16 of a turn on the mesh; returns what a person would feel. */

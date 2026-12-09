@@ -194,7 +194,7 @@ test("S4: dos clientes con el mismo reloj arrancan el mismo sonido en el mismo i
   assert.equal(uno.arranques[0].desde, instanteDePared(5, reloj()));
   assert.equal(uno.arranques[0].desde, otro.arranques[0].desde, "los dos entran por el mismo segundo del bucle");
   assert.equal(Number(uno.arranques[0].desde.toFixed(6)), 3.4, "1 000 003,4 s dentro de un bucle de 5 s son 3,4 s");
-  assert.ok((uno.nodos.find((n) => n.tipo === "fuente") as { loop: boolean }).loop, "y en bucle, como siempre");
+  assert.ok((uno.nodos.find((n) => n.tipo === "fuente") as unknown as { loop: boolean }).loop, "y en bucle, como siempre");
 });
 
 test("S4: a más de `radio` no suena, y al volver sí (pausa por distancia, sin descodificar de más)", async () => {

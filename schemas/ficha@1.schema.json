@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:numinia:schema:ficha@1",
+  "title": "ficha@1 — what a world is called",
+  "description": "<world>/aventura/ficha.json (packages/server/src/aventura.ts, validarFicha). Optional: the page title and GET /status read it. Fields this engine does not know are kept (a newer engine may add some), so extra keys are allowed here. Text limits count characters, as in the engine. Images are named by content: «<sha256>.png|jpg|webp» of a picture already on the server (the house library or the world's datos/activos/, which travels in the zip). Engine-only: the cover must really exist (the server checks it at start-up), and `tema` / `interfaz` are read value by value when the page loads: a bad value is left out and reported, the rest still applies.",
+  "type": "object",
+  "required": ["formato", "nombre"],
+  "properties": {
+    "formato": { "const": "ficha@1" },
+    "nombre": { "type": "string", "pattern": "\\S", "maxLength": 60, "not": { "pattern": "[<>\\u0000-\\u001f]" }, "description": "What the world is called: 1–60 characters, no < > and no line breaks." },
+    "descripcion": { "type": "string", "maxLength": 500, "description": "One paragraph about the world (up to 500 characters)." },
+    "idioma": { "type": "string", "pattern": "^[a-z]{2,3}(-[a-z]{2,4})?$", "description": "The language of the world's words: a short code such as «en» (the default) or «es». Translations live in idiomas/<lang>.<file>." },
+    "portada": { "type": "string", "pattern": "^[0-9a-f]{64}\\.(png|jpg|webp)$", "description": "The cover picture, «<sha256>.png|jpg|webp»." },
+    "carga": { "type": "string", "pattern": "^[0-9a-f]{64}\\.(png|jpg|webp)$", "description": "The loading-screen picture (better a webp under 150 kB; without it the moon shows)." },
+    "carga_credito": { "type": "string", "maxLength": 120, "description": "The credit of the loading picture." },
+    "avatar": { "enum": ["nomad-for-the-oracles", "astrodisco", "skelly", "polybot"], "description": "A house avatar everyone wears until players choose their own (ids of activos/avatares/catalogo.json)." },
+    "aforo": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "How many people may be inside at once (the next one is refused at the door). A world only lowers the engine's ceiling, never raises it." },
+    "audio": {
+      "type": "object",
+      "description": "What this world asks of sound. All optional: what is not said does not sound.",
+      "properties": {
+        "ambiente": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$", "description": "The id of a looping sound of the catalogue that plays as the single ambient bed." },
+        "ambiente_ganancia": { "type": "number", "minimum": 0, "maximum": 4, "description": "Its volume (×); without it ×0.042 (the author's level)." },
+        "ambiente_sintetizado": { "type": "array", "maxItems": 8, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$" }, "description": "Synthesised beds and layers this world switches on by name (off by default)." },
+        "avisos": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A house sound for each quest notice; \"\" = that notice in silence.",
+          "properties": {
+            "recibida": { "type": "string", "pattern": "^$|^[a-z0-9][a-z0-9_-]{0,31}$" },
+            "entregada": { "type": "string", "pattern": "^$|^[a-z0-9][a-z0-9_-]{0,31}$" },
+            "completada": { "type": "string", "pattern": "^$|^[a-z0-9][a-z0-9_-]{0,31}$" }
+          }
+        }
+      }
+    },
+    "tema": {
+      "type": "object",
+      "description": "How the world's page looks. Colours are «#rrggbb».",
+      "properties": {
+        "fondo": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "superficie": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "elevado": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "texto": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "texto2": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "linea": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "foco": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accion": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "enfasis": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "etiqueta": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "titulos": { "enum": ["geist", "geist-mono", "bebas-neue"], "description": "The title face." },
+        "sombra": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "The offset shadow colour of the titles." },
+        "mayusculas": { "type": "boolean" },
+        "forma": { "enum": ["recta", "pildora"], "description": "Buttons with the house's 6 px corners or round ends." }
+      }
+    },
+    "interfaz": {
+      "type": "object",
+      "description": "What this world takes off the page's buttons.",
+      "properties": {
+        "ocultar": { "type": "array", "items": { "enum": ["gestos", "recoger-soltar"] } }
+      }
+    },
+    "notas": { "type": "string", "description": "For people; not shown." }
+  }
+}

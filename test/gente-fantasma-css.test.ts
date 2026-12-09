@@ -25,8 +25,8 @@ test("no rule styles a bare `.fantasma` outside #gente (the panel's buttons use 
   assert.deepEqual(sueltos, []);
 });
 
-test("the Bolsa's drag ghost has its own class, styled in index.html", () => {
+test("the Bolsa's drag ghost has its own class, styled in bolsa.css", () => {
   const inventario = readFileSync(new URL("inventario.ts", PLAZA), "utf8");
   assert.match(inventario, /el\("div", "", "bolsa-fantasma"\)/);
-  assert.ok(selectores(hojas[0].t).includes(".bolsa-fantasma"), "index.html styles .bolsa-fantasma");
+  assert.ok(selectores(hojas.find((h) => h.f === "bolsa.css")!.t).includes(".bolsa-fantasma"), "bolsa.css styles .bolsa-fantasma");
 });

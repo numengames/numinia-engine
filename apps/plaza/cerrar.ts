@@ -1,12 +1,16 @@
-// ONE close control for every panel, card and dialog of the page, the same everywhere: only an X (since 2026-12-05; it was
+// ONE close control for every panel, card and dialog of the page, the same everywhere: an X (since 2026-12-05; it was
 // X + «Close» + an «Esc» key cap). The word «Close» stays as its accessible name and its tooltip, so screen readers and
 // agents still read «Close». Escape is taken for granted, and a panel's own letter still works (it stays in aria-keyshortcuts).
+// On a keyboard device the markup also carries a small «Esc» key cap, hidden everywhere (cerrar.css) except in the header
+// of a house panel (marco-casa.ts, `.mc-cab`), which reads «Esc [X]» on the right (marco-casa.css). One markup, one pattern.
 //
 //   pintarCerrar(boton, { tecla? })   paints an existing <button> (its classes and listeners stay) as THE close control
 //   botonCerrar(doc?, tecla?)         a new <button type=button class="cerrar cierre"> already painted
 //   hayAlgoAbierto(fuera?)            some closable thing is on screen (an open <dialog>, a visible close control, the
 //                                     conversation's «Goodbye», an open menu): Escape belongs to it, not to build mode
 import { icono } from "./iconos.ts";
+import { perfil } from "./perfil-aparato.ts";
+import { esMovil } from "../../packages/client/src/movil.ts"; // a phone names no key
 import { alCambiarIdioma, tx } from "../../packages/feature/src/idioma.ts";
 
 void import("./cerrar-estilo.ts").catch(() => null); // the look (cerrar.css) is a side chunk; under node there is no CSS and it does not matter
@@ -19,7 +23,10 @@ export function pintarCerrar<B extends HTMLElement>(b: B, o: { tecla?: string | 
     const t = rotuloCerrar(), k = typeof o.tecla === "function" ? o.tecla() : o.tecla, teclas = k ? `${k} Escape` : "Escape";
     try {
       b.classList.add("cierre");
-      b.innerHTML = icono("x", 18); // our own fixed SVG, no outside text
+      let movil = false;
+      try { movil = esMovil(perfil().clase); } catch { /* no device profile (tests) */ }
+      // our own fixed SVG, no outside text; the Esc cap shows only in a house panel's header (cerrar.css, marco-casa.css)
+      b.innerHTML = `${icono("x", 18)}${movil ? "" : "<kbd class=\"cierre-tecla\" aria-hidden=\"true\">Esc</kbd>"}`;
       b.setAttribute("aria-label", t);
       b.setAttribute("aria-keyshortcuts", teclas);
       b.title = t;
@@ -42,8 +49,10 @@ export function hayAlgoAbierto(fuera?: Element | null, doc: Document = document)
   try { lista = [...doc.querySelectorAll("dialog[open], .cierre, .adios, [role=menu]")]; } catch { return false; }
   return lista.some((x) => {
     if (fuera && fuera.contains(x)) return false;
-    if (x.tagName === "DIALOG") return true;
     const h = x as HTMLElement;
+    // `.solo-lector` content is clipped to 1 px: for screen readers only, never «on screen» (the closed nearby list keeps its X there)
+    if (typeof h.closest === "function" && h.closest(".solo-lector")) return false;
+    if (x.tagName === "DIALOG") return true;
     if (typeof h.checkVisibility === "function") return h.checkVisibility();
     return h.getClientRects().length > 0;
   });

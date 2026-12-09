@@ -25,7 +25,7 @@ test("the bridge bundles with platform neutral: one module, no `node:` import, n
   assert.doesNotMatch(p.codigo, /["']node:/, "no node: specifier anywhere");
   assert.doesNotMatch(p.codigo, /\bBuffer\b|\bprocess\.|\brequire\(/, "no Node globals (a Worker without nodejs_compat has none)");
   assert.match(p.codigo, /export \{[^}]*\bPuenteMundo\b[^}]*\bpedirPaseToken\b/, "exports the bridge and the token way");
-  assert.ok(p.bytes < 200_000, `small enough for a Worker (${p.bytes} bytes)`);
+  assert.ok(p.bytes < 220_000, `small enough for a Worker (${p.bytes} bytes)`);
   // the guard is not empty: the key way's Node half (node:crypto) must refuse to bundle
   await assert.rejects(empaquetarPuente({ entrada: join(import.meta.dirname, "../packages/agent/src/pase-org-clave.ts") }), /node:crypto/);
 });

@@ -14,12 +14,12 @@ import { existsSync, readdirSync, mkdtempSync, mkdirSync, rmSync, readFileSync, 
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const nuevo = () => { try { return readdirSync(CACHE).filter((d) => /^chromium_headless_shell-\d+$/.test(d)).sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1])).map((d) => join(CACHE, d, "chrome-headless-shell-linux64/chrome-headless-shell")).find((p) => existsSync(p)); } catch { return undefined; } };
-const CHROME = process.env.CHROME ?? nuevo() ?? "";
+const CHROME = resolveChrome();
 const SHOTS = process.env.SHOTS ?? "";
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8851), VP = Number(process.env.E2E_VITE_PORT ?? 5251);
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
@@ -83,7 +83,7 @@ const abrir = async (ctx, url) => {
 const recargar = async (p) => { await p.reload(); await p.waitForFunction(() => globalThis.__numinia?.probe.done && globalThis.__numinia.session.entity >= 0, null, { timeout: 40000 }); };
 const pos = (p) => p.evaluate(() => { const s = globalThis.__numinia.session.selfPosition(0); return { x: s.x, y: s.y, z: s.z }; });
 // the loading screen waits for the whole world (0.59.0) and a phone takes its time under swiftshader: walk only once the world is in
-const mundoListo = (p) => p.waitForFunction(() => (globalThis.__numinia.carga?.estado ?? "listo") === "listo", null, { timeout: 60000 });
+const mundoListo = (p) => p.waitForFunction(() => (() => { const c = document.getElementById("carga"); return !c || c.hidden; })(), null, { timeout: 60000 });
 // hold W until the body has gone 1.2 m (a fixed wall-clock time walks less when the machine is loaded: the step is capped per frame), at most 12 s;
 // `meta` 0 = hold it for exactly `ms` (the check that someone must NOT move)
 const caminar = async (p, ms = 1500, meta = 1.2) => {

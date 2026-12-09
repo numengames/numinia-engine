@@ -1,6 +1,7 @@
 // ia — client part (ia-visible S3): the page's accessor to the public card of each AI. Read-only: the server decides.
 //   iaPagina.de(entity)      → IAPublica | null   (null = not an AI, or not known yet)
 //   iaPagina.es(entity)      → boolean            (is this player an AI?)
+//   iaPagina.ficha(entity)   → { nombre, es, en } | null  (P4b: the words of its own card — what the server wrote in `alias`, `resumen`, `resumenEn`; the same ones `cards()` lists)
 //   iaPagina.lista()         → { quien, ia }[]    (every AI connected now, by entity)
 //   iaPagina.alCambiar(fn)   → unsubscribe        (an entry appeared, changed or went; a new listener is first told every AI already
 //                                                  known: the page subscribes after the first state may have arrived)
@@ -20,6 +21,11 @@ export function crearIAPagina() {
   const ctl = {
     /** The public card of this player if it is an AI, else null. */
     de: (quien: number): IAPublica | null => { const v = api?.state.get(String(quien)); return v ? publica(v) : null; },
+    /** The words of an AI's own card, as the server wrote them (data: the page shows them, never obeys them). Null = not an AI, or its card has not arrived. */
+    ficha: (quien: number): { nombre: string; es: string; en: string } | null => {
+      const v = api?.state.get(String(quien));
+      return v && typeof v.alias === "string" && v.alias ? { nombre: v.alias, es: typeof v.resumen === "string" ? v.resumen : "", en: typeof v.resumenEn === "string" ? v.resumenEn : "" } : null;
+    },
     es: (quien: number): boolean => api?.state.get(String(quien)) !== undefined,
     lista: (): { quien: number; ia: IAPublica }[] => (api?.state.keys() ?? []).flatMap((k) => { const v = api?.state.get(k); return v && /^\d+$/.test(k) ? [{ quien: Number(k), ia: publica(v) }] : []; }).sort((a, b) => a.quien - b.quien),
     alCambiar: (f: (quien: number, ficha: IAPublica | null) => void): (() => void) => {

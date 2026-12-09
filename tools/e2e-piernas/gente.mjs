@@ -3,16 +3,17 @@
 // A goes next to B, clicks B's body → B's small card (busto, name, «Saludar», «Mensaje», «Ver ficha», «⋮»); the «⋮»
 // opens Silenciar · Bloquear · Denunciar · Añadir amigo; «Añadir amigo» keeps B in THIS browser (localStorage
 // numinia.amigos, keyed by the tag the server sends, never the identity); Escape closes the card. A adds C from
-// «Aquí ahora», C leaves → C is under «Desconectados» with «visto hace…». «Ver ficha» opens Gente on B: full-body
-// portrait, «En <mundo>», «Ir a su lado». Silenciar = voz.ts drops B's voice; Mensaje = the chat with «@Lucía »;
+// «Aquí ahora», C leaves → C is under «Desconectados» with «visto hace…». «Ver ficha» opens Gente on B with their row open: bust,
+// where they are, «Ir a su lado». Silenciar = voz.ts drops B's voice; Mensaje = the chat with «@Lucía »;
 // Bloquear = /bloquear; Denunciar = the form → /denunciar (the server keeps it). A reload keeps the friends.
-// Phone (390×844): the panel fits, a row shows the sheet with «‹ Volver». FOTOS=<dir> saves screenshots there.
+// Phone (390×844): the panel fits and the picked row opens its actions in place (one column, 384×560 on a big screen). FOTOS=<dir> saves screenshots there.
 // Usage: BASE=http://127.0.0.1:5174/?webgl2&server=ws://127.0.0.1:8792 node tools/e2e-piernas/gente.mjs
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, mkdirSync } from "node:fs";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const PW = process.env.PW_CORE ?? new URL("../../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = resolveChrome();
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173/?webgl2";
 const FOTOS = process.env.FOTOS ?? "";
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
@@ -58,7 +59,10 @@ async function pulsar(a, quien) {
 }
 
 try {
-  const ctxA = await contexto(), ctxB = await contexto(), ctxC = await contexto();
+  // A is the one page that needs a big screen (the card and the 384×560 panel, the click on B's body). B and C only have to be in the
+  // world: a small viewport keeps the software rasteriser's work (every open page draws) low, or the phone's waits starve (LEG5).
+  const PEQUENA = { viewport: { width: 480, height: 300 } };
+  const ctxA = await contexto(), ctxB = await contexto(PEQUENA), ctxC = await contexto(PEQUENA);
   const a = await open(ctxA), b = await open(ctxB), c = await open(ctxC);
   const A = await ent(a), B = await ent(b), C = await ent(c);
   await ser(b, "astrodisco"); await ser(c, "polybot");
@@ -113,23 +117,24 @@ try {
   await a.click("#gente-tarjeta-ficha");
   await a.waitForFunction(() => document.getElementById("gente")?.open && !!document.getElementById("gente-ir"), null, { timeout: 4000 });
   await a.waitForTimeout(5800); // the list refreshes (C gone)
-  const ficha = await a.evaluate(() => {
-    const g = document.getElementById("gente");
-    return { nombre: g.querySelector(".gente-nombre")?.textContent, chip: g.querySelector(".chip")?.textContent, sub: g.querySelector(".gente-datos .sub")?.textContent, ahora: g.querySelector(".gente-ahora p")?.textContent,
-      cuerpo: g.querySelector(".gente-figura img")?.getAttribute("src") ?? null, tab: g.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
-      secciones: [...g.querySelectorAll(".gente-seccion")].map((x) => x.textContent), fuera: [...g.querySelectorAll(".gente-fila.fuera")].map((x) => x.textContent),
+  const ficha = await a.evaluate((q) => {
+    const g = document.getElementById("gente"), it = g.querySelector(`[data-quien="${q}"]`), caja = g.getBoundingClientRect(), lista = g.querySelector(".gente-lista").getBoundingClientRect();
+    return { nombre: it?.querySelector(".gente-fila b")?.textContent, estado: it?.querySelector(".gente-fila .sub span")?.textContent, abierta: it?.querySelector(".gente-fila")?.getAttribute("aria-expanded"),
+      sub: g.querySelector(".gente-acc .gente-datos .sub")?.textContent, ahora: g.querySelector(".gente-ahora p")?.textContent,
+      busto: g.querySelector(".gente-acc .retrato img")?.getAttribute("src") ?? null, tab: g.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
+      secciones: [...g.querySelectorAll(".gente-seccion > span")].map((x) => x.textContent), fuera: [...g.querySelectorAll(".gente-fila.fuera")].map((x) => x.textContent),
       botones: [...g.querySelectorAll(".gente-botones button, .gente-delicados button")].map((x) => x.textContent), letra: g.querySelector(".gente-letra")?.textContent,
-      filasDelicadas: new Set([...g.querySelectorAll(".gente-delicados button")].map((x) => Math.round(x.getBoundingClientRect().top))).size,
-      anchos: [...g.querySelectorAll(".gente-delicados button")].map((x) => Math.round(x.getBoundingClientRect().width)), anchoInfo: Math.round(g.querySelector(".gente-info")?.getBoundingClientRect().width ?? 0), anchoPanel: Math.round(g.getBoundingClientRect().width) };
-  });
-  ok("ficha", ficha.nombre === nB && /^En /.test(ficha.chip ?? "") && /desde el/.test(ficha.sub ?? "") && /Astrodisco/.test(ficha.sub ?? "") && /m de ti|a tu lado/.test(ficha.ahora ?? "") && /astrodisco-cuerpo/.test(ficha.cuerpo ?? "")
-    && /^Amigos · 2/.test(ficha.tab ?? "") && ficha.secciones.join("|") === "Conectados|Desconectados" && ficha.fuera.join("").startsWith(nC) && /hace/.test(ficha.fuera.join("")) && ficha.botones.join("|") === "Ir a su lado|Mensaje|Saludar|Silenciar|Bloquear|Denunciar|Quitar de amigos"
-    && /se guardan en este navegador/.test(ficha.letra ?? "") && ficha.filasDelicadas === 1, { ficha });
+      filasDelicadas: new Set([...g.querySelectorAll(".gente-delicados button:not(.empuja)")].map((x) => Math.round(x.getBoundingClientRect().top))).size,
+      acciones: g.querySelectorAll(".gente-acc").length, ancho: Math.round(caja.width), alto: Math.round(caja.height), listaDentro: lista.bottom <= caja.bottom + 0.5 && lista.right <= caja.right + 0.5 };
+  }, B);
+  ok("ficha", ficha.nombre === nB && ficha.abierta === "true" && /^(aquí cerca|en el mundo)$/.test(ficha.estado ?? "") && /desde el/.test(ficha.sub ?? "") && /Astrodisco/.test(ficha.sub ?? "") && /m de ti|a tu lado/.test(ficha.ahora ?? "") && /astrodisco-busto/.test(ficha.busto ?? "")
+    && /^Amigos · 2/.test(ficha.tab ?? "") && ficha.secciones.join("|") === "Conectados|Desconectados" && ficha.fuera.join("").includes(nC) && /hace/.test(ficha.fuera.join("")) && ficha.botones.join("|") === "Ir a su lado|Mensaje|Saludar|Silenciar|Bloquear|Denunciar|Quitar de amigos"
+    && /se guardan en este navegador/.test(ficha.letra ?? "") && ficha.filasDelicadas === 1 && ficha.acciones === 1 && ficha.ancho === 384 && ficha.alto === 560 && ficha.listaDentro, { ficha });
   await foto(a, "amigos");
   await a.click("#gente-tab-aqui");
   await a.waitForTimeout(300);
   await foto(a, "aqui");
-  ok("aqui", (await a.evaluate((q) => !!document.querySelector(`#gente [data-quien="${q}"] .gente-fila[aria-current="true"]`) && /^Aquí ahora · 1/.test(document.getElementById("gente-tab-aqui").textContent), B)), {});
+  ok("aqui", (await a.evaluate((q) => !!document.querySelector(`#gente [data-quien="${q}"] .gente-fila[aria-current="true"]`) && /^Aquí ahora · 1/.test(document.getElementById("gente-tab-aqui").textContent) && [...document.querySelectorAll("#gente .gente-seccion > span")].every((x) => /^(Cerca de ti|En este mundo)$/.test(x.textContent)), B)), {});
 
   // ---- the actions ----
   await a.click("#gente-silenciar");
@@ -161,20 +166,22 @@ try {
   await a.waitForFunction((n) => globalThis.__numinia.gente.amigos().length === n, ord.split("|").length, { timeout: 20000 }).catch(() => {});
   ok("recarga", (await a.evaluate(() => globalThis.__numinia.gente.amigos().map((x) => x.nombre).sort((x, y) => x.localeCompare(y, "es")).join("|"))) === ord, {});
 
-  // ---- phone ----
+  // ---- phone ---- (A's big page is done: close it, an idle page still draws and starves the phone's waits)
+  await ctxA.close();
   const ctxM = await contexto({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const m = await open(ctxM);
   await m.evaluate(() => globalThis.__numinia.gente.abrir());
-  await m.waitForSelector(`#gente [data-quien="${B}"] .gente-fila`, { timeout: 8000 });
+  await m.waitForSelector(`#gente [data-quien="${B}"] .gente-fila`, { timeout: 30000 });
+  await m.click("#gente-tab-aqui");
   const r1 = await m.evaluate((q) => { const r = document.querySelector(`#gente [data-quien="${q}"] .gente-fila`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, alto: r.height }; }, B);
   await m.touchscreen.tap(r1.x, r1.y);
+  await m.waitForSelector("#gente-ir", { timeout: 15000 });
   await m.waitForTimeout(300);
-  const mv = await m.evaluate(() => { const g = document.getElementById("gente").getBoundingClientRect(), ir = document.getElementById("gente-ir").getBoundingClientRect(), v = document.querySelector("#gente .gente-volver").getBoundingClientRect(); return { dentro: g.x >= 0 && g.right <= innerWidth + 0.5 && g.bottom <= innerHeight + 0.5, ir: ir.height, volver: v.height, lista: document.querySelector("#gente .gente-izq").getBoundingClientRect().width }; });
-  ok("movil", r1.alto >= 44 && mv.dentro && mv.ir >= 44 && mv.volver >= 44 && mv.lista === 0, { r1, mv });
+  const mv = await m.evaluate(() => { const g = document.getElementById("gente").getBoundingClientRect(), ir = document.getElementById("gente-ir").getBoundingClientRect(), l = document.querySelector("#gente .gente-lista").getBoundingClientRect(); return { dentro: g.x >= 0 && g.right <= innerWidth + 0.5 && g.bottom <= innerHeight + 0.5, ir: ir.height, listaDentro: l.right <= g.right + 0.5 && l.bottom <= g.bottom + 0.5, filas: [...document.querySelectorAll("#gente .gente-delicados button")].map((x) => Math.round(x.getBoundingClientRect().height)) }; });
+  ok("movil", r1.alto >= 44 && mv.dentro && mv.ir >= 44 && mv.listaDentro && mv.filas.every((h) => h >= 44), { r1, mv });
   await foto(m, "movil");
   await ctxM.close();
   await ctxB.close();
-  await ctxA.close();
 } catch (e) { checks.excepcion = { ok: false, error: String(e).split("\n").slice(0, 24).join(" | ") }; }
 await browser.close();
 

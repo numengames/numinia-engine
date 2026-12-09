@@ -12,6 +12,10 @@
 //   renewed: the bridge says so on stderr and stops (final).
 //   CARD ANSWERS (optional): AGENTE_TARJETA=<agents/<id>/OPERATOR.md, or the numinia-archive folder> (or --tarjeta). A person typing `/<id> hello` in the world
 //   chat is answered with one line from that card while the agent's brain is not listening (read-only; no model). Any agent with a card, any world.
+//   VOICE (optional, IA2): AGENTE_VOZ_CMD="<command>" (or --voz-cmd "<command>") gives the AI a real voice: the tool `hablar` writes the line in the chat
+//   (as `decir` does) AND says it so that people within 30 m hear it. The command is YOUR text-to-speech program: it is run through the shell,
+//   reads the plain text on stdin and writes on stdout raw s16le PCM at 16 kHz mono, or a WAV (16-bit or float32; 8 kHz or a multiple of 16 kHz is
+//   converted; any other rate is refused with a message). Example:  --voz-cmd "my-tts --raw --rate 16000" (any program you installed; none is shipped). Without it `hablar` still works as `decir` and says it has no voice. At most 20 s per call, 30 s for the command.
 //   MOTOR_BIBLIOTECA = what it may place (default: this engine's features/objetos/biblioteca.json).
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -22,6 +26,7 @@ import { ServidorMcp } from "../packages/agent/src/mcp.ts";
 import { INSTRUCCIONES, PuenteMundo } from "../packages/agent/src/mcp-mundo.ts";
 import { FORMA_TOKEN, pedirPaseToken } from "../packages/agent/src/pase-org.ts";
 import { pedirPaseHttp } from "../packages/agent/src/pase-org-clave.ts";
+import { vozDeComando } from "../packages/agent/src/voz-cmd.ts";
 import type { Modelo3D } from "../packages/agent/src/obra.ts";
 import { infoMotor } from "../packages/server/src/version.ts";
 
@@ -58,11 +63,13 @@ const tarjeta = tarjetaRuta ? (): string | null => {
   return null;
 } : undefined;
 
+const vozCmd = (opcion("--voz-cmd") ?? process.env.AGENTE_VOZ_CMD ?? "").trim();
+
 let puente: PuenteMundo;
-try { puente = new PuenteMundo({ url, id, ...(tarjeta ? { tarjeta } : {}), ...(privada ? { firmar: (b) => firmarBillete({ ...b, privada: privada! }) } : {}), biblioteca, log, ...(numiniaUrl ? { pedirPase: token ? pedirPaseToken({ numiniaUrl, org, agente: id, token }) : pedirPaseHttp({ numiniaUrl, org, agente: id, privada: privada! }), ...(mundoId ? { mundo: mundoId } : {}) } : {}) }); } catch (e) { log(`[puente] ${(e as Error).message}`); process.exit(2); }
+try { puente = new PuenteMundo({ url, id, ...(vozCmd ? { voz: vozDeComando(vozCmd) } : {}), ...(tarjeta ? { tarjeta } : {}), ...(privada ? { firmar: (b) => firmarBillete({ ...b, privada: privada! }) } : {}), biblioteca, log, ...(numiniaUrl ? { pedirPase: token ? pedirPaseToken({ numiniaUrl, org, agente: id, token }) : pedirPaseHttp({ numiniaUrl, org, agente: id, privada: privada! }), ...(mundoId ? { mundo: mundoId } : {}) } : {}) }); } catch (e) { log(`[puente] ${(e as Error).message}`); process.exit(2); }
 const mcp = new ServidorMcp({ nombre: "numinia-mundo", version: infoMotor().build, herramientas: () => puente.herramientas(), recursos: () => puente.recursos(), recetas: () => puente.recetas(), instrucciones: INSTRUCCIONES, log });
 mcp.escuchar(process.stdin, process.stdout);
 puente.arrancar();
-log(`[puente] «${id}» → ${url} · ${biblioteca.length} modelos para colocar · MCP por stdio${numiniaUrl ? ` · IA de la organización «${org}» (pases de ${numiniaUrl}, con ${token ? "token" : "clave"})` : ""}`);
+log(`[puente] «${id}» → ${url} · ${biblioteca.length} modelos para colocar · MCP por stdio${vozCmd ? " · con voz (--voz-cmd)" : ""}${numiniaUrl ? ` · IA de la organización «${org}» (pases de ${numiniaUrl}, con ${token ? "token" : "clave"})` : ""}`);
 process.stdin.on("end", () => { puente.parar(); process.exit(0); }); // the agent closed us: leave the world
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.once(sig, () => { puente.parar(); process.exit(0); });

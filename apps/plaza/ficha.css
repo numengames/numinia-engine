@@ -1,0 +1,138 @@
+/* The sheet «Tú» (ficha.ts): the inside of the house screen «ficha» (448 × 592), as in the approved pack (pack/ficha.js). The frame is the frame lane's.
+   The Personaje tab is the hologram screen; Reserva and Insignias keep their own sheets. Colours: house variables and the palette's rarity colours; no shadows. */
+#ficha { --r-comun: #8A7D72; --r-poco: #8FC46B; --r-raro: #5D9BD6; --r-epico: #A98BE0; --r-legendario: #EFA517; --r-coral: #F35059; --tx3: #8A7D72; }
+#ficha [data-r="comun"] { --c: var(--r-comun); } #ficha [data-r="poco"] { --c: var(--r-poco); } #ficha [data-r="raro"] { --c: var(--r-raro); }
+#ficha [data-r="epico"] { --c: var(--r-epico); } #ficha [data-r="legendario"] { --c: var(--r-legendario); } #ficha [data-r="coral"] { --c: var(--r-coral); }
+html:not([data-aparato^="movil"]) #ficha { width: min(var(--mc-ancho, 448px), calc(100vw - 16px)); top: 64px; bottom: auto; margin-top: 0; max-height: calc(100vh - 76px); }
+html:not([data-aparato^="movil"]) #ficha[open] { height: min(var(--mc-alto, 592px), calc(100vh - 76px)); }
+#ficha .cuerpo { min-height: 0; overflow: hidden; }
+#ficha .pestanas { padding: 0 12px; }
+#ficha .pestanas button { padding: 0 12px !important; min-height: 40px; font-size: 13px; }
+#ficha .hoja { flex: 1 1 0; min-height: 0; padding: 16px 20px 16px; }
+#ficha .hoja[data-pestana="personaje"] { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+#ficha .hoja[data-pestana="personaje"] section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#ficha .hoja[data-pestana="personaje"] section > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#ficha .hoja[data-pestana="personaje"] section + section { margin: 0; padding: 0; }
+#ficha .etiqueta, #ficha .tu-bloque h4 { margin: 0; font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+/* who you are */
+#ficha .tu-personaje { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 12px; }
+#ficha .fi-id { flex: none; }
+#ficha .tu-nombre { margin: 0; font: 600 18px/24px "Geist", system-ui, sans-serif; letter-spacing: -.01em; color: var(--n-texto); overflow-wrap: anywhere; }
+#ficha .tu-linea { margin: 0; font-size: 13px; line-height: 18px; color: var(--tx3); }
+#ficha .fi-medio { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--tx3) transparent; }
+/* the hologram: your kit either side of the figure */
+#ficha .fi-holo { position: relative; flex: none; display: grid; grid-template-columns: 1fr 254px 1fr; height: 206px; }
+#ficha .fi-col { display: flex; align-items: center; flex-direction: column; justify-content: flex-start; gap: 4px; height: 206px; position: relative; z-index: 1; }
+#ficha .fi-celda { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 66px; width: 56px; }
+#ficha .fi-col.i .fi-celda { align-self: flex-end; } #ficha .fi-col.d .fi-celda { align-self: flex-start; }
+#ficha .fi-celda .hueco { --c: var(--r-comun); box-sizing: border-box; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; cursor: pointer; color: var(--n-texto2) !important;
+  background: rgba(20, 17, 15, .6) !important; border: 1px solid var(--n-linea) !important; border-radius: 6px !important; transition: border-color 120ms; }
+#ficha .fi-celda .hueco[data-r] { border-color: color-mix(in srgb, var(--c) 55%, var(--n-linea)) !important; color: var(--c) !important; }
+#ficha .fi-celda .hueco.vacio { border-style: dashed !important; border-color: rgba(138, 125, 114, .5) !important; background: rgba(20, 17, 15, .3) !important; color: var(--tx3) !important; }
+#ficha .fi-celda .hueco[aria-pressed="true"] { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#ficha .fi-celda .hueco:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#ficha .fi-celda .hueco:hover { border-color: var(--n-texto2) !important; }
+#ficha .fi-celda .hueco:active { background: rgba(20, 17, 15, .85) !important; }
+#ficha .fi-celda .hueco .ic { display: grid; place-items: center; pointer-events: none; }
+#ficha .fi-celda .hueco.vacio .ic { opacity: .5; }
+#ficha .fi-celda .etiqueta { font: 400 11px/1.2 "Geist", system-ui, sans-serif; letter-spacing: .04em; text-transform: none; white-space: nowrap; }
+#ficha .fi-celda [aria-pressed="true"] + .etiqueta { color: var(--n-verdemar); }
+#ficha .fi-centro { position: relative; min-width: 0; height: 206px; }
+#ficha .fi-dib, #ficha .fi-fig { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ficha .fi-haz { fill: rgba(1, 142, 161, .07); stroke: none; }
+#ficha .fi-scan { stroke: var(--n-verdemar); stroke-width: .75; opacity: .11; }
+#ficha .fi-rayo { stroke: var(--n-verdemar); stroke-width: .75; opacity: .1; }
+#ficha .fi-trazo { stroke: var(--n-verdemar); stroke-width: 1.25; fill: rgba(166, 218, 213, .05); }
+#ficha .fi-capa { stroke: var(--n-turquesa); stroke-width: 1.25; fill: rgba(1, 142, 161, .08); }
+#ficha .fi-plinto { stroke: var(--n-turquesa); stroke-width: 1.25; fill: rgba(1, 142, 161, .12); }
+#ficha .fi-fil { stroke: var(--n-verdemar); stroke-width: .75; opacity: .45; }
+#ficha .fi-l { stroke: var(--n-turquesa); stroke-width: 1; stroke-dasharray: 2 3; opacity: .5; }
+#ficha .fi-l.on { stroke: var(--n-verdemar); stroke-dasharray: none; opacity: .55; }
+#ficha .fi-l.sel { stroke: var(--n-verdemar); stroke-dasharray: none; stroke-width: 1.5; opacity: 1; }
+#ficha .fi-pt { fill: var(--n-turquesa); opacity: .6; } #ficha .fi-pt.on { fill: var(--n-verdemar); opacity: .9; }
+/* your render stands on the plinth; without one the line-art figure stays */
+#ficha .tu-marco { position: absolute; left: 0; right: 0; bottom: 36px; height: 168px; overflow: hidden; pointer-events: none; }
+#ficha .tu-marco img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+#ficha .fi-centro.con-retrato .fi-fig-cuerpo { display: none; }
+#ficha .fi-pie { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 176px; height: 16px; font: 500 11px/16px "Geist Mono", ui-monospace, monospace; text-align: center; color: var(--n-verdemar); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* rows: state, carry, load */
+#ficha .fi-datos { margin: 0; display: flex; flex-direction: column; flex: none; }
+#ficha .fi-fila { display: grid; grid-template-columns: 128px 1fr; align-items: center; gap: 8px; min-height: 28px; border-top: 1px solid var(--n-linea); }
+#ficha .fi-fila[hidden] { display: none; }
+#ficha .fi-fila dt { margin: 0; } #ficha .fi-fila dt .etiqueta { white-space: nowrap; letter-spacing: .1em; }
+#ficha .fi-fila dd { margin: 0; display: flex; align-items: center; gap: 12px; min-width: 0; }
+#ficha .fi-fila .nota { margin: 0; font-size: 12px; line-height: 16px; padding: 4px 0; }
+#ficha .escalera { flex: 1; display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#ficha .escalera li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; height: 24px; padding: 0; border: 1px solid var(--n-linea); border-radius: 6px; background: transparent; font-size: 12px; color: var(--tx3); overflow: hidden; }
+#ficha .escalera li span { display: none; }
+#ficha .escalera li[aria-current="step"] { flex: 4 1 0; border-color: var(--n-verdemar); background: rgba(166, 218, 213, .12); color: var(--n-verdemar); font-weight: 600; }
+#ficha .escalera li[aria-current="step"] span { display: inline; white-space: nowrap; }
+#ficha .escalera li[aria-current="step"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+#ficha .escalera li.aviso[aria-current="step"] { border-color: var(--n-ambar); color: var(--n-ambar); background: rgba(239, 165, 23, .1); }
+#ficha .escalera li.mal[aria-current="step"] { border-color: var(--r-coral); color: var(--n-texto); background: rgba(243, 80, 89, .18); }
+#ficha .tu-barra-fila { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+#ficha .tu-barra { flex: 1; height: 4px; border-radius: 2px; background: var(--n-linea); overflow: hidden; }
+#ficha .tu-barra i { display: block; height: 100%; background: var(--n-verdemar); border-radius: 2px; }
+#ficha .tu-num { font: 500 13px "Geist Mono", ui-monospace, monospace; color: var(--n-texto); }
+/* adventures under way */
+#ficha .tu-aventuras { flex: none; border-top: 1px solid var(--n-linea); padding-top: 8px; }
+#ficha .tu-aventuras h4 { margin-bottom: 4px; }
+#ficha .tu-lista-aventuras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#ficha .tu-aventura { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--n-linea); background: rgba(20, 17, 15, .5); }
+#ficha .tu-aventura.seguida { border-color: color-mix(in srgb, var(--n-turquesa) 55%, var(--n-linea)); }
+#ficha .tu-aventura .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#ficha .tu-aventura .titulo { font-weight: 600; font-size: 13px; color: var(--n-texto); overflow-wrap: anywhere; }
+#ficha .tu-aventura .paso { flex: none; font: 500 11px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
+#ficha .tu-aventura .tu-barra { height: 4px; margin-top: 4px; }
+#ficha .tu-aventura .sig { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--n-texto2); overflow-wrap: anywhere; }
+#ficha .tu-aventuras .nota { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--n-texto2); }
+#ficha .tu-aventuras .nota button { margin-left: 4px; min-height: 32px; padding: 0 8px; font: 500 12px "Geist", system-ui, sans-serif; cursor: pointer; }
+/* badges (medals with the name beside) */
+#ficha .tu-insignias { flex: none; border-top: 1px solid var(--n-linea); padding-top: 8px; }
+#ficha .tu-insignias-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+#ficha .tu-insignias-cab h4 { margin: 0; }
+/* a quiet text button with a 44 px hit box that does not grow the row (negative margin) */
+#ficha .tu-ver-libro { min-height: 44px; margin: -10px 0; padding: 0 4px !important; background: transparent !important; border: 0 !important; color: var(--n-turquesa) !important; font: 500 12px var(--n-titulos) !important; cursor: pointer; }
+#ficha .tu-ver-libro:hover { text-decoration: underline; }
+#ficha .tu-insignias .nota { margin: 4px 0 0; font-size: 12px; color: var(--n-texto2); }
+#ficha ul.insignias { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0; }
+#ficha .tu-personaje li.insignia { display: flex; align-items: center; gap: 4px; width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; font-size: 12px; color: var(--n-texto2); white-space: nowrap; opacity: 1; }
+#ficha .tu-personaje li.insignia.no { color: var(--tx3); }
+#ficha .fi-med { position: relative; display: grid; place-items: center; width: 28px; height: 28px; flex: none; color: var(--n-ambar); }
+#ficha li.insignia.no .fi-med { color: var(--tx3); }
+#ficha .fi-med svg.of { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ficha .fi-med .icono { position: relative; }
+/* the buttons of the screen */
+#ficha .tu-acciones { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--n-linea); }
+#ficha .tu-acciones button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 16px; font: 500 14px "Geist", system-ui, sans-serif; cursor: pointer; }
+#ficha .tu-acciones button.tu-girar { padding: 0; }
+#ficha .tu-acciones button[hidden] { display: none; }
+#ficha .tu-acciones button:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+/* the other tabs keep their sheets, now in a narrower box */
+#ficha .hoja h3 { font: 500 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .12em; color: var(--tx3); }
+#ficha ul.insignias.grandes { display: grid; grid-template-columns: 1fr; gap: 8px; }
+#ficha li.insignia.grande { width: auto; height: auto; min-height: 56px; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; place-items: center start; column-gap: 8px; padding: 8px 12px; border: 1px solid var(--n-linea); border-radius: 8px; background: rgba(20, 17, 15, .5); color: var(--n-ambar); white-space: normal; }
+#ficha li.insignia.grande.no { border-style: dashed; color: var(--tx3); }
+#ficha li.insignia.grande .icono { grid-row: 1 / 3; justify-self: center; }
+#ficha li.insignia.grande .nombre { color: var(--n-texto); font-weight: 600; font-size: 14px; }
+#ficha li.insignia.grande .mision { color: var(--n-texto2); font-size: 12px; }
+#ficha .tu-cuenta { margin: 0 0 8px; color: var(--n-texto2); font: 500 13px "Geist Mono", ui-monospace, monospace; }
+#ficha .nota { margin: 8px 0 0; }
+/* the receipt picker in Reserva (bienes.ts) is the browser's own input: its button wears the house look, the file name reads as text */
+#ficha input[type="file"] { display: block; max-width: 100%; margin-top: 8px; font: 400 12px/16px "Geist", system-ui, sans-serif; color: var(--n-texto2); }
+#ficha input[type="file"]::file-selector-button { min-height: 44px; margin-right: 12px; padding: 0 16px; cursor: pointer; font: 500 13px "Geist", system-ui, sans-serif; color: var(--n-texto); background: rgba(20, 17, 15, .6); border: 1px solid var(--n-linea); border-radius: 6px; }
+#ficha input[type="file"]:hover::file-selector-button { border-color: var(--n-texto2); }
+#ficha input[type="file"]:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 720px) {
+  #ficha .tu-personaje { padding: 12px 16px 12px; }
+  #ficha .fi-fila { grid-template-columns: 112px 1fr; }
+  #ficha .fi-celda { width: 52px; }
+  #ficha .fi-holo { grid-template-columns: 1fr 208px 1fr; } /* the 254-unit drawing is scaled to fit, its slots stay full size */
+  #ficha .fi-centro { width: 254px; justify-self: center; transform: scale(.82); }
+  #ficha .fi-medio { margin-inline: -8px; padding-inline: 8px; }
+}
+/* no glass (low quality, battery): solid slots and cards; high contrast: a plain light edge; reduced motion: nothing moves */
+html[data-sin-cristal] #ficha :is(.fi-celda .hueco, .tu-aventura) { background: var(--n-elev) !important; }
+html[data-sin-cristal] #ficha .fi-celda .hueco.vacio { background: var(--n-fondo) !important; }
+html.alto-contraste #ficha .fi-celda .hueco, html.alto-contraste #ficha .tu-aventura { border-color: var(--n-texto) !important; }
+@media (prefers-reduced-motion: reduce) { #ficha .fi-celda .hueco { transition: none; } }

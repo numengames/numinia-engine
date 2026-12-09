@@ -55,8 +55,9 @@ test("R7.1 entorno: the atmosphere swaps tone (Neutral), fog (node, sky-coloured
   const quitar = e.atmosfera(atmosferaNaturaleza(NIVEL_AGUA));
   assert.equal(renderer.toneMapping, THREE.NeutralToneMapping, "Khronos PBR Neutral while the nature is on");
   assert.ok(scene.fogNode, "the drawn fog is the gradient + height node");
-  assert.ok(scene.fog instanceof THREE.Fog, "scene.fog still carries distances and the horizon colour for the water, the terrain border and the far-cull");
-  assert.equal((scene.fog as THREE.Fog).near, 20); assert.equal((scene.fog as THREE.Fog).far, 170);
+  const niebla = scene.fog as unknown;
+  assert.ok(niebla instanceof THREE.Fog, "scene.fog still carries distances and the horizon colour for the water, the terrain border and the far-cull");
+  assert.equal((niebla as THREE.Fog).near, 20); assert.equal((niebla as THREE.Fog).far, 170);
   const est = e.estado();
   assert.equal(est.modoCielo, "degradado", "tier A: the dome is drawn live (in place of the live SkyMesh: same one draw)");
   assert.equal(est.atmosfera?.tono, "neutro");

@@ -3,7 +3,8 @@
 // this file turns the last ones into what the panel writes, says where the six quick phrases sit, and keeps the least
 // size of the letters. Sending goes the same way as the computer's chat box: `chat.decir(texto, "cerca")`, so the
 // client's pace and the server's rules (silence, the entry bubble's conditions…) apply unchanged; this file never sends.
-// There is NO virtual keyboard: typing in VR is out of reach for now (see docs/RUNLOG.md, v7).
+// Typing (J3c): an optional row of up to two buttons («Teclado», «Dictar»…) that the page offers only where the browser can
+// (apps/plaza/escribir-vr.ts decides by capability); the quick phrases are always there.
 
 import { CONTENIDO, FILA, BOTON_MIN, PX_POR_M, anguloGrados, type Rect } from "./menu-vr.ts";
 
@@ -53,16 +54,20 @@ export function elegirLineas<T>(lineas: readonly (readonly T[])[], max: number):
 }
 
 /** Where everything sits in the content area (canvas px): title, the box of messages, the 2×3 phrase buttons, the footnote. */
-export type Disposicion = { titulo: Rect; mensajes: Rect; frases: Rect[]; nota: Rect; lineasCaben: number };
-export function disposicion(): Disposicion {
+export type Disposicion = { titulo: Rect; mensajes: Rect; frases: Rect[]; nota: Rect; lineasCaben: number; entrada: Rect[] };
+/** `conEntrada`: J3c — a row of up to two buttons (system keyboard, dictation) between the messages and the phrases; the box of messages is shorter then. */
+export function disposicion(conEntrada: boolean = false): Disposicion {
   const { x, y, w, h } = CONTENIDO, TITULO = 64, NOTA = 44, HUECO = 12, ENTRE = 16, PAD = 16;
   const nota: Rect = { x, y: y + h - NOTA, w, h: NOTA };
   const filasAlto = 2 * FILA.h + HUECO;
   const frasesY = nota.y - 8 - filasAlto;
   const bw = Math.floor((w - 2 * HUECO) / 3);
   const frases: Rect[] = FRASES.map((_, i) => ({ x: x + (i % 3) * (bw + HUECO), y: frasesY + Math.floor(i / 3) * (FILA.h + HUECO), w: bw, h: FILA.h }));
-  const mensajes: Rect = { x, y: y + TITULO, w, h: frasesY - ENTRE - (y + TITULO) };
-  return { titulo: { x, y, w, h: TITULO }, mensajes, frases, nota, lineasCaben: Math.max(1, Math.floor((mensajes.h - 2 * PAD) / TEXTO.linea)) };
+  const entradaY = frasesY - HUECO - FILA.h, ew = Math.floor((w - HUECO) / 2);
+  const entrada: Rect[] = [0, 1].map((i) => ({ x: x + i * (ew + HUECO), y: entradaY, w: ew, h: FILA.h }));
+  const finMensajes = conEntrada ? entradaY : frasesY;
+  const mensajes: Rect = { x, y: y + TITULO, w, h: finMensajes - ENTRE - (y + TITULO) };
+  return { titulo: { x, y, w, h: TITULO }, mensajes, frases, nota, entrada, lineasCaben: Math.max(1, Math.floor((mensajes.h - 2 * PAD) / TEXTO.linea)) };
 }
 
 /** The least size of anything pressable or read in the panel: for the test (letters ≥ 1.2°, buttons ≥ BOTON_MIN). */

@@ -16,6 +16,8 @@
 //   (and cerebro.saber, a text file of its adventure — «saber/<nombre>.md», up to 16 kB — read ONCE here at start and put in
 //   its prompt after the persona; one that is missing, too big or outside the folder keeps that inhabitant from loading)
 //   CEREBRO_MINUTO calls a minute per inhabitant (6) · CEREBRO_ECO=1 the echo brain (QA: no provider, no key)
+//   HABITANTES_ESTADO folder where the daily turns of inhabitants with `cerebro.topeDiario` are counted (habitantes-turnos.json; the
+//   embedded supervisor sets it to <MOTOR_MUNDO>/estado, the installed unit to its StateDirectory); unset = counted in memory only
 //   MOTOR_BIBLIOTECA what it may place (default features/objetos/biblioteca.json, the engine's house library)
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +31,7 @@ import { cerebroClaude, cerebroEco, Topes } from "./cerebro.ts";
 import type { Cerebro } from "./cerebro.ts";
 import { leerHabitantes } from "./formato.ts";
 import { lectorSaber } from "./saber.ts";
+import { almacenEnDisco, TurnosDelDia } from "./tope-diario.ts";
 import type { Habitante } from "./formato.ts";
 import { createHmac } from "node:crypto";
 
@@ -53,6 +56,8 @@ let cerebro: Cerebro | null = null;
 if (process.env.CEREBRO_ECO === "1") cerebro = cerebroEco();
 else if (clave) { try { cerebro = cerebroClaude({ clave, modelo: process.env.CEREBRO_MODELO, url: process.env.CEREBRO_URL }); } catch (e) { log(`cerebro: ${(e as Error).message}`); } }
 const topes = new Topes({ alDia: Number(process.env.CEREBRO_DIA_MAX ?? 300) || 300, porMinuto: Number(process.env.CEREBRO_MINUTO ?? 6) || 6 });
+// IA5: the daily turns of the inhabitants with `cerebro.topeDiario`, kept on disk when there is a folder for it (they survive a restart)
+const turnos = new TurnosDelDia(process.env.HABITANTES_ESTADO ? almacenEnDisco(process.env.HABITANTES_ESTADO) : null, log);
 let biblioteca: Modelo3D[] = [];
 try {
   const b = JSON.parse(readFileSync(process.env.MOTOR_BIBLIOTECA ?? "features/objetos/biblioteca.json", "utf8")) as { modelos?: Modelo3D[] };
@@ -71,7 +76,7 @@ async function entrar(v: Vivo): Promise<void> {
   try { await t.opened; } catch { return reintentar(v, "no llego al motor"); }
   const c = new Cuerpo(t, emitirAgente(sign, v.h.id, today()));
   v.g = new Guion(c, v.h); v.dentro = true; v.espera = 0; v.nombrado = false;
-  if (cerebro && v.h.escalon >= 2) new Mente({ guion: v.g, cerebro, topes, biblioteca, saber: saberes.get(v.h.id), log }); // it plugs into the script
+  if (cerebro && v.h.escalon >= 2) new Mente({ guion: v.g, cerebro, topes, turnos, biblioteca, saber: saberes.get(v.h.id), log }); // it plugs into the script
   t.closed.then(() => { v.g = null; v.dentro = false; reintentar(v, "el motor cerró la conexión"); });
 }
 function reintentar(v: Vivo, porque: string): void {
@@ -83,7 +88,7 @@ function reintentar(v: Vivo, porque: string): void {
 for (const v of vivos) await entrar(v);
 log(`${vivos.filter((v) => v.dentro).length} de ${vivos.length} dentro de ${url}: ${habitantes.map((h) => `${h.nombre} (${h.id}, E${h.escalon})`).join(", ")}${copias > 1 ? ` × ${copias} copias` : ""}`);
 const conCerebro = habitantes.filter((h) => h.escalon >= 2);
-const suyo = (h: Habitante) => [h.cerebro?.modelo && `modelo ${h.cerebro.modelo}`, h.cerebro?.tope && `${h.cerebro.tope}/día`, saberes.has(h.id) && `sabe ${new TextEncoder().encode(saberes.get(h.id)).length} bytes (${h.cerebro?.saber})`].filter(Boolean).join(", ");
+const suyo = (h: Habitante) => [h.cerebro?.modelo && `modelo ${h.cerebro.modelo}`, h.cerebro?.tope && `${h.cerebro.tope}/día`, h.cerebro?.topeDiario !== undefined && `turnos al día ${h.cerebro.topeDiario}${process.env.HABITANTES_ESTADO ? "" : " (solo en memoria: sin HABITANTES_ESTADO no sobreviven a un reinicio)"}`, saberes.has(h.id) && `sabe ${new TextEncoder().encode(saberes.get(h.id)).length} bytes (${h.cerebro?.saber})`].filter(Boolean).join(", ");
 if (conCerebro.length) log(cerebro ? `cerebro: ${cerebro.nombre} para ${conCerebro.map((h) => (suyo(h) ? `${h.nombre} (${suyo(h)})` : h.nombre)).join(", ")} · topes ${topes.porMinuto}/min por habitante, ${topes.porPersonaMinuto}/min por persona, ${topes.alDia}/día · ${biblioteca.length} modelos para colocar`
   : `sin clave de cerebro (CEREBRO_CLAVE): ${conCerebro.map((h) => h.nombre).join(", ")} contestan con su guion`);
 

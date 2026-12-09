@@ -2,6 +2,7 @@
 // world's clock (entorno `hora`) travels in steps of 0.05 h, so every hour here is counted in those steps (PASOS = 480
 // a day); no Math.sin, no clock, no randomness. Kept apart from feature.ts so the page does not carry the reader.
 // The data file is `franjas.json` next to this one (`numinia-engine/franjas@1`); a wrong file is not used and says why.
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 import casa from "./franjas.json" with { type: "json" };
 
@@ -35,11 +36,11 @@ export function leerDesde(crudo: unknown, base: Desde = DESDE_CASA): Result<Desd
   if (typeof crudo !== "object" || Array.isArray(crudo)) return { ok: false, issues: [{ path: "franjas.desde", message: 'an object with the hour each band starts: { "amanecer": 5, "dia": 7, "ocaso": 18, "noche": 20 }' }] };
   const o = crudo as Record<string, unknown>;
   const v: Desde = { ...base };
-  for (const k of Object.keys(o)) if (!(FRANJAS as readonly string[]).includes(k)) issues.push({ path: `franjas.desde.${k}`, message: `no such band; the bands are ${FRANJAS.join(", ")}` });
+  for (const k of Object.keys(o)) if (!(FRANJAS as readonly string[]).includes(k)) issues.push({ path: `franjas.desde.${k}`, message: `no such band; the bands are ${FRANJAS.join(", ")}${quisisteDecir(k, FRANJAS, true)}` });
   for (const f of FRANJAS) {
     if (o[f] === undefined) continue;
     const h = o[f];
-    if (typeof h !== "number" || !Number.isFinite(h) || h < 0 || h >= 24 || Math.abs(h * PASOS_HORA - Math.round(h * PASOS_HORA)) > 1e-9) issues.push({ path: `franjas.desde.${f}`, message: "an hour from 0 up to (not including) 24, in steps of 0.05 (e.g. 7 or 18.5)" });
+    if (typeof h !== "number" || !Number.isFinite(h) || h < 0 || h >= 24 || Math.abs(h * PASOS_HORA - Math.round(h * PASOS_HORA)) > 1e-9) issues.push({ path: `franjas.desde.${f}`, message: `an hour from 0 up to (not including) 24, in steps of 0.05 (e.g. 7 or 18.5)${encontrado(h, true)}` });
     else v[f] = h;
   }
   if (issues.length) return { ok: false, issues };

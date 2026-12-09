@@ -76,72 +76,6 @@
     #dialogo .estado { margin: 6px 0 0; color: #ffb4a8; min-height: 1em; }
     #misiones { position: fixed; left: 10px; bottom: 10px; padding: 8px 12px; border: 0; border-radius: 8px; background: #ffd27a; color: #23303b; font: inherit; font-weight: 600; }
     #inventario-abrir { position: fixed; left: 130px; bottom: 10px; padding: 8px 12px; border: 0; border-radius: 8px; background: #ffd27a; color: #23303b; font: inherit; font-weight: 600; }
-    /* La Bolsa galáctica: a classic game inventory (apps/plaza/inventario.ts, bolsa-rejilla.ts) */
-    #inventario { width: min(96vw, 680px); }
-    html:not([data-aparato^="movil"]) #inventario { top: 64px; bottom: auto; margin-top: 0; max-height: calc(100vh - 76px); } /* below the top bar, never taller than the screen: the body scrolls */
-    #inventario h2 { display: flex; align-items: baseline; gap: 10px; }
-    #inventario .cuenta { margin-left: auto; padding: 1px 9px; border-radius: 999px; background: rgba(255, 210, 122, .14); color: #ffd27a; font-size: 13px; font-weight: 700; letter-spacing: .03em; }
-    #inventario .cuenta.llena { background: rgba(255, 107, 100, .22); color: #ff9a94; }
-    #inventario header { align-items: center; }
-    #inventario .resumen { color: #9ad0ff; }
-    #inventario .bolsa { display: grid; grid-template-columns: auto minmax(180px, 1fr); gap: 14px; align-items: start; }
-    #inventario .rotulo { margin: 0 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #9db0c2; }
-    #inventario .rotulo ~ .rotulo { margin-top: 10px; }
-    #inventario .equipo { display: flex; gap: 8px; padding: 6px; border-radius: 10px; background: rgba(255, 210, 122, .06); border: 1px solid rgba(255, 210, 122, .25); }
-    #inventario .rejilla { display: grid; grid-template-columns: repeat(7, 56px); gap: 4px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(238, 242, 246, .12); }
-    #inventario .equipo.destino, #inventario .rejilla.destino { outline: 2px dashed #ffd27a; outline-offset: 2px; }
-    #inventario .hueco { --c: #5b6b7a; position: relative; box-sizing: border-box; display: grid; place-items: center; width: 56px; height: 56px; min-width: 0; padding: 0; border-radius: 8px; cursor: pointer;
-      border: 2px solid color-mix(in srgb, var(--c) 75%, #000); color: var(--c); touch-action: manipulation;
-      background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c) 30%, #202b37), #151b23 78%);
-      box-shadow: inset 0 0 10px color-mix(in srgb, var(--c) 35%, transparent), 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
-    #inventario .hueco.eq { width: 68px; height: 68px; border-radius: 10px; }
-    #inventario .hueco.vacio { border: 1px solid rgba(238, 242, 246, .1); background: rgba(0, 0, 0, .35); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .6); cursor: default; }
-    #inventario .hueco.vacio.eq { border: 2px dashed rgba(255, 210, 122, .35); background: rgba(255, 210, 122, .05); box-shadow: none; }
-    #inventario .hueco[data-arrastrable] { touch-action: none; cursor: grab; }
-    #inventario .hueco.arrastrando { opacity: .35; }
-    #inventario .hueco .ic { display: grid; place-items: center; width: 100%; height: 100%; pointer-events: none; }
-    #inventario .hueco .ic svg { width: 60%; height: 60%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
-    #inventario .hueco .ic.silueta { color: #ffd27a; opacity: .28; }
-    #inventario .hueco .ic.silueta svg { width: 30px; height: 30px; }
-    #inventario .hueco .rot { position: absolute; bottom: 3px; left: 0; right: 0; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #c9b27a; opacity: .7; pointer-events: none; }
-    #inventario .hueco .n { position: absolute; right: 3px; bottom: 2px; padding: 0 4px; border-radius: 6px; background: rgba(8, 12, 16, .78); color: #fff; font: 700 11px/1.35 system-ui, sans-serif; pointer-events: none; }
-    #inventario .hueco.sel { outline: 2px solid #ffd27a; outline-offset: 1px; border-color: #ffd27a; }
-    #inventario .hueco:focus-visible { outline: 3px solid #fff; outline-offset: 2px; z-index: 1; }
-    #inventario .hueco:not(.vacio):hover { filter: brightness(1.25); }
-    #inventario .hueco.nuevo { animation: bolsa-nuevo 1.3s ease-out 1; }
-    @keyframes bolsa-nuevo { 0%, 40% { box-shadow: 0 0 0 3px #ffd27a, 0 0 22px 6px rgba(255, 210, 122, .9); transform: scale(1.12); } 100% { transform: scale(1); } }
-    #inventario .ficha-objeto { position: sticky; top: 0; display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(238, 242, 246, .15); }
-    #inventario .ficha-objeto h3 { margin: 0; font-size: 15px; }
-    #inventario .ficha-objeto p { margin: 0; }
-    #inventario .ficha-objeto .cab { display: flex; gap: 10px; align-items: center; }
-    #inventario .ficha-objeto .gran { --c: #c3ceda; display: grid; place-items: center; flex: none; width: 60px; height: 60px; border-radius: 10px; color: var(--c); border: 2px solid color-mix(in srgb, var(--c) 75%, #000); background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c) 30%, #202b37), #151b23 78%); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
-    #inventario .ficha-objeto .tipo { color: #9db0c2; font-size: 12px; }
-    #inventario .ficha-objeto .valor { color: #ffd27a; }
-    #inventario .ficha-objeto .accion { min-height: 44px; background: #ffd27a; color: #23303b; font-weight: 700; }
-    #inventario .ficha-objeto .accion.soltar { background: transparent; color: #ff9a94; box-shadow: inset 0 0 0 2px #ff9a94; }
-    #inventario .ficha-objeto .soltar-pregunta { display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(255, 107, 100, .12); border: 1px solid #ff9a94; }
-    #inventario .ficha-objeto .soltar-pregunta .pregunta { font-weight: 700; color: #ffd0cc; }
-    #inventario .ficha-objeto .accion.soltar-si { background: #ff6b64; color: #230b0a; }
-    #inventario p.vacio { opacity: .75; font-size: 12px; }
-    .bolsa-tip { position: absolute; z-index: 5; max-width: 220px; padding: 4px 9px; border-radius: 8px; background: rgba(8, 12, 16, .95); border: 1px solid color-mix(in srgb, var(--c, #c3ceda) 70%, #000); color: #eef2f6; font: 12px/1.35 system-ui, sans-serif; pointer-events: none; display: grid; }
-    .bolsa-tip[hidden] { display: none; }
-    .bolsa-tip span { color: #9db0c2; font-size: 11px; }
-    .bolsa-fantasma { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -50%); width: 52px; height: 52px; display: grid; place-items: center; border-radius: 10px; color: var(--c); background: rgba(20, 24, 30, .9); border: 2px solid var(--c); box-shadow: 0 6px 16px rgba(0, 0, 0, .55); }
-    @media (max-height: 760px) {
-      #inventario .rejilla { grid-template-columns: repeat(7, 44px); gap: 3px; }
-      #inventario .hueco { width: 44px; height: 44px; }
-      #inventario .hueco.eq { width: 54px; height: 54px; }
-      #inventario .hueco .n { font-size: 10px; }
-    }
-    @media (max-width: 640px) {
-      #inventario { width: 96vw; }
-      #inventario .bolsa { display: block; }
-      #inventario .rejilla { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-      #inventario .hueco { width: auto; height: auto; aspect-ratio: 1; min-height: 48px; }
-      #inventario .hueco.eq { width: auto; height: auto; flex: 1 1 0; aspect-ratio: 1; min-height: 56px; }
-      #inventario .ficha-objeto { position: sticky; top: auto; bottom: -12px; margin-top: 10px; background: #1d2630; box-shadow: 0 -6px 14px rgba(0, 0, 0, .5); }
-    }
-    @media (prefers-reduced-motion: reduce) { #inventario .hueco.nuevo { animation: none; outline: 3px solid #ffd27a; } }
     /* the book opens top left, under the HUD and «Pantalla completa», over the chat (it used to open behind the chat) */
     #libro { position: fixed; left: 10px; top: 156px; z-index: 5; width: 320px; max-width: calc(100% - 20px); max-height: max(160px, calc(100% - 420px)); overflow: auto; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; background: rgba(20, 24, 30, .88); color: #eef2f6; }
     #libro h2 { margin: 0 0 6px; font-size: 15px; color: #ffd27a; }
@@ -292,7 +226,7 @@
   <div id="burbuja-cartel" role="status" aria-live="polite" hidden></div>
   <section id="objetivo" role="group" aria-label="Target" data-en-aria-label="Target" data-es-aria-label="Objetivo" hidden></section><!-- M5: the creature in reach (objetivo.ts) -->
   <section id="habilidades" role="group" aria-label="Abilities" data-en-aria-label="Abilities" data-es-aria-label="Habilidades" hidden></section><!-- M5: hidden until the page hears of fighting, then the Eclipse Mnémico kit's three slots (combate.ts) -->
-  <p id="reloj" title="Your device's local time" data-en-title="Your device's local time" data-es-title="Hora local de tu aparato"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><time id="reloj-hora"></time></p><!-- U3: the clock beside the minimap (reloj.ts) -->
+  <p id="reloj" title="Your device's local time" data-en-title="Your device's local time" data-es-title="Hora local de tu aparato"><svg class="icono" viewBox="0 0 256 256" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"/></svg><time id="reloj-hora"></time></p><!-- U3: the clock beside the minimap (reloj.ts) -->
   <section id="hud-personaje" role="group" hidden><button id="hud-personaje-abrir" type="button" title="You (C)" aria-label="You (C)" data-en-title="You (C)" data-es-title="Tú (C)" data-en-aria-label="You (C)" data-es-aria-label="Tú (C)"></button></section><!-- M4: your character — Estado (4 steps), Carga, Aliento del Velo (hud-personaje.ts) -->
   <div id="avisos-pila" aria-hidden="true"></div><!-- U3: the notices of #avisos, for eyes: ≤ 3, 6 s (avisos.ts) -->
   <section id="pesca-hud" hidden></section>

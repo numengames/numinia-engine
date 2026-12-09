@@ -3,6 +3,7 @@
 // A file WITH `peces` is read strictly (like naturaleza.json): an unknown key, a wrong value, more than PECES_MAX fish or a
 // name that does not fit is an issue that says how to fix it (never thrown) and the whole pesca.json is NOT used (the world
 // keeps the house pond and the house fish; mundo.ts logs why). A file WITHOUT `peces` is not read here: it behaves as always.
+import { encontrado, quisisteDecir } from "../../packages/core/src/index.ts";
 import type { Issue, Result } from "../../packages/core/src/index.ts";
 import { RAREZAS } from "./feature.ts";
 import type { Pez } from "./server.ts";
@@ -20,7 +21,7 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 
 /** What a fish that does not say its fight numbers gets: those of the house fish of its rarity (Carpa, Trucha, Lucio). */
 export const LUCHA_POR_RAREZA: Record<(typeof RAREZAS)[number], Pick<Pez, "fuerza" | "heft" | "aguante" | "arrancadas">> = Object.fromEntries(
-  (tabla as { peces: Pez[] }).peces.map((p) => [p.rareza, { fuerza: p.fuerza, heft: p.heft, aguante: p.aguante, arrancadas: p.arrancadas }]),
+  (tabla as unknown as { peces: Pez[] }).peces.map((p) => [p.rareza, { fuerza: p.fuerza, heft: p.heft, aguante: p.aguante, arrancadas: p.arrancadas }]),
 ) as never;
 
 const rango = (v: unknown, min: number, max: number): v is number => num(v) && v >= min && v <= max;
@@ -32,9 +33,9 @@ export function leerPeces(json: unknown): Result<Pez[]> {
   if (!obj(json)) return { ok: false, issues: [{ path: "pesca", message: `un objeto JSON, p. ej. { "schema": "${ESQUEMA}", "peces": [{ "id": "carpa", "nombre": "Carpa", "rareza": "comun", "peso": 70, "cm": [22, 60] }] }` }] };
   const issues: Issue[] = [], lista: Pez[] = [];
   const falta = (path: string, message: string) => issues.push({ path, message });
-  for (const k of Object.keys(json)) if (!CLAVES_ARCHIVO.includes(k)) falta(`pesca.${k}`, `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES_ARCHIVO.filter((c) => c !== "schema").join(", ")})`);
+  for (const k of Object.keys(json)) if (!CLAVES_ARCHIVO.includes(k)) falta(`pesca.${k}`, `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES_ARCHIVO.filter((c) => c !== "schema").join(", ")})${quisisteDecir(k, CLAVES_ARCHIVO)}`);
   if (json.notas !== undefined && typeof json.notas !== "string") falta("pesca.notas", "un texto (una nota para quien edite el fichero) o quítala");
-  if (json.schema !== undefined && json.schema !== ESQUEMA) falta("pesca.schema", `debe ser "${ESQUEMA}" (o no estar)`);
+  if (json.schema !== undefined && json.schema !== ESQUEMA) falta("pesca.schema", `debe ser "${ESQUEMA}" (o no estar)${encontrado(json.schema)}`);
   const crudos = json.peces;
   if (!Array.isArray(crudos)) return { ok: false, issues: [...issues, { path: "pesca.peces", message: "una lista de peces: [{ id, nombre, rareza, peso, cm }, …]" }] };
   if (crudos.length === 0) falta("pesca.peces", "la lista está vacía: pon al menos un pez (o quita `peces` para usar los de la casa)");
@@ -43,7 +44,7 @@ export function leerPeces(json: unknown): Result<Pez[]> {
   crudos.slice(0, PECES_MAX).forEach((c, i) => {
     const r = `pesca.peces[${i}]`;
     if (!obj(c)) return falta(r, "un objeto { id, nombre, rareza, peso, cm }");
-    for (const k of Object.keys(c)) if (!CLAVES_PEZ.includes(k)) falta(`${r}.${k}`, `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES_PEZ.join(", ")})`);
+    for (const k of Object.keys(c)) if (!CLAVES_PEZ.includes(k)) falta(`${r}.${k}`, `clave desconocida: quítala o corrige el nombre (las claves son: ${CLAVES_PEZ.join(", ")})${quisisteDecir(k, CLAVES_PEZ)}`);
     const antes = issues.length;
     if (typeof c.id !== "string" || !ID.test(c.id)) falta(`${r}.id`, "de 1 a 32 caracteres: minúsculas sin tilde, cifras y guion (p. ej. \"pez-merlin\")");
     else if (vistos.has(c.id)) falta(`${r}.id`, `«${c.id}» está repetido: cada pez tiene su id`);
@@ -52,14 +53,14 @@ export function leerPeces(json: unknown): Result<Pez[]> {
     if (!nombre) falta(`${r}.nombre`, "el nombre que ve quien lo pesca (texto no vacío)");
     else if ([...nombre].length > NOMBRE_MAX) falta(`${r}.nombre`, `como mucho ${NOMBRE_MAX} caracteres (tiene ${[...nombre].length})`);
     else if (new TextEncoder().encode(nombre).length > NOMBRE_BYTES) falta(`${r}.nombre`, `ocupa más de ${NOMBRE_BYTES} bytes (las tildes y los emojis pesan más): acórtalo`);
-    if (!(RAREZAS as readonly unknown[]).includes(c.rareza)) falta(`${r}.rareza`, `una de: ${RAREZAS.join(", ")}`);
-    if (!rango(c.peso, 0.01, 1000)) falta(`${r}.peso`, "un número entre 0,01 y 1000 (más = más común al echar a suertes)");
-    if (!par(c.cm, 1, 500, true)) falta(`${r}.cm`, "[mínimo, máximo] en cm, entre 1 y 500, con el mínimo menor que el máximo");
-    if (c.color !== undefined && !(typeof c.color === "string" && COLOR.test(c.color))) falta(`${r}.color`, 'un color en hexadecimal de seis cifras, p. ej. "#3758E9"');
-    if (c.fuerza !== undefined && !rango(c.fuerza, 0.1, 2.5)) falta(`${r}.fuerza`, "un número entre 0,1 y 2,5 (cuánto tira)");
-    if (c.heft !== undefined && !rango(c.heft, 0.2, 4)) falta(`${r}.heft`, "un número entre 0,2 y 4 (cuánto cuesta acercarlo)");
-    if (c.aguante !== undefined && !rango(c.aguante, 3, 50)) falta(`${r}.aguante`, "segundos entre 3 y 50 hasta que se cansa");
-    if (c.arrancadas !== undefined && !par(c.arrancadas, 0.5, 30, false)) falta(`${r}.arrancadas`, "[mínimo, máximo] en segundos entre arrancadas, entre 0,5 y 30");
+    if (!(RAREZAS as readonly unknown[]).includes(c.rareza)) falta(`${r}.rareza`, `una de: ${RAREZAS.join(", ")}${encontrado(c.rareza)}${quisisteDecir(c.rareza, RAREZAS)}`);
+    if (!rango(c.peso, 0.01, 1000)) falta(`${r}.peso`, `un número entre 0,01 y 1000 (más = más común al echar a suertes)${encontrado(c.peso)}`);
+    if (!par(c.cm, 1, 500, true)) falta(`${r}.cm`, `[mínimo, máximo] en cm, entre 1 y 500, con el mínimo menor que el máximo${encontrado(c.cm)}`);
+    if (c.color !== undefined && !(typeof c.color === "string" && COLOR.test(c.color))) falta(`${r}.color`, `un color en hexadecimal de seis cifras, p. ej. "#3758E9"${encontrado(c.color)}`);
+    if (c.fuerza !== undefined && !rango(c.fuerza, 0.1, 2.5)) falta(`${r}.fuerza`, `un número entre 0,1 y 2,5 (cuánto tira)${encontrado(c.fuerza)}`);
+    if (c.heft !== undefined && !rango(c.heft, 0.2, 4)) falta(`${r}.heft`, `un número entre 0,2 y 4 (cuánto cuesta acercarlo)${encontrado(c.heft)}`);
+    if (c.aguante !== undefined && !rango(c.aguante, 3, 50)) falta(`${r}.aguante`, `segundos entre 3 y 50 hasta que se cansa${encontrado(c.aguante)}`);
+    if (c.arrancadas !== undefined && !par(c.arrancadas, 0.5, 30, false)) falta(`${r}.arrancadas`, `[mínimo, máximo] en segundos entre arrancadas, entre 0,5 y 30${encontrado(c.arrancadas)}`);
     if (issues.length > antes) return;
     const lucha = LUCHA_POR_RAREZA[c.rareza as (typeof RAREZAS)[number]];
     lista.push({

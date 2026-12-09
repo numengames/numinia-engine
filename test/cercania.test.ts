@@ -110,7 +110,7 @@ test(`cost: 1,000 players and 2,000 things over 1 km² — one refresh pass (eve
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
   for (let i = 0; i < N; i++) pos.push({ x: rnd() * 1000 - 500, z: rnd() * 1000 - 500 });
   let sent = 0, api!: ServerApi;
-  const rt = new ServerRuntime([serverPart(cosas, (a) => { api = a; })], { players: () => [...Array(N).keys()], position: (e) => pos[e], send: () => { sent++; }, tick: () => 0, log: () => {} });
+  const rt = new ServerRuntime([serverPart(cosas, (a) => { api = a; })], { players: () => [...Array(N).keys()], position: (e) => pos[e] as never, send: () => { sent++; }, tick: () => 0, log: () => {} });
   for (let i = 0; i < T; i++) { const x = rnd() * 1000 - 500, z = rnd() * 1000 - 500; api.state.set(`c${i}`, { color: 1, x, z }, { at: { x, z } }); }
   rt.refreshNear();                                        // first pass fills everyone
   for (const p of pos) { p.x += 2; p.z += 1; }             // everyone walks ~2 m

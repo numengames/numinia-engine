@@ -65,7 +65,7 @@ function montaje(o: { acepta: boolean; ofrece: boolean; geo: "da" | "niega" | "s
   const ajustes = { get: (id: string) => aj.get(id), set: (id: string, v: unknown) => { aj.set(id, v); oyentes.forEach((f) => f(id)); }, alCambiar: (f: (id: string) => void) => { oyentes.push(f); } };
   const preguntas: unknown[] = [], avisos: string[] = [];
   const geo = o.geo === "sin" ? null : { getCurrentPosition: (ok: (p: unknown) => void, no: (e: unknown) => void, opts: unknown) => { preguntas.push(opts); if (o.geo === "da") ok({ coords: { latitude: 40.4168, longitude: -3.7038, accuracy: 20 } }); else no({ code: 1 }); } };
-  const m = montarSolReal({ view, ajustes, geo: geo as never, ahora: () => dia(2026, 6, 21) + 12 * 3600000, decir: (t) => avisos.push(t), cadaMs: 1e9 });
+  const m = montarSolReal({ view, ajustes: ajustes as never, geo: geo as never, ahora: () => dia(2026, 6, 21) + 12 * 3600000, decir: (t) => avisos.push(t), cadaMs: 1e9 });
   return { m, aj, llamadas, preguntas, avisos, ajustes, view };
 }
 

@@ -3,8 +3,10 @@
 // U14 (5): a sequence's models are looked for where a server would find them: the house library (activos/) and, when the
 // folder is a world's aventura/, that world's datos/activos/<sha256>.glb.
 // Usage: node tools/aventura.ts [carpeta]   (default aventuras/ejemplo)
-import { existsSync, readFileSync } from "node:fs";
+//        node tools/aventura.ts --esquemas   prints where the public JSON Schemas of these files are (schemas/<formato>.schema.json; docs/extender/esquemas.md)
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { AGENTES_CARPETA, leerAgentes, leerFicha, lectorAventura } from "../packages/server/src/aventura.ts";
 import { LEEME_IA, leerLeemeIA } from "../packages/server/src/leeme-ia.ts";
 import { ENTORNO_CARPETA } from "../packages/server/src/entorno-idioma.ts";
@@ -18,6 +20,14 @@ import { leerEscena } from "../features/director/escena.ts";
 import { leerCatalogo } from "../features/inventario/objeto.ts";
 import { leerEmisores, PARTICULAS_CARPETA } from "../packages/schema/src/particulas.ts";
 
+if (process.argv.includes("--esquemas")) { // IA3: the schemas an AI or an outside tool can check a file against before sending it
+  const carpeta = fileURLToPath(new URL("../schemas", import.meta.url));
+  if (!existsSync(carpeta)) { console.log(`There is no schemas/ folder next to tools/ (${carpeta}): it is part of the engine's source.`); process.exit(1); }
+  console.log(`Public JSON Schemas (draft 2020-12) of a world's files, in ${carpeta}:`);
+  for (const f of readdirSync(carpeta).filter((n) => n.endsWith(".schema.json")).sort()) console.log(`  ${f.replace(".schema.json", "")}  ${join(carpeta, f)}`);
+  console.log("They say the shape of each file; the references between files (a person a quest names…) are checked by `node tools/aventura.ts <folder>`. Details: docs/extender/esquemas.md");
+  process.exit(0);
+}
 const dir = process.argv[2] ?? "aventuras/ejemplo";
 const leer = lectorAventura(dir, (l) => console.log(l));
 const subidas = join(dirname(dir.replace(/\/+$/, "")), "datos", "activos"); // a world folder: <mundo>/aventura next to <mundo>/datos/activos

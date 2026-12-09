@@ -123,7 +123,7 @@ test("registry: built-in kinds, unknown roles get the default dot, an adventure 
 });
 
 test("sources: a broken one is skipped and named; counts by kind; the twin lists nearest first", () => {
-  const fuentes = new Map([
+  const fuentes = new Map<string, () => unknown>([
     ["gente", () => [{ id: "p1", tipo: "persona", nombre: "Ana", x: 3, z: 0 }, { id: "p2", tipo: "persona", nombre: "Bea", x: 0, z: -40 }]],
     ["rota", () => { throw new Error("boom"); }],
     ["cosas", () => [{ id: "o1", tipo: "objeto", nombre: "Bloque", x: 16, z: -16 }, { id: "nan", tipo: "objeto", nombre: "Mal", x: NaN, z: 0 }]],

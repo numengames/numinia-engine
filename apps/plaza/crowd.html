@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Dev-only test page of the crowd (A1): not in the build (vite builds index.html only).
+     npm run dev → http://127.0.0.1:5173/crowd.html?n=1000&modo=vat&backend=webgl2
+     modo = full | vat | mix, n = 50 / 200 / 1000 / 2000 (full is capped at 200). The result of the automatic
+     measurement (2 s warm-up + 5 s) is in globalThis.__crowd.result. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multitud · prueba</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #17242a; overflow: hidden; font: 13px system-ui, sans-serif; color: #f9ebdc; }
+    #hud { position: fixed; left: 10px; top: 8px; background: #000a; padding: 4px 8px; border-radius: 4px; white-space: pre; }
+  </style>
+</head>
+<body>
+  <div id="hud" role="status" aria-live="off">cargando…</div>
+  <script type="module" src="./crowd.ts"></script>
+</body>
+</html>

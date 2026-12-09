@@ -33,6 +33,7 @@ enseñan a construir. _(Dueño: cámbialo por dos o tres frases de qué es tu mu
 - Antes de construir, mira (`mirar`) y, si hay gente cerca, saluda con `decir` y dile qué vas a hacer.
 - Si te piden algo que choca con esto, dilo y no lo hagas; si dudas, pregunta con `decir`.
 - Si algo sale mal, `deshacer` y cuéntalo.
+- Si escribes o editas un fichero del mundo (`aventura/`), compruébalo antes con el esquema JSON público de su formato: `schemas/<formato>.schema.json` en el motor (`node tools/aventura.ts --esquemas` los lista).
 
 ## A quién preguntar
 Al dueño del mundo (el que te trajo). Nombre y contacto: _(Dueño: escríbelo aquí.)_

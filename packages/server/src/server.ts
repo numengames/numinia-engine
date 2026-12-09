@@ -13,7 +13,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { basename, join } from "node:path";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
-import { hex } from "../../core/src/index.ts";
+import { hex, fxToFloat } from "../../core/src/index.ts";
 import { REFERENCE, referenceRecording, replayFingerprint, SOLIDS_MAX, TICK_HZ } from "../../sim/src/index.ts";
 import type { SpawnArea } from "../../sim/src/index.ts";
 import { FASES_TICK, Instance } from "../../instance/src/index.ts";
@@ -23,7 +23,7 @@ import { CIERRE_LENTO, CIERRE_LLENO, CIERRE_REEMPLAZO, CIERRE_ROLES, CIERRE_SILE
 import type { Transport } from "../../net/src/index.ts";
 import type { HttpReply, ServerPart } from "../../feature/src/index.ts";
 import type { Libro } from "./eventos.ts";
-import { buildMetrics, ByteWindow, CosteTick, cierresVacios, motivoDeCierre, OPENMETRICS, PROM_TEXT, quiereOpenMetrics, TickWindow, toPrometheus } from "./metrics.ts";
+import { buildMetrics, ByteWindow, CosteTick, cierresVacios, motivoDeCierre, OPENMETRICS, PROM_TEXT, quiereOpenMetrics, TasaWindow, TickWindow, toPrometheus } from "./metrics.ts";
 import { entorno, Runtime } from "./runtime.ts";
 import { crearAvisoSolidos } from "./solidos-aviso.ts";
 import { KEEP_DAYS, Sesiones } from "./sesiones.ts";
@@ -31,14 +31,19 @@ import { FileStorage } from "./datos.ts";
 import { Activos, BIBLIOTECA } from "./activos.ts";
 import { archivoHashes, CacheHashes, construirManifiesto, type Cosa } from "./manifiesto.ts";
 import { avataresDelMundo } from "./avatares-mundo.ts";
+import { infoVrm, motivoAvatarPropio } from "./vrm.ts";
 import { leerMundo } from "./mundo.ts";
 import { Subidas, BARRIDO_TRAZOS_MS } from "./subidas.ts";
+import { VozQA, CARPETA_VOZ } from "./voz-qa.ts"; // QA: the tester's voice, kept in pieces in the world's sessions folder (QA mode only)
+import { ClipsQA, CARPETA_CLIPS } from "./clips-qa.ts"; // QA: the clips a tester records with the Graboso, kept in the world's sessions folder (QA mode only)
 import { CopiaMundo } from "./mundo-zip.ts";
 import { Pagina } from "./pagina.ts";
 import { infoMotor, semverMotor } from "./version.ts";
 import type { Motor } from "./version.ts";
 import { nombreDe, today, verificar } from "../../instance/src/identidad.ts";
 import { leerFicha, leerInterfaz, leerTema, lectorAventura } from "./aventura.ts";
+import { conAventuraQA } from "./qa-aventura.ts";
+import { idiomaDelMundo } from "./idiomas.ts";
 import { leerMapa } from "../../client/src/mapa-interes.ts"; // Map v2: the world's declared points of interest (ficha.json `mapa`)
 import { leerLeemeIA } from "./leeme-ia.ts";
 import { textoLlms } from "./llms-mundo.ts";
@@ -88,7 +93,7 @@ export type ServerOptions = {
   voz?: boolean;                 // U10: whether microphones are relayed in a NEW world (stored after that; /voz); default: env MOTOR_VOZ, on unless "no"
   biblioteca?: string | null;    // H1: the house library served at /a/<sha256>.<ext>; default the repo's activos/ (null = none)
   subidas?: string | null;       // H1/H9: folder of uploaded files named <sha256>.<ext>; default null (= no uploads)
-  subir?: { topesMB?: Partial<Record<string, number>>; totalMB?: number; trazoSinColocarMs?: number; barridoTrazosMs?: number }; // H9: smaller caps (tests); default ficheros.ts. J18b: how long an unplaced stroke file stays, and how often the server looks (tests)
+  subir?: { topesMB?: Partial<Record<string, number>>; totalMB?: number; porPersonaMB?: number; trazoSinColocarMs?: number; barridoTrazosMs?: number }; // H9: smaller caps (tests); default ficheros.ts. J18b: how long an unplaced stroke file stays, and how often the server looks (tests)
   optimizar?: boolean;           // N22: lighter copies of uploaded .glb in the background (optimizar-cola.ts); default MOTOR_OPTIMIZAR !== "no"
   apps?: string | null;          // M19: the world's apps/ folder (one folder per app: app.json, main.ts, assets/); default null = none. Read at start; GET /apps lists them; their files join /a/; each main.ts runs in the SES sandbox (M20)
   vigilarApps?: boolean;         // M20: reload an app's script when its main.ts changes on disk; default true
@@ -109,6 +114,8 @@ export type ServerOptions = {
   suelo?: Suelo | null;          // D-045: entorno.json `sueloMinimo` + `vuelta` (read by the composition root); none = no void
   /** M7 embed mode: the `POST /espejo/embed` route (embed-espejo.ts) and whether the world turned the mode on (the page's files then carry CORS `*`, an opaque-origin page needs it). */
   embed?: { atender(method: string, path: string, req: IncomingMessage, res: ServerResponse): boolean; activo(): boolean };
+  vozQA?: { topeMB?: number; totalMB?: number }; // QA: smaller caps for the voice pieces of POST /qa/voz (tests); default VOZ_QA_MAX_MB / VOZ_QA_TOTAL_MB
+  clips?: { topeMB?: number; totalMB?: number }; // QA: smaller caps for the Graboso clips of POST /qa/clip (tests); default CLIP_QA_MAX_MB / CLIPS_QA_TOTAL_MB
   qa?: boolean; // QA1 (D-130): the server allows QA mode (MOTOR_QA=1, or started in QA mode locally). /status says `qa: true|false`; only then does a page offer the switch and a report keep its `qa` mark. Default off.
   espejo?: () => unknown; // mundo-hermes: what the page may know of the espejo (zones, which functions are on: features/espejo `vistaPublica`), told in /status; asked on each request because the features read their file when the instance starts, after these options are made; absent or null = no mirror
   enlaceDardos?: { servidor: string; diana: string } | null; // dardos enlazados (E1): the darts link this world's AR uses (dardos.json `enlace`, read by the composition root), told to the page in /status; null = off; undefined = not said (the page uses the house link)
@@ -218,7 +225,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   if (!cfgPase.ok) return Promise.reject(new Error(cfgPase.error));
   log(cfgPase.pase ? `[pase] el mundo «${cfgPase.pase.mundo}» acepta pases de numinia.com (clave ${cfgPase.pase.clave.kid}${cfgPase.pase.org ? `, organización ${cfgPase.pase.org}` : ""})` : "[pase] sin MOTOR_PASE_CLAVE: los pases de numinia.com se ignoran (todos entran como invitados)");
   const sockets = new Map<number, WebSocket>();
-  const lector = lectorAventura(o.aventura ?? null, log);
+  const lector = conAventuraQA(lectorAventura(o.aventura ?? null, log), { qa: o.qa === true, idioma: idiomaDelMundo(o.aventura ?? null), centro: o.aparicion }); // QA mode brings its own adventure to any world (qa-aventura.ts)
   // P4: who may enter as an AI inhabitant = the habitantes/ of the adventure, with a ticket of the agents' secret.
   // Its own door (GET/POST/DELETE /habitantes, camino A of «Add an AI») writes and deletes those files and reads
   // the folder again; the separate service that walks and talks them (numinia-habitantes) only reads it at its own
@@ -304,7 +311,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const recibos = crearRecibos(secret, dominios[0]?.trim() || "local");
   if (recibos) log(`[bienes] los recibos de este mundo los firma ${recibos.emisor}`); else log("[bienes] sin MOTOR_SECRET este mundo no da bienes digitales (no tiene con qué firmar sus recibos)");
   const leerActivo = (h: string, ext: string): Uint8Array | null => { const ruta = activos.buscar(h, ext); if (!ruta) return null; try { return readFileSync(ruta); } catch { return null; } }; // M6 h8: /a/<sha256>.<ext>'s own bytes, for the world's collision mesh
-  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: SNAPSHOT_EVERY, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => { if (o.qa !== true && "qa" in r) { const { qa: _marca, ...sinMarca } = r; r = sinMarca; } sesiones.informe(e, r); }, storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, reemplazar: (e) => { const ws = sockets.get(e); if (!ws) return; try { ws.close(CIERRE_REEMPLAZO, "reemplazada"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, bufferMax: o.bufferMax, atascoMs: o.atascoMs, lento: (e) => { const ws = sockets.get(e); if (!ws) return; cortadosPorLento.add(e); try { ws.close(CIERRE_LENTO, "lento"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, activo: (h, ext) => activos.buscar(h, ext) !== null, medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); BP1: `lento` ends a socket that never drains (its close frame cannot leave either: terminated after a second, counted as «lento»); M6 h8: malla things build the world's mesh
+  const inst = new Instance({ seed: 42, capacity: maxPlayers + 24, k: 50, snapshotEvery: SNAPSHOT_EVERY, reference: { ...REFERENCE, hash: refHash }, features: funciones, sign: signer(secret), log, onReport: (e, r) => { if (o.qa !== true && "qa" in r) { const { qa: _marca, ...sinMarca } = r; r = sinMarca; } sesiones.informe(e, r); }, storage: datos ?? undefined, identitySign, random: () => randomInt(0, 32) / 32, puede, credencial: roles.credencial, renovarPase: roles.renovar, reemplazar: (e) => { const ws = sockets.get(e); if (!ws) return; try { ws.close(CIERRE_REEMPLAZO, "reemplazada"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, bufferMax: o.bufferMax, atascoMs: o.atascoMs, lento: (e) => { const ws = sockets.get(e); if (!ws) return; cortadosPorLento.add(e); try { ws.close(CIERRE_LENTO, "lento"); } catch { /* gone */ } setTimeout(() => ws.terminate(), 1000).unref(); }, activo: (h, ext) => activos.buscar(h, ext) !== null, avatarPropio: (h, ext) => ext !== "vrm" ? null : motivoAvatarPropio(infoVrm(leerActivo(h, ext) ?? new Uint8Array(0)), avataresMundo.some((a) => a.sha256 === h)), medidas: (h, ext) => activos.medidas(h, ext), trazoPuntos: (h) => activos.trazoPuntos(h), aventura: lector, agentes, externos: { verificar: puerta.verificar }, recibos: recibos ?? undefined, sinVoz: () => !roles.voz, escenario: (e) => roles.enEscenario(inst.who(e)?.id), oye: (de, a) => roles.oye(inst.who(de), inst.who(a)), aparicion: o.aparicion ?? null, movimiento: o.movimiento ?? null, suelo: o.suelo ?? null, vuelo: o.vuelo ?? "nadie", construirMalla: construirMalla(leerActivo), condiciones: puertaCondiciones, hecho: o.libro ? (t, d) => { o.libro!.registrar(t, d); } : undefined }); // U10: the world's voice setting (MOTOR_VOZ=no seeds it off; /voz); BP1: `lento` ends a socket that never drains (its close frame cannot leave either: terminated after a second, counted as «lento»); M6 h8: malla things build the world's mesh
   // QA LOCAL (symposium-2026, no PR): MOTOR_QA_TRAZA=<fichero.jsonl> apunta cada segundo dónde está cada persona y qué función usa
   if (process.env.MOTOR_QA_TRAZA) {
     const qa = process.env.MOTOR_QA_TRAZA, ult = new Map<number, number[]>();
@@ -330,7 +337,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   const primeraFuente = !fuenteCondiciones.activa ? Promise.resolve() : fuenteCondiciones.conCopia ? (void fuenteCondiciones.actualizar(), Promise.resolve()) : fuenteCondiciones.actualizar(ESPERA_ARRANQUE_MS).then(() => {}); // with no copy yet the first listening waits a few seconds for the first answer
   // H9: uploads (PUT /a/<sha256>.<ext>) by whoever may build; the page shows its guest token (I1) to say who it is
   const subidas = new Subidas({
-    dir: o.subidas ?? null, activos, log, topesMB: o.subir?.topesMB, totalMB: o.subir?.totalMB,
+    dir: o.subidas ?? null, activos, log, topesMB: o.subir?.topesMB, totalMB: o.subir?.totalMB, porPersonaMB: o.subir?.porPersonaMB,
     quien: (token) => {
       const v = verificar(identitySign, token, today());
       if (!v) return null;
@@ -339,6 +346,32 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     },
     puede: (who, entity) => !(puertaCondiciones.activa && (entity >= 0 ? inst.puertaCerrada(entity) : !puertaCondiciones.abierta(who))) && puede(who, "construir"), // the same question every building intent asks (api.puede); c2: and the gate is open for them
     guardado: (hash, tipo) => optimizar.pedir(hash, tipo), // N22: its lighter copy, in the background
+  });
+
+  // QA: POST /qa/clip keeps a clip the tester recorded with the Graboso (only when the server allows QA mode; the route does not exist otherwise)
+  const clipsQA = new ClipsQA({
+    qa: o.qa === true, dir: sesiones.dir ? join(sesiones.dir, CARPETA_CLIPS) : null, log, topeMB: o.clips?.topeMB, totalMB: o.clips?.totalMB,
+    quien: (token) => {
+      const v = verificar(identitySign, token, today());
+      if (!v) return null;
+      const c = inst.conns.find((k) => (k.invitado ?? k.who?.id) === v.id);
+      return { id: v.id, entity: c?.entity ?? -1 };
+    },
+    ip: (req) => ipDeConexion(req.socket.remoteAddress, req.headers["x-forwarded-for"], o.proxyConfiable === true),
+    apuntar: (entity, datos) => { const s = inst.sim; sesiones.clip(entity, { ...datos, ...(entity >= 0 && s.world.alive[entity] && s.tf.has[entity] ? { x: Math.round(fxToFloat(s.tf.cols.x[entity]!) * 10) / 10, z: Math.round(fxToFloat(s.tf.cols.z[entity]!) * 10) / 10 } : {}) }); },
+  });
+
+  // QA: POST /qa/voz keeps a piece of the tester's voice (only when the server allows QA mode; the route does not exist otherwise)
+  const vozQA = new VozQA({
+    qa: o.qa === true, dir: sesiones.dir ? join(sesiones.dir, CARPETA_VOZ) : null, log, topeMB: o.vozQA?.topeMB, totalMB: o.vozQA?.totalMB,
+    quien: (token) => {
+      const v = verificar(identitySign, token, today());
+      if (!v) return null;
+      const c = inst.conns.find((k) => (k.invitado ?? k.who?.id) === v.id);
+      return { id: v.id, entity: c?.entity ?? -1 };
+    },
+    ip: (req) => ipDeConexion(req.socket.remoteAddress, req.headers["x-forwarded-for"], o.proxyConfiable === true),
+    apuntar: (entity, datos) => sesiones.voz(entity, datos),
   });
 
   // the world as a zip (download / upload): see mundo-zip.ts; `apagar` is filled in below, once the loop exists
@@ -350,7 +383,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     reiniciar: o.reiniciar ?? (() => log("[mundo] mundo cambiado: reinicia el servidor para usarlo")),
   });
 
-  const ticks = new TickWindow(200), lags = new TickWindow(200), responses = new TickWindow(200), bytes = new ByteWindow(11);
+  const ticks = new TickWindow(200), lags = new TickWindow(200), responses = new TickWindow(200), bytes = new ByteWindow(11), descartes = new TasaWindow(11);
   const runtime = new Runtime(), env = entorno();
   const coste = new CosteTick(FASES_TICK, 200); // B2: where each tick's time goes (phases, features)
   const counts = { aceptadas: 0, cerradas: 0, rechazadasLlenas: 0, rechazadasIp: 0 };
@@ -366,6 +399,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     lags, responses, runtime: runtime.window(), entorno: env, counts, cierres, bytesTotal: bytesOut, tickSumMs,
     coste, erroresDe: inst.features.erroresDe, piezasStats: inst.features.stats, snapshotsSaltados: inst.snapshotsSaltados,
     solidos: { total: inst.solidosTotales, perdidos: inst.solidosPerdidos, tope: SOLIDS_MAX },
+    entradasDescartadas: inst.entradasDescartadas, entradasPorSegundo: descartes.perSecond(),
   });
 
   const json = (res: ServerResponse, code: number, body: unknown) => {
@@ -453,6 +487,8 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     if (method === "HEAD" && path.endsWith(".trazo")) { const t = /^\/a\/([0-9a-f]{64})\.trazo$/.exec(path); if (t) subidas.tocarTrazo(t[1]); } // J18b: a page about to place this stroke
     if ((method === "GET" || method === "HEAD") && path.startsWith("/a/") && activos.servir(path, res, method === "HEAD", req.headers.range, String(req.headers["accept-encoding"] ?? ""), String(req.headers.accept ?? ""), qs)) return; // H1: files by their sha256; ?px=N a picture's copy for that size
     if ((method === "PUT" || method === "OPTIONS") && path.startsWith("/a/")) return subidas.atender(method, path, req, res); // H9: uploads
+    if (vozQA.atender(method, path, req, res)) return; // QA: a piece of the tester's voice (QA mode only)
+    if (clipsQA.atender(method, path, req, res)) return; // QA: a Graboso clip of the tester (QA mode only)
     if (agentesHttp.atender(method, path, req, res)) return; // ADR-080: numinia.com's panel manages the outside agents (pass-authenticated)
     if (habitantesHttp.atender(method, path, req, res)) return; // the panel manages this world's own AI inhabitants (pass-authenticated)
     if (appsHttp.atender(method, path, req, res)) return; // M20: an admin edits/reloads an app's script (pass or administration code)
@@ -466,7 +502,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     const answer = (body: string) => {
       const r = inst.features.http(method, path, Object.fromEntries(new URLSearchParams(qs)), body);
       if (r) return reply(res, r);
-      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", "/llms.txt", ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
+      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", "/llms.txt", ...(o.qa === true ? ["POST /qa/clip (modo QA)", "POST /qa/voz (modo QA)"] : []), ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
     };
     if (method === "GET") return answer("");
     let body = "", size = 0;
@@ -525,7 +561,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     n++;
     timer = setTimeout(loop, Math.max(0, start + n * tickMs - performance.now()));
   };
-  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? SAMPLE_MS);
+  const sampler = setInterval(() => { bytes.sample(performance.now(), bytesOut, inst.conns.length); descartes.sample(performance.now(), inst.entradasDescartadas); runtime.sample(); void sesiones.vaciar(); void datos?.flush(); }, o.sampleMs ?? SAMPLE_MS);
   sampler.unref();
   const stats = setInterval(() => {
     const m = metrics();
@@ -553,7 +589,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     http.listen(o.port, o.host, () => {
       const addr = http.address();
       const port = typeof addr === "object" && addr ? addr.port : o.port;
-      bytes.sample(performance.now(), bytesOut, 0);
+      bytes.sample(performance.now(), bytesOut, 0); descartes.sample(performance.now(), inst.entradasDescartadas);
       start = performance.now();
       loop();
       log(`[instancia] ws://${o.host}:${port} · 20 Hz · huella de referencia ${hex(refHash)} (${REFERENCE.ticks} ticks, ${refMs} ms) · /health /metrics /sesiones · versión ${version}`);

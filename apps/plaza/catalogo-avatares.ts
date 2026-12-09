@@ -51,3 +51,12 @@ export function avataresDelMundo(origen: string, crudo: unknown): AvatarDelMundo
   }
   return out;
 }
+
+/** The credit line of a house avatar for its card: the licence and the author as the catalogue writes them, with the
+ * wallet-style tail some authors carry («[Name / 0x…]») cut to the name. null = not a house id. */
+export function creditoDeCasa(id: string): { licencia: string; autor: string } | null {
+  const m = catalogo.modelos.find((x) => x.id === id);
+  if (!m) return null;
+  const autor = String(m.autor ?? "").replace(/^\[|\]$/g, "").split(" / ")[0].trim();
+  return { licencia: String(m.licencia ?? "CC0"), autor };
+}

@@ -240,7 +240,7 @@ test(`cost: names for 1,000 players, everyone seeing 50 within 24 m — one tick
   });
   let tick = 100, sent = 0, bytes = 0;
   const players = [...Array(N).keys()];
-  const rt = new ServerRuntime([chatServer], { players: () => players, position: (e) => pos[e] ?? null, send: (_e, b) => { sent++; bytes += b.length; }, tick: () => tick, log: () => {}, visible: (e) => near[e], who: (e) => ({ id: `id${e}`, nombre: `Invitado ${e}` }) });
+  const rt = new ServerRuntime([chatServer], { players: () => players, position: (e) => (pos[e] ?? null) as never, send: (_e, b) => { sent++; bytes += b.length; }, tick: () => tick, log: () => {}, visible: (e) => near[e], who: (e) => ({ id: `id${e}`, nombre: `Invitado ${e}` }) });
   for (const p of players) rt.join(p);
   sent = 0; bytes = 0;
   const times: number[] = [];

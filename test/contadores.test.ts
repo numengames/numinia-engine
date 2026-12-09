@@ -194,7 +194,7 @@ test("a counter: suma up to its cap (llegada), never past it; reinicia goes back
 });
 
 test("who may order: `todos` needs to be within reach; `dirige` needs the permission; a wrong id is refused", () => {
-  const { pages: [a], pump, place } = mundo(1, [SALA, MARCADOR, RELOJ], () => false);
+  const { pages: [a], pump, place } = mundo(1, [SALA, MARCADOR, RELOJ], (() => false) as never);
   pump(3); place(a.s.entity, 30, 0); pump(2); // inside the zone (sees them), not within reach of any
   a.c.arranca("sala"); pump(2);
   assert.match(a.c.aviso(), /Acércate a Sala 1/);

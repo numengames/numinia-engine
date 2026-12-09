@@ -1,0 +1,88 @@
+/* The house frame of every panel (marco-casa.ts): glass + still holographic veil, brass double edge, stepped corners, a fan
+   with the piece's emblem at the top centre, and a header with the title and, on the same line, the «Esc» cap and the X.
+   Palette: only the closed one of tema.css (--n-*) and alphas of it. Two radii (6 control, 8 frame), 4 px steps, no shadows.
+   Glass and its off switches (html[data-sin-cristal], .alto-contraste, the phone profile, reduced transparency) live in
+   tema.css next to the other windows, with the numbers proven AA in packages/client/src/cristal.ts.
+   Selectors start from :is(#libro, #ajustes, .panel-j5) on purpose: those panels carry id-level !important rules in tema.css
+   (surface, border, buttons) and the frame has to win over them without adding new !important wars. */
+
+/* ── Fixed size per piece (CONTRATO §1). The box never changes with a tab or a section: the inside scrolls. ── */
+.marco-casa[data-pieza="libro"] { --mc-ancho: 1024px; --mc-alto: 608px; }
+.marco-casa[data-pieza="bolsa"] { --mc-ancho: 416px; --mc-alto: 560px; }
+.marco-casa[data-pieza="ficha"] { --mc-ancho: 448px; --mc-alto: 592px; }
+.marco-casa[data-pieza="gente"] { --mc-ancho: 384px; --mc-alto: 560px; }
+.marco-casa[data-pieza="ajustes"] { --mc-ancho: 704px; --mc-alto: 560px; }
+.marco-casa { --mc-laton: rgba(239, 165, 23, .55); --mc-laton-suave: rgba(239, 165, 23, .22); }
+
+/* Wide screens: the box is the piece's size, limited to the viewport (a phone keeps full screen: movil.css). Dialogs
+   centre themselves in the top layer; the bottom 64 px stay free for the action bar (the mock-up lifts them 32 px). */
+html:not([data-aparato^="movil"]) :is(#libro, #ajustes, .panel-j5).marco-casa:not([data-pieza="otro"]) {
+  width: min(var(--mc-ancho), calc(100vw - 20px)) !important; height: min(var(--mc-alto), calc(100vh - 96px)) !important;
+  max-width: none !important; max-height: none !important; box-sizing: border-box;
+}
+html:not([data-aparato^="movil"]) :is(#ajustes, .panel-j5).marco-casa:not([data-pieza="otro"]) {
+  inset: 0 0 64px 0 !important; margin: auto !important; transform: none !important;
+}
+html:not([data-aparato^="movil"]) body #libro.marco-casa {
+  position: fixed; left: 50% !important; top: calc(50% - 32px) !important; right: auto !important; bottom: auto !important;
+  transform: translate(-50%, -50%); z-index: 8; margin: 0;
+}
+/* «otro» panels (big map, notices, phrases, keys) keep the size they had; they only gain the frame */
+html:not([data-aparato^="movil"]) :is(.panel-j5).marco-casa[data-pieza="otro"] { max-height: min(92vh, calc(100vh - 96px)); }
+
+/* ── The box: glass comes from tema.css; here the shape, the veil and the brass ── */
+:is(#libro, #ajustes, .panel-j5).marco-casa { overflow: visible !important; padding: 0 !important; isolation: isolate; border-radius: 8px !important; } /* the fan and the top hairline sit outside the box; the inside scrolls */
+#libro.marco-casa:not([hidden]) { display: flex; flex-direction: column; }
+/* A still iridescent veil (sea-green → turquoise → amber, very low) and the 40 px grid; no animation. */
+:is(#libro, #ajustes, .panel-j5).marco-casa::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background:
+    linear-gradient(118deg, transparent 22%, rgba(166, 218, 213, .07) 38%, rgba(1, 142, 161, .05) 50%, rgba(239, 165, 23, .05) 62%, transparent 78%),
+    linear-gradient(rgba(166, 218, 213, .025) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(166, 218, 213, .025) 1px, transparent 1px) 0 0 / 40px 40px;
+}
+/* The top edge catches the light: a hairline from sea-green through turquoise to amber */
+:is(#libro, #ajustes, .panel-j5).marco-casa::after {
+  content: ""; position: absolute; left: 24px; right: 24px; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--n-verdemar) 20%, var(--n-turquesa) 50%, var(--n-ambar) 80%, transparent); opacity: .55;
+}
+html.alto-contraste :is(#libro, #ajustes, .panel-j5).marco-casa::before { display: none; }
+
+/* ── Adornments: brass inner edge, four stepped corners, the fan with the emblem ── */
+.marco-casa > .mc-adornos { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; color: var(--mc-laton); }
+.marco-casa > .mc-adornos::before { content: ""; position: absolute; inset: 3px; border: 1px solid var(--mc-laton-suave); border-radius: 5px; }
+.mc-esquina { position: absolute; width: 24px; height: 24px; }
+.mc-esquina.a { top: 4px; left: 4px; }
+.mc-esquina.b { top: 4px; right: 4px; transform: scaleX(-1); }
+.mc-esquina.c { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.mc-esquina.d { bottom: 4px; right: 4px; transform: scale(-1); }
+.mc-abanico { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); width: 64px; height: 24px; }
+.mc-abanico .mc-abanico-fondo { fill: var(--n-fondo); }
+.mc-abanico .mc-emblema { color: var(--n-ambar); }
+/* a phone, or a window too narrow for the ornament: the panel is full screen and plain */
+html[data-aparato^="movil"] .marco-casa > .mc-adornos, html[data-aparato^="movil"] .marco-casa::after { display: none; }
+@media (max-width: 720px) { .marco-casa > .mc-adornos { display: none; } }
+
+/* ── Header: piece icon, title, then Esc + X on the same line at the right ── */
+:is(#libro, #ajustes, .panel-j5).marco-casa > .mc-cab {
+  flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+  height: 56px; min-height: 56px; margin: 0; padding: 0 8px 0 24px; min-width: 0; position: relative; border-bottom: 1px solid var(--n-linea);
+}
+/* the double rule under the header */
+:is(#libro, #ajustes, .panel-j5).marco-casa > .mc-cab::after { content: ""; position: absolute; left: 24px; right: 24px; bottom: -4px; height: 1px; background: color-mix(in srgb, var(--n-linea) 55%, transparent); pointer-events: none; }
+.marco-casa > .mc-cab .mc-icono { flex: none; display: inline-flex; color: var(--n-ambar); }
+:is(#libro, #ajustes, .panel-j5).marco-casa > .mc-cab h2 { margin: 0 !important; flex: 0 1 auto; min-width: 0; font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#libro, #ajustes, .panel-j5).marco-casa[data-pieza="libro"] > .mc-cab h2 { font-family: "Alegreya SC", Georgia, serif; font-weight: 500; font-size: 22px; letter-spacing: .02em; }
+.marco-casa > .mc-cab > :is(input, .estado, p):not(.cierre) { flex: 0 1 auto; min-width: 0; }
+/* the close control: «Esc» cap + X, 44 px tall; the word «Close» stays for screen readers only */
+:is(#libro, #ajustes, .panel-j5).marco-casa > .mc-cab button.cierre {
+  margin-left: auto; flex: none; min-height: 44px; min-width: 44px; padding: 0 8px !important; gap: 8px; justify-content: center;
+  background: transparent !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto2) !important; font-size: 13px;
+}
+:is(#libro, #ajustes, .panel-j5).marco-casa > .mc-cab button.cierre:hover { background: var(--n-elev) !important; border-color: var(--n-linea) !important; color: var(--n-texto) !important; }
+.marco-casa > .mc-cab button.cierre .icono { width: 20px; height: 20px; }
+.marco-casa > .mc-cab button.cierre .cierre-tecla { order: -1; min-width: 36px; height: 24px; display: inline-grid; place-items: center; opacity: .8; }
+.marco-casa > .mc-cab button.cierre .cierre-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Body: what is inside scrolls, never the box ── */
+.marco-casa > .cuerpo { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 24px 24px; scrollbar-width: thin; scrollbar-color: var(--n-linea) transparent; }

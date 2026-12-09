@@ -93,7 +93,7 @@ let t0 = performance.now();
 let step = 0;
 setInterval(() => {
   step++;
-  bots.forEach((b, i) => { b.think(); if ((step + i) % TICK_HZ === 0) clients[i].send(encodePing(Math.round(performance.now()) >>> 0)); }); // one ping per bot per second
+  bots.forEach((b, i) => { b.think(); if ((step + i) % TICK_HZ === 0) clients[i].send(encodePing(Math.round(performance.now()) >>> 0), true); }); // one ping per bot per second
 }, TICK_MS);
 
 process.on("SIGTERM", () => { emit(); process.exit(0); });

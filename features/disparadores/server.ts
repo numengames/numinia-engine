@@ -40,9 +40,10 @@ const entre = (v: unknown, min: number, max: number, def: number) => { const n =
 export function leerReceptor(r: unknown, idioma: string = IDIOMA_DISPARADORES): Receptor | string {
   const tx = (clave: string, vars?: Record<string, string | number>) => textoDisparadores(idioma, clave, vars);
   const o = (r ?? {}) as Record<string, unknown>;
-  const accion = String(o.accion ?? "");
-  if (!(ACCIONES as readonly string[]).includes(accion)) return tx("accion_mala", { accion: accion.slice(0, 24), lista: ACCIONES.join(", ") });
-  switch (accion as Accion) {
+  const dicha = String(o.accion ?? "");
+  if (!(ACCIONES as readonly string[]).includes(dicha)) return tx("accion_mala", { accion: dicha.slice(0, 24), lista: ACCIONES.join(", ") });
+  const accion = dicha as Accion;
+  switch (accion) {
     case "muestra": case "oculta": {
       const objeto = cortar(String(o.objeto ?? ""), 60);
       return objeto ? { accion, objeto } : tx("falta_objeto", { accion });

@@ -1,0 +1,10 @@
+/* «Saber hacer» (libro-saber.ts): only what is particular to this section; the frame is libro-secciones.css. */
+.lb-saber-vias { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.lb-saber-via { display: flex; align-items: center; gap: 12px; min-height: 28px; font: 15px/1.4 var(--lb-sans); color: var(--lb-tinta2); }
+.lb-saber-via .lb-ic { color: var(--lb-tinta3); flex: none; }
+.lb-saber-via q { font-style: italic; color: var(--lb-tinta); }
+.lb-saber-via strong { font-weight: 500; color: var(--lb-tinta); }
+.lb-saber-nokey { border-color: transparent; background: none; color: var(--lb-texto3); }
+.lb-saber-lead { max-width: 60ch; }
+.lb-saber-pag .lb-grupo { margin-top: 20px; }
+.lb-saber-pag .lb-grupo::after { background: var(--lb-papel-linea); }

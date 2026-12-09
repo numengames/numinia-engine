@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BOLSA_HUECOS, dar, equipar, nuevoInventario } from "../features/inventario/reglas.ts";
-import { FORMAS_EQUIPO, ICONO_TIPO, accionDe, colorDe, cuentaTexto, destinoDeSoltar, etiquetaHueco, lineaTipo, lineaValor, mover, nombreConCuenta, novedades, plano } from "../apps/plaza/bolsa-rejilla.ts";
+import { FILTROS, FORMAS_EQUIPO, ICONO_TIPO, accionDe, colorDe, cuentaFiltro, cuentaTexto, filtrar, filtroDe, rarezaDe, tituloFiltro, destinoDeSoltar, etiquetaHueco, lineaTipo, lineaValor, mover, nombreConCuenta, novedades, plano } from "../apps/plaza/bolsa-rejilla.ts";
 import type { Objeto } from "../apps/plaza/bolsa-rejilla.ts";
 import { pathsIcono } from "../apps/plaza/iconos.ts";
 
@@ -109,4 +109,29 @@ test("novedades: only a new slot or a stack that grew flashes, once; reopening t
   assert.deepEqual([...novedades(antes, [{ id: "o1", n: 1 }])], [], "nothing changed");
   assert.deepEqual([...novedades(antes, [{ id: "o1", n: 2 }, { id: "o2", n: 1 }])].sort(), ["o1", "o2"]);
   assert.deepEqual([...novedades(antes, [{ id: "o2", n: 1 }])], [], "a drop flashes nothing");
+});
+
+test("rarezaDe: the colour the server wrote picks a house rarity; without one, the type does", () => {
+  assert.deepEqual(["plateada", "verde", "azul", "dorada", "roja"].map((color) => rarezaDe({ tipo: "captura", color })), ["comun", "poco", "raro", "legendario", "coral"]);
+  assert.deepEqual((["arma", "reliquia", "token", "captura"] as const).map((tipo) => rarezaDe({ tipo, color: "" })), ["raro", "epico", "comun", "comun"]);
+});
+
+test("tabs: «todo» is the grid as it is; a kind brings its objects first and keeps the grid's length", () => {
+  const arma = obj({ id: "a", tipo: "arma" }), sem = obj({ id: "s", tipo: "token", clase: "semilla", color: "verde" }), rel = obj({ id: "r" });
+  const p = plano([carpa, arma, sem, rel]);
+  assert.deepEqual(FILTROS, ["todo", "equipo", "semillas", "pesca"]);
+  assert.deepEqual(filtrar(p.bolsa, "todo"), p.bolsa);
+  for (const f of FILTROS) assert.equal(filtrar(p.bolsa, f).length, BOLSA_HUECOS);
+  assert.deepEqual(filtrar(p.bolsa, "equipo").slice(0, 3).map((x) => x?.id ?? null), ["a", "r", null]);
+  assert.deepEqual(filtrar(p.bolsa, "semillas").slice(0, 2).map((x) => x?.id ?? null), ["s", null]);
+  assert.deepEqual(filtrar(p.bolsa, "pesca").slice(0, 2).map((x) => x?.id ?? null), ["o1", null]);
+  assert.deepEqual(FILTROS.map((f) => cuentaFiltro(p.bolsa, f)), [4, 2, 1, 1]);
+  assert.deepEqual([filtroDe(arma), filtroDe(rel), filtroDe(sem), filtroDe(carpa)], ["equipo", "equipo", "semillas", "pesca"]);
+  assert.ok(FILTROS.every((f) => tituloFiltro(f).length > 0));
+});
+
+test("tabs: the carried objects are in the equipment row, so no tab counts them", () => {
+  const llevada = obj({ id: "w", tipo: "arma", portado: true }), p = plano([llevada, carpa]);
+  assert.deepEqual(FILTROS.map((f) => cuentaFiltro(p.bolsa, f)), [1, 0, 0, 1]);
+  assert.equal(p.equipo[0]?.id, "w");
 });

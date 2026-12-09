@@ -43,3 +43,24 @@ and `test/ritmo.test.ts` (house speeds, touch stick). Frame sheets: `tools/vrma/
 
 ## Settings: «Walking and running» (`controles.ritmo`)
 One per-device choice, saved by the settings panel and applied live: `pasear` (stroll, ~1 m/s in the house world), `normal` (walk 2 m/s; the default: you run only by holding Shift, pushing the touch stick to its edge or clicking the gamepad stick), `trotar` (jog, half way to the run) and `correr` («Always run»: you run all the time and Shift, or the gamepad stick click, walks instead; `ritmoConTecla` in `packages/client/src/ritmo.ts`). The id and the four values are stable (they are what is stored). Its description and note give the house speeds; each world may set its own (`movimiento` in the world's data). `test/ritmo.test.ts` pins the values, the default, the Spanish names and the text limits.
+
+## Stairs: feet on the treads (MOV1)
+
+The simulation lifts a body onto a step when its 0.35 m footprint touches it, and lets it down when the footprint has left it (`groundHeight`), so on a stair
+the body is up to a footprint's width early going up and late going down. The page draws the avatar where its CENTRE stands (`punto` of `crearSueloTerreno`:
+the walkable mesh exactly under a point): the body is brought down by that difference, at most `CAIDA_MAX_M` (15 cm), at once, and rises through the step at
+`CAIDA_SUBE`; each sole is judged against the surface exactly under it, so the foot that reaches up goes onto the tread; and a foot the clip has planted
+(`metaPie`) is brought down onto a tread lower than the floor the clip was authored for (the trailing foot going up). Client only: the simulation is untouched.
+`test/escaleras-qa-range.test.ts` proves with the real simulation that the four staircases of the QA range are climbed and descended;
+`test/pies-escaleras.test.ts` measures the feet (`tools/medir-pies-cuestas.ts`, field `flota_gt3cm_pct`).
+
+### Running on stairs (MOV1B)
+
+A run's stride has a flight phase (both feet off the ground) that belongs to the clip; it is not closed here (that would take scaling the playback), so a run is
+judged in its SUPPORT phase: a frame where some foot is in stance (its ankle moves less than a quarter of the body's speed between the neighbouring frames;
+fields `apoyo_*`). The stance foot is brought down onto the tread (`PIE_BAJAR_MAX_M` 0.5 m, `PIE_BAJA_PIE` 500 /s) and, after the hip is lowered, `ajustarPies`
+looks at the pose as it really is and raises what is still under the surface, so no sole goes through a step edge. Measure with `--desfases 0,0.1,...,1.2`
+(start the run further back so the stride meets the stairs at different phases; the frames are pooled).
+
+A short-legged avatar (the Polybot) can reach the knee limit (`RODILLA_MAX_RAD`) before the lowered foot is back on the tread's edge (the ankle came 1.7 cm short on the
+35 cm stairs). `ajustarPies` measures how far the ankle really rose and adds the shortfall to the body lift (`aj.cuerpo`), so no sole goes deeper than 0.5 cm into a surface for any of the four avatars (`test/pies-escaleras.test.ts`, Polybot test).

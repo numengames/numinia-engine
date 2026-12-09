@@ -142,7 +142,7 @@ test(`joining a zone with ${OBJETOS_MAX} things: what it costs (limits.json obje
     for (let i = 0; i < OBJETOS_MAX; i++) api.state.set(`o${i.toString(36)}`, { modelo: BLOQUE, x: (i % 50) * 3 - 75, y: 0, z: Math.floor(i / 50) * 3 - 60, rx: 0, ry: (i * 7) % 360 - 180, rz: 0, sx: 1, sy: 1, sz: 1, nombre: i % 4 ? "" : `Bloque ${i}`, decorado: i % 4 !== 0, fijado: false, animar: true });
   });
   let bytes = 0, mensajes = 0, dentro: number[] = [];
-  const rt = new ServerRuntime([seed], { players: () => dentro, position: () => ({ x: 0, z: 0 }), send: (_e, b) => { bytes += b.length; mensajes++; }, tick: () => 0, log: () => {} });
+  const rt = new ServerRuntime([seed], { players: () => dentro, position: () => ({ x: 0, z: 0 }) as never, send: (_e, b) => { bytes += b.length; mensajes++; }, tick: () => 0, log: () => {} });
   dentro = [7]; bytes = 0; mensajes = 0;
   const t0 = performance.now();
   rt.join(7);

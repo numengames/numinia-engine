@@ -8,7 +8,7 @@
 // a pinned hole too: it stays where it is, only its picture changes.
 import { serverPart, transformarPuntos } from "../../packages/feature/src/index.ts";
 import type { Msg } from "../../packages/feature/src/index.ts";
-import { objetos, PASO, OBJETOS_MAX, SOLIDOS_TOPE, DESHACER_MAX, TRAZOS, TIPOS, EXTENSIONES, HUECO_MIN_M, HUECO_PX_MAX, ESCALA_MIN, encajar, colisionDe, motivoEnlace } from "./feature.ts";
+import { objetos, PASO, OBJETOS_MAX, SOLIDOS_TOPE, DESHACER_MAX, ENCARGO_TICKS, ENCARGO_DISTANCIA_M, ENCARGO_TOPE_MAX, TRAZOS, TIPOS, EXTENSIONES, HUECO_MIN_M, HUECO_PX_MAX, ESCALA_MIN, encajar, colisionDe, motivoEnlace } from "./feature.ts";
 import type { Tipo, Colision } from "./feature.ts";
 import { IDIOMA_OBJETOS, textoObjetos } from "./textos.ts";
 import biblioteca from "./biblioteca.json" with { type: "json" };
@@ -21,7 +21,9 @@ type Autor = { autor: string | null; nombre: string | null; cuando: string };
 type Item = { id: string; antes: Msg | null; autor?: Autor };
 /** M22: a step on the undo stack. M22c: `items` can hold more than one object — a group action (move several,
  * delete several) tagged with the same `lote` folds into ONE entry, so deshacer/rehacer treats it as one step. */
-type Cambio = { items: Item[]; tick: number; mover?: boolean; lote?: string };
+type Cambio = { items: Item[]; tick: number; mover?: boolean; lote?: string; via?: string };
+/** IA4: an inhabitant AI acting on a person's request (intent `encargo`): whose request, until when, and the most it may place for that person today. */
+type Encargo = { por: number; hasta: number; tope: number };
 /** U12: what a hole shows when it is empty (its card), kept when it became a hole. */
 type Cartel = { modelo: string; ext: string; sx: number; sy: number; sz: number; nombre: string; decorado: boolean };
 const esHueco = (o: Msg | undefined | null) => Number(o?.huecoAncho) > 0 && Number(o?.huecoAlto) > 0;
@@ -81,7 +83,20 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     api.state.set(id, o);
     api.store.set(`s:${id}`, q(Number(o.y) - sueloAhora().altura(Number(o.x), Number(o.z)), PASO.pos));
   };
-  const quien = (from: number) => api.who(from)?.id ?? `e${from}`;
+  // IA4 (build by talking): while an inhabitant AI holds an `encargo`, everything it does is checked with the PERSON's permission (and its own),
+  // signed by the person and put on the person's undo stack (the AI's own identity only goes in `via`, so the AI can undo what it placed
+  // for them and nothing else). Fail closed: an encargo that ran out refuses, it never falls back to the AI acting on its own.
+  const encargos = new Map<number, Encargo>();
+  const escalonDe = new Map<number, number>(); // AI entity → its habitante@1 escalón (roles' event «ia»; an outside agent has none)
+  const efectivo = (from: number) => encargos.get(from)?.por ?? from;
+  const quien = (from: number) => api.who(efectivo(from))?.id ?? `e${efectivo(from)}`;
+  const viaDe = (from: number): string | undefined => (encargos.has(from) ? api.who(from)?.id ?? `e${from}` : undefined);
+  const dia = () => new Date().toISOString().slice(0, 10);
+  const cupoUsado = (persona: string): number => { const c = api.store.get(`e:${persona}`) as { dia: string; n: number } | undefined; return c && c.dia === dia() ? c.n : 0; };
+  const personaValida = (ia: number, por: number): boolean => {
+    const w = api.who(por), a = api.position(ia), b = api.position(por);
+    return !!w && !w.id.startsWith("ia-") && !!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) <= ENCARGO_DISTANCIA_M;
+  };
   const rechazar = (from: number, motivo: string) => { api.emit("rechazado", { motivo }, { to: from }); return false; };
   // T1: besides telling the author (`hecho`, to its page), say who did what to the server's own listeners (`hizo`, scope «server»:
   // features/misiones counts a builder's steps with it). `mueve`/`gira`/`escala` say what a `mover` really changed, `oculto` what an `ajustar` left.
@@ -89,7 +104,20 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     api.emit("hecho", { id, accion }, { to: from });
     api.emit("hizo", { quien: from, id, accion, mueve: extra.mueve === true, gira: extra.gira === true, escala: extra.escala === true, oculto: extra.oculto === true }, "server");
   };
-  const puede = (from: number) => api.puede(from, "construir") || rechazar(from, tx("cerrado"));
+  const puede = (from: number) => {
+    const e = encargos.get(from);
+    if (!e) return api.puede(from, "construir") || rechazar(from, tx("cerrado"));
+    if (api.tick() > e.hasta) return rechazar(from, tx("encargo_caducado"));
+    if (!personaValida(from, e.por)) { encargos.delete(from); return rechazar(from, tx("persona_ausente")); }
+    if (!api.puede(from, "construir")) return rechazar(from, tx("cerrado"));
+    return api.puede(e.por, "construir") || rechazar(from, tx("persona_no_puede"));
+  };
+  /** IA4: a thing added for a person counts against that person's daily cap (checked before, counted after). */
+  const cupoLibre = (from: number): boolean => {
+    const e = encargos.get(from);
+    return !e || cupoUsado(quien(from)) < e.tope || rechazar(from, tx("tope_dia", { max: e.tope }));
+  };
+  const cupoGastado = (from: number) => { const e = encargos.get(from); if (e) api.store.set(`e:${quien(from)}`, { dia: dia(), n: cupoUsado(quien(from)) + 1 }); };
   const objeto = (from: number, id: unknown) => {
     const o = api.state.get(String(id));
     if (!o) rechazar(from, tx("no_hay_objeto", { id: String(id) }));
@@ -109,13 +137,13 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     }
     // a drag sends many moves: within a second they are one change (undo goes back to before the drag)
     if (opts.mover && !opts.lote && ultimo?.mover && !ultimo.lote && ultimo.items.length === 1 && ultimo.items[0].id === item.id && ahora - ultimo.tick <= TICK_HZ) { ultimo.tick = ahora; return; }
-    pila.push({ items: [item], tick: ahora, mover: opts.mover, lote: opts.lote });
+    pila.push({ items: [item], tick: ahora, mover: opts.mover, lote: opts.lote, via: viaDe(from) });
     if (pila.length > DESHACER_MAX) pila.shift();
     pilas.set(quien(from), pila);
   };
   const autorDe = (id: string) => api.store.get(`a:${id}`) as Autor | undefined;
   const firmar = (from: number, id: string) => {
-    const w = api.who(from);
+    const w = api.who(efectivo(from));
     api.store.set(`a:${id}`, { autor: w?.id ?? null, nombre: w?.nombre ?? null, cuando: new Date().toISOString() } satisfies Autor);
   };
   const nuevoId = () => {
@@ -140,7 +168,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
    * holds at most TRAZOS.porConstructor live strokes (counted by who signed them, so deleting or undoing one gives the place back), and the whole world
    * at most TRAZOS.triangulosMundo. A stroke whose file is gone counts as a full one. `modelo` is the sha256 of the .trazo being placed or copied. */
   const trazoCabe = (from: number, puntos: number) => {
-    const mio = api.who(from)?.id ?? null;
+    const mio = api.who(efectivo(from))?.id ?? null;
     let suyos = 0, triangulos = puntos * TRAZOS.triangulosPorPunto;
     for (const k of api.state.keys()) {
       const o = api.state.get(k);
@@ -232,11 +260,30 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     }
     guardarOcultos();
   };
-  api.listen("roles", "ia", (m) => { sustituir(Number(m.quien), String(m.cuerpoObjeto ?? "")); });
-  api.onLeave((entity) => devolver(entity));
+  api.listen("roles", "ia", (m) => { escalonDe.set(Number(m.quien), typeof m.escalon === "number" ? m.escalon : -1); sustituir(Number(m.quien), String(m.cuerpoObjeto ?? "")); });
+  api.onLeave((entity) => { devolver(entity); escalonDe.delete(entity); encargos.delete(entity); for (const e of encargos.values()) if (e.por === entity) e.hasta = -1; }); // the person left: their request is over (it stays closed, never falls back to the AI alone)
+
+  // IA4: start (por ≥ 0) or end (por = -1) an inhabitant AI's request to build for a person. Every refusal leaves the AI with NO encargo (fail
+  // closed). The AI must be an inhabitant that builds (escalón 4, said by roles' event «ia»; an outside agent or a person never is), both it and
+  // the person must be allowed to build, the person must be a connected person with an identity within ENCARGO_DISTANCIA_M, and their daily cap not spent.
+  api.on("encargo", (from, m) => {
+    encargos.delete(from);
+    const por = Number(m.por);
+    if (por < 0) return void api.emit("hecho", { id: "", accion: "encargo" }, { to: from });
+    if ((escalonDe.get(from) ?? -1) < 4) return void rechazar(from, tx("encargo_no_habitante"));
+    const tope = Math.min(ENCARGO_TOPE_MAX, Math.max(0, Math.floor(Number(m.tope))));
+    if (tope < 1 || por === from) return void rechazar(from, tx("encargo_no_habitante"));
+    if (!personaValida(from, por)) return void rechazar(from, tx("persona_ausente"));
+    if (!api.puede(from, "construir")) return void rechazar(from, tx("cerrado"));
+    if (!api.puede(por, "construir")) return void rechazar(from, tx("persona_no_puede"));
+    const persona = api.who(por)!.id;
+    if (cupoUsado(persona) >= tope) return void rechazar(from, tx("tope_dia", { max: tope }));
+    encargos.set(from, { por, hasta: api.tick() + ENCARGO_TICKS, tope });
+    api.emit("hecho", { id: "", accion: "encargo" }, { to: from });
+  });
 
   api.on("colocar", (from, m) => {
-    if (!puede(from) || !caben(from)) return;
+    if (!puede(from) || !caben(from) || !cupoLibre(from)) return;
     const modelo = String(m.modelo), nombre = String(m.nombre).trim(), decorado = m.decorado === true;
     const tipo = (TIPOS as readonly string[]).includes(String(m.tipo)) ? String(m.tipo) as Tipo : "modelo", ext = String(m.ext || "glb").toLowerCase();
     if (!EXTENSIONES[tipo].includes(ext)) return void rechazar(from, tx("extension", { tipo, lista: EXTENSIONES[tipo].map((e) => `.${e}`).join(", "), ext }));
@@ -251,6 +298,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     });
     firmar(from, id);
     apuntar(from, { id, antes: null });
+    cupoGastado(from);
     hecho(from, id, "colocar");
   });
 
@@ -302,7 +350,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
   });
 
   api.on("duplicar", (from, m) => {
-    if (!puede(from) || !caben(from)) return;
+    if (!puede(from) || !caben(from) || !cupoLibre(from)) return;
     const o = objeto(from, m.id);
     if (!o) return;
     if (o.tipo === "trazo" && !trazoCabe(from, api.trazoPuntos(String(o.modelo)) ?? TRAZOS.puntosMax)) return;
@@ -312,6 +360,7 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
     guardar(id, conCaja(id, { ...o, x: q(Math.min(2000, Number(o.x) + 1), PASO.pos), fijado: false }));
     firmar(from, id);
     apuntar(from, { id, antes: null });
+    cupoGastado(from);
     hecho(from, id, "duplicar");
     if (o.solido === true) avisarSolidos(from);
   });
@@ -511,15 +560,18 @@ export const crearObjetos = (modelos: Modelo[] = biblioteca.modelos, sembrar: re
   const fijadoImpide = (ahora: Msg | undefined, destino: Msg | null) => !!ahora?.fijado && (destino === null || (esHueco(ahora) && esHueco(destino) ? SITIO : DONDE_CAMPOS).some((k) => ahora[k] !== destino[k]));
   const volver = (from: number, de: Map<string, Cambio[]>, a: Map<string, Cambio[]>, accion: "deshacer" | "rehacer") => {
     if (!puede(from)) return;
-    const k = quien(from), pila = de.get(k), c = pila?.pop();
-    if (!c) return void rechazar(from, tx(accion === "deshacer" ? "nada_tuyo_deshacer" : "nada_tuyo_rehacer"));
+    const k = quien(from), pila = de.get(k), via = viaDe(from);
+    // IA4: an AI acting for a person only takes back what IT placed for them, never the person's own work
+    if (via !== undefined && pila && pila.length > 0 && pila[pila.length - 1].via !== via) return void rechazar(from, tx("nada_del_encargo"));
+    const c = pila?.pop();
+    if (!c) return void rechazar(from, tx(via !== undefined ? "nada_del_encargo" : accion === "deshacer" ? "nada_tuyo_deshacer" : "nada_tuyo_rehacer"));
     const ahoras = c.items.map((it) => api.state.get(it.id));
     for (let i = 0; i < c.items.length; i++) {
       if (fijadoImpide(ahoras[i], c.items[i].antes)) { pila!.push(c); return void rechazar(from, tx(accion === "deshacer" ? "fijado_deshacer" : "fijado_rehacer")); }
     }
     const otra = a.get(k) ?? [];
     // M22c: whole group goes back on the other stack as ONE entry too, so redo/undo keeps moving them together
-    otra.push({ items: c.items.map((it, i) => ({ id: it.id, antes: ahoras[i] ?? null, autor: ahoras[i] ? autorDe(it.id) : undefined })), tick: api.tick(), lote: c.lote });
+    otra.push({ items: c.items.map((it, i) => ({ id: it.id, antes: ahoras[i] ?? null, autor: ahoras[i] ? autorDe(it.id) : undefined })), tick: api.tick(), lote: c.lote, via: c.via });
     if (otra.length > DESHACER_MAX) otra.shift();
     a.set(k, otra);
     for (const it of c.items) {

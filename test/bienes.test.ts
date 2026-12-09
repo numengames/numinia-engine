@@ -83,7 +83,7 @@ test("the page's check (WebCrypto) agrees with the server's (node:crypto) on goo
 test("format: a quest's «objeto» reward (descripcion, modelo, licencia optional), mistakes said where; ids unique; insignias still work", () => {
   const base = { formato: "mision@1", id: "cofre", titulo: "El cofre", descripcion: "Ábrelo.", pasos: [{ id: "abre", tipo: "usa", texto: "Abre el cofre", cosa: "cofre" }] };
   const ok = leerMision({ ...base, recompensas: [BRUJULA, { tipo: "insignia", id: "sello", nombre: "Sello" }, { tipo: "objeto", id: "llave", nombre: "Llave" }] });
-  assert.ok(ok.ok, JSON.stringify(ok.issues));
+  assert.ok(ok.ok, ok.ok ? "" : JSON.stringify(ok.issues));
   assert.deepEqual(ok.value.recompensas[0], BRUJULA);
   assert.deepEqual(ok.value.recompensas[2], { tipo: "objeto", id: "llave", nombre: "Llave", descripcion: "", modelo: "", licencia: "" });
   const mal = (r: unknown) => { const m = leerMision({ ...base, recompensas: [r] }); assert.ok(!m.ok, JSON.stringify(r)); return m.issues.map((i) => `${i.path}: ${i.message}`).join(" | "); };
@@ -112,7 +112,7 @@ function mundo(o: { storage?: FileStorage; secreto?: string | null; confianza?: 
   const logs: string[] = [];
   const recibos = secreto ? crearRecibos(secreto, "mundo.test") ?? undefined : undefined;
   const confianza = () => (o.confianza === undefined ? [] : [{ fichero: "bienes/confianza.json", texto: o.confianza }]);
-  const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, features: [...crearMisiones({ aventura: aventura() }), crearBienes({ confianza })], log: (l) => logs.push(l), identitySign: signer("guest-tokens-secret-xx"), sign: signer(secreto ?? undefined), recibos, storage: o.storage,
+  const inst = new Instance({ seed: 1, capacity: 16, k: 50, snapshotEvery: 2, features: [...crearMisiones({ aventura: aventura() }), crearBienes({ confianza })], log: (l) => logs.push(l), identitySign: signer("guest-tokens-secret-xx"), sign: signer(secreto ?? undefined), recibos: recibos as never, storage: o.storage,
     activo: (sha) => (o.modelos ?? [MODELO]).includes(sha) });
   const paginas: { t: ReturnType<Instance["join"]> }[] = [];
   let n = 0;

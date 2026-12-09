@@ -9,6 +9,7 @@ import { fx, FX_ONE, hex } from "../packages/core/src/index.ts";
 import { buildBvh, rayBvh, bvhFingerprint, quantizeTriangles, BVH_LEAF, NODE_STRIDE, TRI_STRIDE } from "../packages/sim/src/bvh.ts";
 import { createSim, spawnAvatar, step, setMesh, groundHeight, STEP_UP } from "../packages/sim/src/index.ts";
 import { terrainTriangles } from "./bvh-malla.ts";
+import { findChrome } from "../tools/e2e-chrome.mjs";
 
 const U = 64; // 1/64 m units per metre
 /** A horizontal square (two triangles) at height `y` metres from -s..s, wound so the normal points up. */
@@ -134,7 +135,7 @@ test("sim: a mesh is ground — standing, falling onto it, a step up counts, a l
 });
 
 const PW = new URL("../node_modules/playwright-core", import.meta.url).pathname;
-const CHROME = process.env.CHROME ?? "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = process.env.CHROME ?? findChrome() ?? ""; // no browser installed → the test skips (CI)
 const browserHere = existsSync(PW) && existsSync(CHROME);
 
 test("bvh: the browser builds the same tree (same fingerprint) and the same ray hit as Node", { skip: !browserHere && "no chromium here (CI): e2e runs it" }, async () => {

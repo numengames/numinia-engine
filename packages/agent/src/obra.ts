@@ -80,6 +80,12 @@ export class Obra {
     return this.enviar(accion, "mover", { id: String(e.id), x, y, z, rx: Number(v.rx), ry: giro, rz: Number(v.rz), ...s });
   }
 
+  /** IA4: ask the world to check what this body does next with `por`'s permission (and sign and undo it as them), up to `tope` things for that person today.
+   * ok = the person may build, is near, and has cap left; else `motivo` is the world's own words (said to the person as they are). */
+  encargo(por: number, tope: number): Promise<Resultado> { return this.enviar("encargo", "encargo", { por, tope }); }
+  /** IA4: end the request (always, when the turn is over): the body goes back to acting only as itself. */
+  cerrarEncargo(): Promise<Resultado> { return this.enviar("encargo", "encargo", { por: -1, tope: 0 }); }
+
   private existe(id: unknown): boolean { return this.c.s.features.stateOf("objetos").has(String(id)); }
 
   /** Send one objetos intent as the body and wait for the world's «hecho» or «rechazado». */

@@ -7,6 +7,7 @@
 // layers are used, never a world without terms. Copies the ficha.json reader; transforms it to return layers.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { encontrado, explicarJson, quisisteDecir } from "../../core/src/index.ts";
 import { AVENTURA_FICHERO_MAX } from "./aventura.ts";
 
 export const CONDICIONES = "condiciones@1";
@@ -51,31 +52,31 @@ const MAX_PUNTOS = 20, MAX_TEXTO = 8000;
 export function validarCondiciones(o: unknown): { ok: true; value: Condiciones } | { ok: false; issues: string[] } {
   const issues: string[] = [];
   const r = o as { formato?: unknown; capas?: unknown; puerta?: unknown } | null;
-  if (!r || typeof r !== "object" || r.formato !== CONDICIONES) return { ok: false, issues: [`formato: debe ser ${CONDICIONES}`] };
-  if (!Array.isArray(r.capas) || r.capas.length < 1 || r.capas.length > CAPAS.length) return { ok: false, issues: [`capas: de 1 a ${CAPAS.length}`] };
-  if (r.puerta !== undefined && typeof r.puerta !== "boolean") issues.push("puerta: verdadero o falso (o quita la clave: el servidor decide)");
+  if (!r || typeof r !== "object" || r.formato !== CONDICIONES) return { ok: false, issues: [`formato: debe ser ${CONDICIONES}${encontrado(r?.formato)}`] };
+  if (!Array.isArray(r.capas) || r.capas.length < 1 || r.capas.length > CAPAS.length) return { ok: false, issues: [`capas: de 1 a ${CAPAS.length}${encontrado(r.capas)}`] };
+  if (r.puerta !== undefined && typeof r.puerta !== "boolean") issues.push(`puerta: verdadero o falso (o quita la clave: el servidor decide)${encontrado(r.puerta)}`);
   const capas: Capa[] = [];
   r.capas.forEach((c: Record<string, unknown>, i: number) => {
     const p = `capas[${i}]`;
     const idx = CAPAS.indexOf(c?.capa as CapaId);
-    if (idx < 0) issues.push(`${p}.capa: una de ${CAPAS.join(", ")}`);
+    if (idx < 0) issues.push(`${p}.capa: una de ${CAPAS.join(", ")}${encontrado(c?.capa)}${quisisteDecir(c?.capa, CAPAS)}`);
     else if (idx !== i) issues.push(`${p}.capa: el orden es ${CAPAS.join(" → ")}`);
-    if (typeof c?.version !== "string" || !c.version || c.version.length > 40) issues.push(`${p}.version: texto de 1 a 40 caracteres`);
+    if (typeof c?.version !== "string" || !c.version || c.version.length > 40) issues.push(`${p}.version: texto de 1 a 40 caracteres${encontrado(c?.version)}`);
     if (c?.nombre !== undefined && (typeof c.nombre !== "string" || !c.nombre.trim() || c.nombre.length > 60)) issues.push(`${p}.nombre: texto de 1 a 60 caracteres (o quita la clave)`);
     if (c?.versionWeb !== undefined && (typeof c.versionWeb !== "string" || !c.versionWeb.trim() || c.versionWeb.length > VERSION_WEB_MAX)) issues.push(`${p}.versionWeb: la versión de las condiciones de numinia.com que este texto reproduce, de 1 a ${VERSION_WEB_MAX} caracteres (o quita la clave)`);
     const ps = c?.puntos;
-    if (!Array.isArray(ps) || ps.length < 1 || ps.length > MAX_PUNTOS) { issues.push(`${p}.puntos: de 1 a ${MAX_PUNTOS}`); return; }
+    if (!Array.isArray(ps) || ps.length < 1 || ps.length > MAX_PUNTOS) { issues.push(`${p}.puntos: de 1 a ${MAX_PUNTOS}${encontrado(ps)}`); return; }
     const vistos = new Set<string>();
     const puntos: Punto[] = [];
     ps.forEach((x: Record<string, unknown>, j: number) => {
       const q = `${p}.puntos[${j}]`;
-      if (typeof x?.id !== "string" || !ID.test(x.id)) issues.push(`${q}.id: minúsculas, números y guiones`);
+      if (typeof x?.id !== "string" || !ID.test(x.id)) issues.push(`${q}.id: minúsculas, números y guiones${encontrado(x?.id)}`);
       else if (vistos.has(x.id)) issues.push(`${q}.id: repetido`);
       else vistos.add(x.id);
       if (typeof x?.titulo !== "string" || !x.titulo || x.titulo.length > 120) issues.push(`${q}.titulo: de 1 a 120 caracteres`);
       if (typeof x?.texto !== "string" || !x.texto || x.texto.length > MAX_TEXTO) issues.push(`${q}.texto: de 1 a ${MAX_TEXTO} caracteres`);
-      if (typeof x?.obligatorio !== "boolean") issues.push(`${q}.obligatorio: verdadero o falso`);
-      if (x?.tipo !== undefined && !TIPOS.includes(x.tipo as TipoPunto)) issues.push(`${q}.tipo: "norma" (por defecto) o "datos"`);
+      if (typeof x?.obligatorio !== "boolean") issues.push(`${q}.obligatorio: verdadero o falso${encontrado(x?.obligatorio)}`);
+      if (x?.tipo !== undefined && !TIPOS.includes(x.tipo as TipoPunto)) issues.push(`${q}.tipo: "norma" (por defecto) o "datos"${encontrado(x.tipo)}${quisisteDecir(x.tipo, TIPOS)}`);
       const tipo: TipoPunto = x?.tipo === "datos" ? "datos" : "norma";
       // EDPB 05/2020 §39 / GDPR 7.4: entering cannot depend on a data permission. The fix is one of the two edits named here.
       if (tipo === "datos" && x?.obligatorio === true) issues.push(`${q}.obligatorio: un punto de datos nunca puede ser obligatorio (rechazarlo no puede cerrar la puerta). Pon "obligatorio": false; o, si es una norma del servicio y no un permiso sobre datos, pon "tipo": "norma"`);
@@ -99,7 +100,7 @@ export function leerCondiciones(dir: string | null): { condiciones: Condiciones;
     texto = readFileSync(p, "utf8");
   } catch { return { ...casa, problemas: [] }; } // no file: the house example
   let o: unknown;
-  try { o = JSON.parse(texto); } catch (e) { return { ...casa, problemas: [`${CONDICIONES_FICHERO}: JSON roto (${(e as Error).message})`] }; }
+  try { o = JSON.parse(texto); } catch (e) { return { ...casa, problemas: [`${CONDICIONES_FICHERO}: JSON roto (${explicarJson(texto, e)})`] }; }
   const r = validarCondiciones(o);
   return r.ok ? { condiciones: r.value, deFichero: true, problemas: [] } : { ...casa, problemas: r.issues.map((i) => `${CONDICIONES_FICHERO}: ${i}`) };
 }

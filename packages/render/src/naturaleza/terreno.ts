@@ -50,6 +50,7 @@ import type { Sitio } from "./residuos.ts";
 import { construirFlora } from "./flora.ts"; // R6.5
 import { crearTrozos, gruesoEn, alturaGruesaEn, RELEVO } from "./trozos.ts"; // E02
 import type { OpcionesTrozos, EstadisticasTrozos } from "./trozos.ts";
+import type { NodoF, NodoV2, NodoV3, LambertEmisivo } from "../nodos-tipos.ts";
 const TAMANO = 200, PLAZA = 12, AGUA = NIVEL_AGUA;
 
 /** Grid cells per side by device tier (A desktop · B Quest · C mid phone · D old phone). Triangles = 2·n² + skirt (8·n). */
@@ -258,9 +259,9 @@ export function ruidoValor(x: number, y: number): number {
   const a = hashIQ(ix, iy), b = hashIQ(ix + 1, iy), c = hashIQ(ix, iy + 1), d = hashIQ(ix + 1, iy + 1);
   return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
 }
-type N = ReturnType<typeof float>;
-type V2 = ReturnType<typeof vec2>;
-type V3 = ReturnType<typeof vec3>;
+type N = NodoF;
+type V2 = NodoV2;
+type V3 = NodoV3;
 const hashT = (p: V2): N => { const q = fract(p.mul(0.3183099).add(vec2(0.71, 0.113))).mul(50) as unknown as V2; return fract(q.x.mul(q.y).mul(q.x.add(q.y))) as unknown as N; };
 /** TSL twin of `ruidoValor` (IQ value noise, 0…1). */
 export const ruidoValorNodo = Fn(([p]: [V2]) => {
@@ -483,7 +484,7 @@ function mascaraSuelo(x: number, z: number, h: number, mitad: number, borde: num
  * border fade and water line as `mascaraSuelo`, then interpolated (one varying).
  */
 function materialSuelo(q: { semilla: number; nivel: Nivel; nRejilla: number; mitad: number; borde: number; radioDetalle?: number }): THREE.MeshLambertNodeMaterial {
-  const mat = new THREE.MeshLambertNodeMaterial();
+  const mat = new THREE.MeshLambertNodeMaterial() as LambertEmisivo;
   mat.name = "terreno-naturaleza";
   const pl = positionLocal as unknown as V3;
   const enRejilla = select(vertexIndex.lessThan(uint(q.nRejilla)), float(1), float(0)) as unknown as N;

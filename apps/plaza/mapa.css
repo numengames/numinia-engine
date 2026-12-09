@@ -1,11 +1,50 @@
 /* J5: the minimap (corner), the big map and the player sheet (apps/plaza/mapa.ts, ficha.ts, paneles.ts) */
-#minimapa { position: fixed; right: 10px; bottom: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#minimapa { position: fixed; right: 10px; bottom: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 10px; box-sizing: border-box;
+  --mc-laton: rgba(239, 165, 23, .55); --mc-laton-suave: rgba(239, 165, 23, .22); }
 #minimapa[hidden] { display: none; }
-#minimapa canvas { width: min(150px, 30vmin); height: min(150px, 30vmin); border-radius: 50%; cursor: pointer; box-shadow: 0 1px 6px rgba(20, 24, 30, .35); }
+#minimapa canvas { width: min(150px, 30vmin); height: min(150px, 30vmin); border-radius: 50%; cursor: pointer; }
 #minimapa .botones { display: flex; justify-content: flex-end; gap: 4px; }
-#minimapa button, .panel-j5 button { padding: 5px 8px; border: 0; border-radius: 6px; background: rgba(20, 24, 30, .78); color: #eef2f6; font: inherit; font-weight: 600; min-width: 28px; }
-#minimapa button[aria-pressed="true"] { background: #ffd27a; color: #23303b; }
-#minimapa button:focus-visible, .panel-j5 button:focus-visible, .panel-j5 canvas:focus-visible { outline: 3px solid #ffd27a; outline-offset: 1px; }
+.panel-j5 button { padding: 5px 8px; border: 0; border-radius: 6px; background: rgba(20, 24, 30, .78); color: #eef2f6; font: inherit; font-weight: 600; min-width: 28px; }
+.panel-j5 button:focus-visible, .panel-j5 canvas:focus-visible { outline: 3px solid #ffd27a; outline-offset: 1px; }
+
+/* ---- the minimap in the house frame (07-12): glass from tema.css / the density table, brass hairline and stepped corners from
+   marco-casa (the `.mc-adornos` span mapa.ts adds), the picture as a disc with a brass ring, and three 44 px Phosphor buttons in a column
+   beside it (open the map · north up · filter) in the house states: rest, hover, pressed, focus (turquoise ring), off. Only colour and
+   transform change, in ≤ 120 ms; nothing here runs per frame. ---- */
+#minimapa .caja { position: relative; display: flex; align-items: center; gap: 8px; }
+#minimapa .mm-botonera { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+#minimapa > .mc-adornos { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; color: var(--mc-laton); }
+#minimapa > .mc-adornos::before { content: ""; position: absolute; inset: 3px; border: 1px solid var(--mc-laton-suave); border-radius: 5px; }
+#minimapa .mc-esquina { width: 16px; height: 16px; }
+html body #minimapa canvas { border: 1px solid var(--mc-laton); outline: 1px solid var(--mc-laton-suave); outline-offset: 3px; box-shadow: none !important; }
+html body #minimapa #minimapa-abrir:hover canvas { border-color: var(--n-turquesa); outline: 1px solid var(--mc-laton-suave); outline-offset: 3px; }
+html body #minimapa #minimapa-libro, html body #minimapa #minimapa-norte, html body #minimapa #minimapa-filtro {
+  position: static; left: auto; top: auto; bottom: auto; transform: none; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-width: 44px !important; min-height: 44px !important;
+  padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; box-shadow: none;
+  border-radius: var(--n-r-control, 6px) !important; border: 1px solid var(--mc-laton-suave) !important; background: rgba(41, 36, 32, .72) !important; color: var(--n-texto2) !important;
+  transition: transform .12s ease-out, color .12s ease-out;
+}
+html body #minimapa #minimapa-libro:hover, html body #minimapa #minimapa-norte:hover, html body #minimapa #minimapa-filtro:hover {
+  background: rgba(41, 36, 32, .72) !important; color: var(--n-texto) !important; border-color: var(--n-turquesa) !important;
+}
+html body #minimapa #minimapa-libro:active, html body #minimapa #minimapa-norte:active, html body #minimapa #minimapa-filtro:active { transform: scale(.96); }
+html body #minimapa #minimapa-libro:focus-visible, html body #minimapa #minimapa-norte:focus-visible, html body #minimapa #minimapa-filtro:focus-visible { outline: 2px solid var(--n-turquesa) !important; outline-offset: 2px; }
+html body #minimapa #minimapa-libro[aria-expanded="true"] { background: var(--n-accion, #017C8D) !important; color: var(--n-accion-tinta, #fff) !important; border-color: var(--n-turquesa) !important; }
+html body #minimapa .mm-botonera button:disabled { opacity: .45; cursor: not-allowed; }
+#minimapa #minimapa-norte .icono { transform: rotate(calc(var(--norte, 0deg) - 45deg)); } /* the needle of the Phosphor compass points up-right: turn it to where north is */
+html[data-sin-cristal] body #minimapa .mm-botonera button { background: var(--n-elev, #292420) !important; }
+html.alto-contraste body #minimapa .mm-botonera button { background: #000 !important; color: #fff !important; border-color: #fff !important; }
+html.alto-contraste body #minimapa > .mc-adornos { display: none; }
+html.alto-contraste body #minimapa canvas { border-color: #fff; outline-color: #fff; }
+@media (prefers-reduced-motion: reduce) { html body #minimapa .mm-botonera button { transition: none; } }
+@media (max-width: 720px) { #minimapa > .mc-adornos { display: none; } }
+html[data-aparato^="movil"] #minimapa > .mc-adornos, html[data-aparato^="movil"] body #minimapa :is(#minimapa-libro, #minimapa-filtro) { display: none !important; } /* the folded phone minimap is one touch target (movil.css): no frame, no open/filter buttons (the big map is reached by touching it) */
+/* ...and only the north stays on it: a small amber disc with a bold N riding the rim where north is (the owner could not find north on a phone) */
+html[data-aparato^="movil"] body #minimapa .mm-botonera { display: contents; }
+html[data-aparato^="movil"] body #minimapa #minimapa-norte { position: absolute; left: 0; top: 0; width: 20px; height: 20px; min-width: 0 !important; min-height: 0 !important; border-radius: 50% !important; border: 1.5px solid var(--n-fondo) !important;
+  background: var(--n-ambar) !important; color: var(--n-fondo) !important; transform: translate(var(--norte-x, 0px), var(--norte-y, 0px)) translate(-50%, -50%); }
+html[data-aparato^="movil"] body #minimapa #minimapa-norte .icono { display: none; }
+html[data-aparato^="movil"] body #minimapa #minimapa-norte::after { content: "N"; font: 800 11px/1 "Geist Mono", ui-monospace, monospace; pointer-events: none; }
 
 .panel-j5 { width: min(96vw, 1000px); max-height: 92vh; padding: 0; border: 0; border-radius: 10px; background: rgba(20, 24, 30, .94); color: #eef2f6; font: 13px/1.45 system-ui, sans-serif; }
 .panel-j5[open] { display: flex; flex-direction: column; }

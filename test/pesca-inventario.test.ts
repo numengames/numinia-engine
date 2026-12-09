@@ -25,7 +25,7 @@ import tabla from "../features/pesca/peces.json" with { type: "json" };
 import { notaDePescado } from "../apps/plaza/pesca.ts";
 import { detalleDeCaptura, RAREZA_DE_COLOR } from "../apps/plaza/inventario.ts";
 
-const PECES = (tabla as { peces: Pez[] }).peces;
+const PECES = (tabla as unknown as { peces: Pez[] }).peces;
 const SITIO = { id: "estanque", nombre: "Estanque", x: 10, z: 0, y: 0, radio: 3 };
 const sign = signer("una-clave-de-prueba-larga");
 const keeper = (): GuestKeeper => { let t: string | null = null; return { load: () => t, save: (x: string) => { t = x; } }; };

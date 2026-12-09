@@ -7,8 +7,8 @@
 //   1) B passes the door and opens its microphone; A is still behind the rules bubble: B's voice must reach nobody who has not passed?
 //      (it reaches A's page — the gate holds the SPEAKER, not the listener — and A's own voice must not leave).
 //   2) A enters the headset FROM the bubble, accepts the norms with the controller (ray + trigger), and then:
-//        · the microphone is asked at once: entering the headset with the bubble answered opens it (a headset has no keyboard and a permission
-//          prompt cannot be shown inside it) — A's frames reach B;
+//        · entering the headset does NOT open the microphone by itself (keymap v1, privacy): the wrist menu's «Micrófono» row does, and
+//          then A's frames reach B;
 //        · B's frames play in A's page (A hears B) and the voice sits where B stands.
 //   3) the distance is the head's: A walks in the room (IWER moves the head inside the rig; the sim does not see it) and the voice of B is
 //      attenuated from the HEAD (the listener follows the headset), the panner of B stays at B's body.
@@ -19,11 +19,12 @@ import { existsSync, readFileSync, mkdtempSync, mkdirSync, cpSync, rmSync, globS
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { resolveChrome } from "../e2e-chrome.mjs";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 const PW = process.env.PW_CORE ?? join(REPO, "node_modules/playwright-core");
 const CACHE = "/var/home/uruk/arkhitektonian-lab/.cache/ms-playwright";
-const CHROME = process.env.CHROME ?? globSync(`${CACHE}/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`).sort().at(-1) ?? "";
+const CHROME = resolveChrome();
 const SP = Number(process.env.E2E_SERVER_PORT ?? 8891), VP = Number(process.env.E2E_VITE_PORT ?? 5291);
 if (!existsSync(PW) || !existsSync(CHROME)) { console.error("playwright-core or chromium not found; set PW_CORE / CHROME"); process.exit(2); }
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= CACHE;
@@ -51,7 +52,10 @@ let ok = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 try {
-  const ctxA = await browser.newContext({ viewport: { width: 1400, height: 900 }, permissions: ["microphone"] });
+  // Small viewports on purpose: the flat pages are drawn by a software rasteriser here, and at 1400x900 + 1200x800 they starve the CPU the
+  // headset session's shader link needs; entering VR then blocked the page for ~27 s (measured, CDP profile: all of it in synchronous
+  // GL calls) and every wait that overlapped it timed out. At 640x420 + 480x320 the same block is ~2 s.
+  const ctxA = await browser.newContext({ viewport: { width: 640, height: 420 }, permissions: ["microphone"] });
   await ctxA.addInitScript(IWER + `;
     Object.defineProperty(IWER.XRWebGLLayer.prototype, 'framebuffer', { get() { return this.__fb ??= this.context.createFramebuffer(); } });
     const dev = new IWER.XRDevice(IWER.metaQuest3); dev.installRuntime({ forceInstall: true }); globalThis.__iwer = dev;
@@ -62,7 +66,7 @@ try {
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cx = Math.cos(pitch / 2), sx = Math.sin(pitch / 2);
       c.quaternion.set(cy * sx, sy * cx, -sy * sx, cy * cx);
     };`);
-  const ctxB = await browser.newContext({ viewport: { width: 1200, height: 800 }, permissions: ["microphone"] });
+  const ctxB = await browser.newContext({ viewport: { width: 480, height: 320 }, permissions: ["microphone"] });
   const a = await ctxA.newPage(), b = await ctxB.newPage();
   for (const [n, p] of [["A", a], ["B", b]]) {
     p.on("pageerror", (e) => errors.push(`${n}: ${e}`));
@@ -150,10 +154,13 @@ try {
   verifica(await esperar(b, (p) => { const s = globalThis.__numinia.session.selfPosition(0); return Math.hypot(s.x - p.x, s.z - p.z) < 6; }, pa, 40000), "B llega junto a A");
   nota("2b A aceptó en VR", await voz(a));
 
-  // 2c) the microphone: is it asked on its own once the bubble is answered inside the headset?
-  const pedido = await esperar(a, () => globalThis.__numinia.voz.estado.encendido, null, 6000);
-  nota("2c ¿micrófono pedido solo al entrar en VR?", { pedido, ms: Date.now() - tras, ...(await voz(a)) });
-  verifica(pedido, "al entrar en VR con la burbuja respondida el micrófono se abre solo (en gafas no hay teclado ni se puede ver un permiso)", await voz(a));
+  // 2c) the microphone: keymap v1 (privacy) — entering the headset NEVER opens it by itself; the wrist menu's «Micrófono» row does, on purpose
+  //     (that row calls `__numinia.voz.alternar()`, which is what this leg calls). Before keymap v1 it opened on its own here.
+  const solo = await esperar(a, () => globalThis.__numinia.voz.estado.encendido, null, 3000);
+  nota("2c el micrófono NO se abre solo al entrar en VR", { solo, ms: Date.now() - tras, ...(await voz(a)) });
+  verifica(!solo, "entrar en VR con la burbuja respondida no abre el micrófono por su cuenta (privacidad, keymap v1)", await voz(a));
+  await a.evaluate(() => globalThis.__numinia.voz.alternar());
+  verifica(await esperar(a, () => globalThis.__numinia.voz.estado.encendido, null, 8000), "la fila «Micrófono» del menú de muñeca lo abre", await voz(a));
   const donde = (p) => p.evaluate(() => { const s = globalThis.__numinia.session; const yo = s.selfPosition(0); return { entidad: s.entity, yo: { x: +yo.x.toFixed(1), z: +yo.z.toFixed(1) }, otros: s.remotePositions().map((r) => ({ id: r.id, x: +r.x.toFixed(1), z: +r.z.toFixed(1) })) }; });
   nota("2c' dónde está cada uno", { a: await donde(a), b: await donde(b) });
   verifica(await sube(a, "env", 8000), "las tramas de A salen", await voz(a));

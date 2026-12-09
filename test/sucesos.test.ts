@@ -48,10 +48,10 @@ function mundo(n: number, lista: SucesoFichero[] = [LLUVIA, CALMA], dirige: (_w:
 /** Pump until `listo` holds (at most `max` ticks); returns the ticks it took. */
 const hasta = (m: ReturnType<typeof mundo>, listo: () => boolean, max = 4000): number => { let t = 0; while (!listo() && t < max) { m.pump(1); t++; } return t; };
 
-test("sucesos: the declaration meets the plug's rules and is in the server list; the first-load page carries no client part of it (the catalog is enough)", () => {
+test("sucesos: the declaration meets the plug's rules and is in the server list and the page list (the switch and the card's data; the card itself is a lazy chunk)", () => {
   assert.deepEqual(sucesos.issues, []);
   assert.ok(funciones.some((f) => f.feature.id === "sucesos"));
-  assert.ok(!paginas.some((f) => f.feature.id === "sucesos"), "a lazy panel (Y48b) imports features/sucesos/client.ts; the first load stays under limits.json first_load_br_bytes");
+  assert.ok(paginas.some((f) => f.feature.id === "sucesos"), "Y48b: the page keeps the list, the switch and the permission (the card apps/plaza/sucesos.ts is lazy)");
 });
 
 test("leerSucesos: each wrong line is left out WITH its reason; a chain to nowhere is dropped, the event stays", () => {
@@ -81,7 +81,10 @@ test("leerSucesos: each wrong line is left out WITH its reason; a chain to nowhe
   assert.match(r.problemas.find((p) => p.path.startsWith("sucesos.sucesos[3]"))!.message, /repetido/);
   assert.match(r.problemas.find((p) => p.path.startsWith("sucesos.sucesos[5]"))!.message, /entero de 1 a 3600/);
   assert.match(leerSucesos([1]).problemas[0].message, /sucesos\.json es un objeto/);
-  assert.deepEqual(leerSucesos(undefined), { valor: [], problemas: [] });
+  assert.deepEqual(leerSucesos(undefined), { valor: [], problemas: [], activa: false });
+  assert.equal(leerSucesos({ sucesos: [] }).activa, true, "a file is on unless it says otherwise");
+  assert.equal(leerSucesos({ activa: false, sucesos: [ok] }).activa, false);
+  assert.equal(leerSucesos({ activa: "no" }).problemas[0].path, "sucesos.activa");
   const muchos = leerSucesos({ sucesos: Array.from({ length: SUCESOS_MAX + 2 }, (_, i) => ({ ...ok, id: `e${i}` })) });
   assert.equal(muchos.valor.length, SUCESOS_MAX);
 });
@@ -203,12 +206,12 @@ test("fraseDe: what a card and `mirar` say in each phase", () => {
   assert.equal(fraseDe("Lluvia", "curso", 0, 250, 1), "Lluvia: va por el 25 %, 1 persona ayudando.");
 });
 
-test("a world's sucesos.json goes through conMundo: used lines in, wrong ones logged with their path; without the file, the house part", () => {
+test("a world's sucesos.json goes through conMundo: used lines in, wrong ones logged with their path; without the file, the part is rebuilt with its switch, off", () => {
   const log: string[] = [];
   const ficheros: Record<string, unknown> = { "sucesos.json": { sucesos: [{ id: "lluvia", nombre: "Lluvia", x: 0, z: 0, anuncio: "Llueve", duracion: 60, recompensa: { texto: "Polvo" } }, { id: "mal", nombre: "mal", x: 0, z: 0, anuncio: "x", duracion: 0, recompensa: { texto: "x" } }] } };
   const partes = conMundo(funciones, (f) => ficheros[f], (l) => log.push(l));
   const parte = partes.find((p) => p.feature.id === "sucesos")!;
   assert.ok(parte && parte !== funciones.find((p) => p.feature.id === "sucesos"), "the part was rebuilt with the world's events");
   assert.ok(log.some((l) => l.includes("[mundo] sucesos.json: sucesos.sucesos[1].duracion") && l.includes("esa línea no se usa")), log.join("\n"));
-  assert.equal(conMundo(funciones, () => undefined).find((p) => p.feature.id === "sucesos"), funciones.find((p) => p.feature.id === "sucesos"));
+  assert.notEqual(conMundo(funciones, () => undefined).find((p) => p.feature.id === "sucesos"), funciones.find((p) => p.feature.id === "sucesos"), "Y48b: rebuilt with its switch (off here: see test/sucesos-interruptor.test.ts)");
 });

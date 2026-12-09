@@ -420,7 +420,7 @@ export function montarCondiciones(o: OpcionesCondiciones) {
       const d = el("div", "despedida");
       titulo = el("h1", "", tx("You left this world", "Has salido de este mundo")); titulo.tabIndex = -1; titulo.id = "condiciones-titulo";
       d.append(titulo, el("p", "sub", tx("You did not accept the rules, so you did not get in. You can close this tab, or reload the page if you change your mind.", "No has aceptado las normas, así que no has entrado. Puedes cerrar esta pestaña, o volver a cargar la página si cambias de idea.")));
-      cuerpo.append(d);
+      cuerpo!.append(d);
       pie!.replaceChildren();
       const der = el("div", "der");
       const boton = (texto: string, id: string, f: () => void) => { const x = el("button", "btn prim", texto); x.type = "button"; x.id = id; x.addEventListener("click", f); return x; };

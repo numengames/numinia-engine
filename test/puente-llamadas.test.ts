@@ -367,7 +367,7 @@ test("S13: `gesto` plays the move of its type, everyone near sees it, all five e
     assert.deepEqual(luis.gestos.map((g) => [g.quien, g.gesto]), [m.ai, m.ai, m.ai, m.ai, m.ai].map((q, i) => [q, ["saludar", "asentir", "negar", "pensar", "senalar"][i]]), "everyone near sees the five, in order");
     await espera(2500);
     assert.ok(!luis.gestos.some((g) => g.gesto === "parar"), "none of them is stopped by the bridge: each move ends by itself");
-    await assert.rejects(m.herr("gesto").ejecutar({ tipo: "bailar" }), /Ese gesto no existe: elige uno de saludar, asentir, negar, pensar, señalar/);
+    await assert.rejects(Promise.resolve(m.herr("gesto").ejecutar({ tipo: "bailar" })), /Ese gesto no existe: elige uno de saludar, asentir, negar, pensar, señalar/);
     assert.deepEqual(m.herr("gesto").inputSchema.properties.tipo.enum, ["saludar", "asentir", "negar", "pensar", "señalar"]);
   } finally { m.cerrarTodo(); }
 });
