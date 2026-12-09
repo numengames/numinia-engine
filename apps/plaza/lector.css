@@ -1,0 +1,67 @@
+/* The reader of a panel (lector.ts): the bar that slides up inside the panel, the light over the word, the drying ink.
+   House colours (tema.css): arena text, turquoise focus, verdemar accent. */
+
+/* The bar: it rises into its place inside the panel when the voice starts («¡up!»), and leaves room to breathe. */
+.lec-barra {
+  display: flex; align-items: center; gap: 10px;
+  margin: 2px 0 14px; padding: 8px 10px 8px 8px;
+  border-radius: 8px; border: 1px solid rgba(166, 218, 213, .22); background: rgba(20, 17, 15, .55);
+}
+.lec-barra[hidden] { display: none; }
+.lec-barra.abierta { animation: lec-sube 420ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes lec-sube { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
+@media (prefers-reduced-motion: reduce) { .lec-barra.abierta { animation: none; } }
+
+#dialogo .lec-barra .lec-btn, .lec-barra .lec-btn {
+  flex: none; display: grid; place-items: center; width: auto; min-width: 36px; height: 36px; padding: 0 8px; margin: 0;
+  border-radius: 6px; border: 1px solid transparent !important; background: none !important;
+  color: var(--n-texto2, #C4B5A6); font: 600 12px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .04em; cursor: pointer;
+}
+#dialogo .lec-barra .lec-btn:hover, .lec-barra .lec-btn:hover { color: var(--n-verdemar, #A6DAD5); border-color: rgba(166, 218, 213, .4) !important; background: none !important; }
+#dialogo .lec-barra .lec-play, .lec-barra .lec-play { width: 40px; height: 40px; border-radius: 50%; border-color: rgba(166, 218, 213, .45) !important; color: var(--n-verdemar, #A6DAD5); }
+.lec-barra .lec-btn:focus-visible, .lec-regla:focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: 2px; }
+
+.lec-medio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.lec-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 1.2; }
+.lec-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-texto, #F9EBDC); }
+.lec-tiempo { flex: none; color: var(--n-texto2, #C4B5A6); font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.lec-regla { --p: 0; position: relative; height: 16px; cursor: pointer; touch-action: none; }
+.lec-regla::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 1px; background: rgba(249, 235, 220, .18); }
+.lec-lleno { position: absolute; left: 0; top: 7px; height: 2px; width: calc(var(--p) * 100%); border-radius: 1px; background: var(--n-verdemar, #A6DAD5); }
+.lec-cabeza { position: absolute; top: 3px; left: calc(var(--p) * 100% - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--n-texto, #F9EBDC); box-shadow: 0 0 0 3px rgba(166, 218, 213, .25); }
+
+/* The light: a soft halo with a trail, over the word being said (never pure white). */
+.lec-bola { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2147483000; transition: opacity 400ms ease; }
+.lec-bola.en-pausa { opacity: .45; }
+.lec-bola > i {
+  --d: calc(14px - var(--i) * .55px);
+  position: absolute; left: calc(var(--d) / -2); top: calc(var(--d) / -2); width: var(--d); height: var(--d); border-radius: 50%;
+  opacity: calc(.7 - var(--i) * .045); will-change: transform;
+  background: radial-gradient(circle, rgba(249, 235, 220, .55) 0, rgba(249, 235, 220, .22) 38%, transparent 70%);
+}
+.lec-bola > i:last-child { background: radial-gradient(circle, rgba(249, 235, 220, .92) 0 1.6px, rgba(249, 235, 220, .42) 2.8px, rgba(249, 235, 220, .16) 45%, transparent 70%); }
+
+/* The ink dries behind the voice: the last words a little, the rest more. */
+::highlight(lec-secando) { color: rgba(249, 235, 220, .68); }
+::highlight(lec-seco) { color: rgba(249, 235, 220, .45); }
+@media (prefers-contrast: more) {
+  ::highlight(lec-secando), ::highlight(lec-seco) { color: inherit; }
+  .lec-bola.en-pausa { opacity: .8; }
+}
+
+html[data-aparato^="movil"] .lec-barra .lec-btn { min-width: 44px; height: 44px; }
+html[data-aparato^="movil"] .lec-barra .lec-play { width: 44px; height: 44px; }
+
+/* In the traveller's book (libro-escuchar.ts): the same bar, standing at the foot of the paper page that is read. The paper is
+   light, so the bar keeps the dark ground it always had there, and the light and the drying ink use ember and dark ink. */
+#libro .lec-barra { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 3; margin: 0; background: rgba(30, 26, 23, .94); border-color: rgba(166, 218, 213, .3); box-shadow: 0 6px 18px rgba(20, 17, 15, .28); }
+#libro .lec-barra[hidden] { display: none; }
+#libro .lec-barra .lec-btn { min-width: 44px; height: 44px; }
+#libro .lec-barra .lec-play { width: 44px; }
+#libro .lb-pag { scroll-padding-bottom: 96px; }
+html[data-sin-cristal] #libro .lec-barra, .alto-contraste #libro .lec-barra { background: var(--n-sup, #1E1A17); }
+.lec-bola.lec-papel > i { background: radial-gradient(circle, rgba(239, 165, 23, .6) 0, rgba(239, 165, 23, .26) 38%, transparent 70%); }
+.lec-bola.lec-papel > i:last-child { background: radial-gradient(circle, rgba(138, 79, 0, .95) 0 1.6px, rgba(239, 165, 23, .55) 2.8px, rgba(239, 165, 23, .2) 45%, transparent 70%); }
+::highlight(lec-secando-papel) { color: rgba(20, 17, 15, .72); }
+::highlight(lec-seco-papel) { color: rgba(20, 17, 15, .46); }
+@media (prefers-contrast: more) { ::highlight(lec-secando-papel), ::highlight(lec-seco-papel) { color: inherit; } }

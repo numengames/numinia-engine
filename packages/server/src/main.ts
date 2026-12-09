@@ -18,7 +18,7 @@ import { libroDeEntorno } from "./eventos.ts";
 import funciones from "../../../features/servidor.ts";
 import { aparicionDelMundo, conMundo, enlaceDardosDelMundo, movimientoDelMundo, sueloDelMundo, temaDelMundo, vueloDelMundo } from "../../../features/mundo.ts";
 import { entornoEnIdioma } from "./entorno-idioma.ts";
-import { carpetaMundo, claveDeEnlace, claves, EJEMPLO, escribirManifiesto, plantillaPorNombre, sembrar } from "./mundo-carpeta.ts";
+import { carpetaMundo, claveDeEnlace, claves, EJEMPLO, esMundoNuevo, escribirManifiesto, idiomaDeNacimiento, plantillaPorNombre, sembrar, sembrarIdioma } from "./mundo-carpeta.ts";
 import { infoMotor } from "./version.ts";
 import { configPase } from "./pase.ts";
 import { puertaDeEntorno } from "./condiciones.ts";
@@ -42,8 +42,13 @@ const c = env.MOTOR_MUNDO ? carpetaMundo(env.MOTOR_MUNDO) : null;
 // MOTOR_PLANTILLA: which template a NEW world is born from (plantillas/<name>; unset = taller). A world that exists is never re-born.
 const plantilla = plantillaPorNombre(env.MOTOR_PLANTILLA);
 if (!plantilla.ok) { console.error(`[mundo] no arranco: ${plantilla.error}`); process.exit(1); }
+// MOTOR_IDIOMA: the language a NEW world is born in (written into its aventura/ficha.json; unset = the template's). A world that exists keeps its own.
+const idiomaNuevo = idiomaDeNacimiento(env.MOTOR_IDIOMA);
+if (!idiomaNuevo.ok) { console.error(`[mundo] no arranco: ${idiomaNuevo.error}`); process.exit(1); }
 if (c) {
+  const nuevo = esMundoNuevo(c);
   sembrar(c, log, EJEMPLO, plantilla.ruta, plantilla.nombre);
+  if (nuevo && idiomaNuevo.idioma) sembrarIdioma(c, idiomaNuevo.idioma, log);
   escribirManifiesto(c, infoMotor());
   log(`[mundo] carpeta del mundo: ${c.raiz} (datos/, aventura/, entorno/, sesiones/)`);
 }

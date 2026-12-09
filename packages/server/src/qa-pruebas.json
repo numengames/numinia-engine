@@ -1,0 +1,261 @@
+{
+ "nota": "The engine's QA checklist (QA mode, docs/extender/modo-qa.md). Served as an adventure by packages/server/src/qa-aventura.ts when the server runs in QA mode. `clave` is the test key the workshop's QA tab uses; keep steps one short sentence. English is the base, `es` the Spanish words. Two judges because a person holds at most 16 dialogue entries; each holds one adventure.",
+ "pruebas": [
+  {
+   "clave": "andar",
+   "en": "Walking: walk around in every direction at a normal pace.",
+   "enAsk": "Does walking feel smooth, with no sticking, drifting or stuttering?",
+   "es": "Andar: anda en todas direcciones, a paso normal.",
+   "esAsk": "¿Se anda con suavidad, sin engancharse, derivar ni ir a tirones?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "correr",
+   "en": "Running: hold the run control and run for about ten seconds.",
+   "enAsk": "Does running work, and does the speed look right?",
+   "es": "Correr: mantén el control de correr y corre unos diez segundos.",
+   "esAsk": "¿Funciona correr y la velocidad parece la correcta?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "salto",
+   "en": "Jump: jump on flat ground, then onto low ledges if the world has them.",
+   "enAsk": "Does the jump feel right, in height and in timing?",
+   "es": "Salto: salta en llano y luego sobre bloques bajos, si el mundo los tiene.",
+   "esAsk": "¿El salto se siente bien, en altura y en tiempo?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "doble-salto",
+   "en": "Double jump: jump, then jump again in the air.",
+   "enAsk": "Does the second jump fire in the air and add height?",
+   "es": "Doble salto: salta y vuelve a saltar en el aire.",
+   "esAsk": "¿El segundo salto se dispara en el aire y suma altura?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "escaleras",
+   "en": "Stairs: walk up and down some stairs, if the world has them.",
+   "enAsk": "Do you walk them without jumping, and without getting stuck?",
+   "es": "Escaleras: sube y baja unas escaleras, si el mundo las tiene.",
+   "esAsk": "¿Las subes sin saltar y sin engancharte?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "rampas",
+   "en": "Ramps: walk up a ramp and down again, if the world has one.",
+   "enAsk": "Do gentle ramps climb, and does a very steep one stop you?",
+   "es": "Rampas: sube una rampa y vuelve a bajar, si el mundo tiene alguna.",
+   "esAsk": "¿Suben las rampas suaves y te frena una muy empinada?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "bloques",
+   "en": "Ledges: try to get on top of blocks of different heights.",
+   "enAsk": "Is the highest block you reach the one you expect?",
+   "es": "Bloques: intenta subir encima de bloques de distintas alturas.",
+   "esAsk": "¿El bloque más alto al que llegas es el que esperas?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "parkour",
+   "en": "Parkour: cross gaps and pillars using run, jump and double jump.",
+   "enAsk": "Can you finish it, and are the gaps fair?",
+   "es": "Parkour: cruza huecos y pilares con correr, salto y doble salto.",
+   "esAsk": "¿Puedes acabarlo y los huecos son justos?",
+   "juez": "qa-juez-pista"
+  },
+  {
+   "clave": "mapa",
+   "en": "Map: open the map and find yourself on it.",
+   "enAsk": "Does the map open, show where you are and follow you?",
+   "es": "Mapa: abre el mapa y encuéntrate en él.",
+   "esAsk": "¿Se abre el mapa, te muestra dónde estás y te sigue?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "teletransporte",
+   "en": "Teleport: teleport to another place of the world.",
+   "enAsk": "Do you land where you asked, on solid ground?",
+   "es": "Teletransporte: teletranspórtate a otro sitio del mundo.",
+   "esAsk": "¿Aterrizas donde pediste, en suelo firme?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "chat",
+   "en": "Chat: write a message in the chat.",
+   "enAsk": "Does it appear, readable, and does the chat close with Escape?",
+   "es": "Chat: escribe un mensaje en el chat.",
+   "esAsk": "¿Sale, se lee bien y el chat se cierra con Escape?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "medidor",
+   "en": "Meter: turn on the on-screen meter in the settings and read it while you move.",
+   "enAsk": "Does it show frames per second and frame time that make sense?",
+   "es": "Medidor: activa el medidor en pantalla en los ajustes y léelo mientras te mueves.",
+   "esAsk": "¿Enseña cuadros por segundo y tiempo de cuadro con sentido?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "materiales",
+   "en": "Materials: look at surfaces of different materials, if the world has them.",
+   "enAsk": "Do plastic, metal, glow and glass look as they should?",
+   "es": "Materiales: mira superficies de distintos materiales, si el mundo las tiene.",
+   "esAsk": "¿Se ven bien el plástico, el metal, el brillo y el cristal?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "avatar",
+   "en": "Avatar: look at your own avatar, standing and moving.",
+   "enAsk": "Do the body, the animation and the size look right?",
+   "es": "Avatar: mira tu propio avatar, quieto y en movimiento.",
+   "esAsk": "¿Se ven bien el cuerpo, la animación y el tamaño?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "sonidos",
+   "en": "Sounds: listen to your steps, jumps and landings.",
+   "enAsk": "Does each sound happen where and when it should?",
+   "es": "Sonidos: escucha tus pasos, saltos y aterrizajes.",
+   "esAsk": "¿Cada sonido suena donde y cuando toca?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "carga",
+   "en": "World loading: reload the page and watch how the world loads, then come back to the judge.",
+   "enAsk": "Does it show progress, and do you get in without freezing?",
+   "es": "Carga del mundo: recarga la página, mira cómo carga y vuelve con el juez.",
+   "esAsk": "¿Enseña el avance y entras sin que se congele?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "rendimiento",
+   "en": "Performance: move around for a minute, looking in every direction.",
+   "enAsk": "Does it stay smooth, with no stutter and no heating?",
+   "es": "Rendimiento: muévete un minuto mirando en todas direcciones.",
+   "esAsk": "¿Va fluido, sin tirones y sin calentarse?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "escuchar",
+   "en": "Listen: talk to someone who offers an adventure (this judge counts) and press «Listen».",
+   "enAsk": "Does the card sit beside the person, does the voice read it while the light marks each word, and do pause, speed and the X work?",
+   "es": "Escuchar: habla con alguien que ofrezca una aventura (este juez vale) y pulsa «Escuchar».",
+   "esAsk": "¿La ficha sale a su lado, la voz la lee mientras la luz marca cada palabra, y van la pausa, la velocidad y la X?",
+   "juez": "qa-juez-mundo"
+  },
+  {
+   "clave": "libro",
+   "en": "Book and panels: open the adventure book (J) and visit each section, then the bag (I), the sheet (C), people (Tab) and settings.",
+   "enAsk": "Does every panel open in the house frame, read well, close with Esc and the X, and leave the buttons uncovered?",
+   "es": "Libro y paneles: abre el libro de aventuras (J) y pasa por cada sección; luego la bolsa (I), la ficha (C), la gente (Tab) y los ajustes.",
+   "esAsk": "¿Cada panel sale con su marco, se lee bien, se cierra con Esc y con la X, y no tapa los botones?",
+   "juez": "qa-juez-mundo"
+  }
+ ],
+ "jueces": [
+  {
+   "id": "qa-juez-pista",
+   "mision": "qa-pruebas-movimiento",
+   "cerca": {
+    "x": 3,
+    "z": 0
+   },
+   "giro": 90,
+   "en": {
+    "nombre": "QA judge: movement",
+    "oficio": "QA checklist, movement",
+    "descripcion": "Holds the movement part of the engine's QA checklist: you do each test, then tell the judge how it went.",
+    "titulo": "QA tests: movement",
+    "desc": "Walking, running and jumping, stairs, ramps, ledges and parkour: one short test each; tell the movement judge how it went. The answers go to the QA session.",
+    "aceptada": "Do each test, then come back (within 8 m) and tell the movement judge how it went.",
+    "completada": "Movement tests marked. Thank you.",
+    "oferta": "I keep the engine's QA checklist. Each test is a short job and a three-way answer.",
+    "empieza": "List started. Do the test the list shows, then come back and tell me how it went.",
+    "hecho": "Every movement test is marked. Thank you.",
+    "acepto": "Start the movement tests",
+    "luego": "Not now",
+    "repetir": "Do the round again",
+    "ok": "Understood",
+    "pregunta": "How did it go?",
+    "pasa": "Passes",
+    "en_parte": "Partly",
+    "no_pasa": "Fails",
+    "omitir": "Skip it"
+   },
+   "es": {
+    "nombre": "Juez de QA: movimiento",
+    "oficio": "Lista de QA, movimiento",
+    "descripcion": "Lleva la parte de movimiento de la lista de pruebas de QA del motor: haces cada prueba y le cuentas al juez cómo ha ido.",
+    "titulo": "Pruebas de QA: movimiento",
+    "desc": "Andar, correr y saltar, escaleras, rampas, bloques y parkour: una prueba corta cada una; cuéntale al juez de movimiento cómo ha ido. Las respuestas van a la sesión de QA.",
+    "aceptada": "Haz cada prueba y vuelve (a menos de 8 m) a contarle al juez de movimiento cómo ha ido.",
+    "completada": "Pruebas de movimiento marcadas. Gracias.",
+    "oferta": "Llevo la lista de pruebas de QA del motor. Cada prueba es una tarea corta y una respuesta de tres.",
+    "empieza": "Lista empezada. Haz la prueba que te enseña la lista y vuelve a contarme cómo ha ido.",
+    "hecho": "Todas las pruebas de movimiento están marcadas. Gracias.",
+    "acepto": "Empezar las pruebas de movimiento",
+    "luego": "Ahora no",
+    "repetir": "Hacer la ronda otra vez",
+    "ok": "Entendido",
+    "pregunta": "¿Cómo ha ido?",
+    "pasa": "Pasa",
+    "en_parte": "A medias",
+    "no_pasa": "No pasa",
+    "omitir": "Saltar la prueba"
+   }
+  },
+  {
+   "id": "qa-juez-mundo",
+   "mision": "qa-pruebas-mundo",
+   "cerca": {
+    "x": -3,
+    "z": 0
+   },
+   "giro": -90,
+   "en": {
+    "nombre": "QA judge: world and device",
+    "oficio": "QA checklist, world and device",
+    "descripcion": "Holds the world and device part of the engine's QA checklist: map, chat, materials, sound, loading and performance.",
+    "titulo": "QA tests: world and device",
+    "desc": "Map, teleport, chat, meter, materials, avatar, sounds, loading and performance: one short test each; tell the world judge how it went. The answers go to the QA session.",
+    "aceptada": "Do each test, then come back (within 8 m) and tell the world judge how it went.",
+    "completada": "World and device tests marked. Thank you.",
+    "oferta": "I keep the engine's QA checklist. Each test is a short job and a three-way answer.",
+    "empieza": "List started. Do the test the list shows, then come back and tell me how it went.",
+    "hecho": "Every world and device test is marked. Thank you.",
+    "acepto": "Start the world and device tests",
+    "luego": "Not now",
+    "repetir": "Do the round again",
+    "ok": "Understood",
+    "pregunta": "How did it go?",
+    "pasa": "Passes",
+    "en_parte": "Partly",
+    "no_pasa": "Fails",
+    "omitir": "Skip it"
+   },
+   "es": {
+    "nombre": "Juez de QA: mundo y aparato",
+    "oficio": "Lista de QA, mundo y aparato",
+    "descripcion": "Lleva la parte de mundo y aparato de la lista de pruebas de QA del motor: mapa, chat, materiales, sonido, carga y rendimiento.",
+    "titulo": "Pruebas de QA: mundo y aparato",
+    "desc": "Mapa, teletransporte, chat, medidor, materiales, avatar, sonidos, carga y rendimiento: una prueba corta cada una; cuéntale al juez del mundo cómo ha ido. Las respuestas van a la sesión de QA.",
+    "aceptada": "Haz cada prueba y vuelve (a menos de 8 m) a contarle al juez del mundo cómo ha ido.",
+    "completada": "Pruebas de mundo y aparato marcadas. Gracias.",
+    "oferta": "Llevo la lista de pruebas de QA del motor. Cada prueba es una tarea corta y una respuesta de tres.",
+    "empieza": "Lista empezada. Haz la prueba que te enseña la lista y vuelve a contarme cómo ha ido.",
+    "hecho": "Todas las pruebas de mundo y aparato están marcadas. Gracias.",
+    "acepto": "Empezar las pruebas de mundo y aparato",
+    "luego": "Ahora no",
+    "repetir": "Hacer la ronda otra vez",
+    "ok": "Entendido",
+    "pregunta": "¿Cómo ha ido?",
+    "pasa": "Pasa",
+    "en_parte": "A medias",
+    "no_pasa": "No pasa",
+    "omitir": "Saltar la prueba"
+   }
+  }
+ ]
+}

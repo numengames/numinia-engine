@@ -13,7 +13,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { basename, join } from "node:path";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
-import { hex } from "../../core/src/index.ts";
+import { hex, fxToFloat } from "../../core/src/index.ts";
 import { REFERENCE, referenceRecording, replayFingerprint, SOLIDS_MAX, TICK_HZ } from "../../sim/src/index.ts";
 import type { SpawnArea } from "../../sim/src/index.ts";
 import { FASES_TICK, Instance } from "../../instance/src/index.ts";
@@ -33,12 +33,16 @@ import { archivoHashes, CacheHashes, construirManifiesto, type Cosa } from "./ma
 import { avataresDelMundo } from "./avatares-mundo.ts";
 import { leerMundo } from "./mundo.ts";
 import { Subidas, BARRIDO_TRAZOS_MS } from "./subidas.ts";
+import { VozQA, CARPETA_VOZ } from "./voz-qa.ts"; // QA: the tester's voice, kept in pieces in the world's sessions folder (QA mode only)
+import { ClipsQA, CARPETA_CLIPS } from "./clips-qa.ts"; // QA: the clips a tester records with the Graboso, kept in the world's sessions folder (QA mode only)
 import { CopiaMundo } from "./mundo-zip.ts";
 import { Pagina } from "./pagina.ts";
 import { infoMotor, semverMotor } from "./version.ts";
 import type { Motor } from "./version.ts";
 import { nombreDe, today, verificar } from "../../instance/src/identidad.ts";
 import { leerFicha, leerInterfaz, leerTema, lectorAventura } from "./aventura.ts";
+import { conAventuraQA } from "./qa-aventura.ts";
+import { idiomaDelMundo } from "./idiomas.ts";
 import { leerMapa } from "../../client/src/mapa-interes.ts"; // Map v2: the world's declared points of interest (ficha.json `mapa`)
 import { leerLeemeIA } from "./leeme-ia.ts";
 import { textoLlms } from "./llms-mundo.ts";
@@ -109,6 +113,8 @@ export type ServerOptions = {
   suelo?: Suelo | null;          // D-045: entorno.json `sueloMinimo` + `vuelta` (read by the composition root); none = no void
   /** M7 embed mode: the `POST /espejo/embed` route (embed-espejo.ts) and whether the world turned the mode on (the page's files then carry CORS `*`, an opaque-origin page needs it). */
   embed?: { atender(method: string, path: string, req: IncomingMessage, res: ServerResponse): boolean; activo(): boolean };
+  vozQA?: { topeMB?: number; totalMB?: number }; // QA: smaller caps for the voice pieces of POST /qa/voz (tests); default VOZ_QA_MAX_MB / VOZ_QA_TOTAL_MB
+  clips?: { topeMB?: number; totalMB?: number }; // QA: smaller caps for the Graboso clips of POST /qa/clip (tests); default CLIP_QA_MAX_MB / CLIPS_QA_TOTAL_MB
   qa?: boolean; // QA1 (D-130): the server allows QA mode (MOTOR_QA=1, or started in QA mode locally). /status says `qa: true|false`; only then does a page offer the switch and a report keep its `qa` mark. Default off.
   espejo?: () => unknown; // mundo-hermes: what the page may know of the espejo (zones, which functions are on: features/espejo `vistaPublica`), told in /status; asked on each request because the features read their file when the instance starts, after these options are made; absent or null = no mirror
   enlaceDardos?: { servidor: string; diana: string } | null; // dardos enlazados (E1): the darts link this world's AR uses (dardos.json `enlace`, read by the composition root), told to the page in /status; null = off; undefined = not said (the page uses the house link)
@@ -218,7 +224,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
   if (!cfgPase.ok) return Promise.reject(new Error(cfgPase.error));
   log(cfgPase.pase ? `[pase] el mundo «${cfgPase.pase.mundo}» acepta pases de numinia.com (clave ${cfgPase.pase.clave.kid}${cfgPase.pase.org ? `, organización ${cfgPase.pase.org}` : ""})` : "[pase] sin MOTOR_PASE_CLAVE: los pases de numinia.com se ignoran (todos entran como invitados)");
   const sockets = new Map<number, WebSocket>();
-  const lector = lectorAventura(o.aventura ?? null, log);
+  const lector = conAventuraQA(lectorAventura(o.aventura ?? null, log), { qa: o.qa === true, idioma: idiomaDelMundo(o.aventura ?? null), centro: o.aparicion }); // QA mode brings its own adventure to any world (qa-aventura.ts)
   // P4: who may enter as an AI inhabitant = the habitantes/ of the adventure, with a ticket of the agents' secret.
   // Its own door (GET/POST/DELETE /habitantes, camino A of «Add an AI») writes and deletes those files and reads
   // the folder again; the separate service that walks and talks them (numinia-habitantes) only reads it at its own
@@ -341,6 +347,32 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     guardado: (hash, tipo) => optimizar.pedir(hash, tipo), // N22: its lighter copy, in the background
   });
 
+  // QA: POST /qa/clip keeps a clip the tester recorded with the Graboso (only when the server allows QA mode; the route does not exist otherwise)
+  const clipsQA = new ClipsQA({
+    qa: o.qa === true, dir: sesiones.dir ? join(sesiones.dir, CARPETA_CLIPS) : null, log, topeMB: o.clips?.topeMB, totalMB: o.clips?.totalMB,
+    quien: (token) => {
+      const v = verificar(identitySign, token, today());
+      if (!v) return null;
+      const c = inst.conns.find((k) => (k.invitado ?? k.who?.id) === v.id);
+      return { id: v.id, entity: c?.entity ?? -1 };
+    },
+    ip: (req) => ipDeConexion(req.socket.remoteAddress, req.headers["x-forwarded-for"], o.proxyConfiable === true),
+    apuntar: (entity, datos) => { const s = inst.sim; sesiones.clip(entity, { ...datos, ...(entity >= 0 && s.world.alive[entity] && s.tf.has[entity] ? { x: Math.round(fxToFloat(s.tf.cols.x[entity]!) * 10) / 10, z: Math.round(fxToFloat(s.tf.cols.z[entity]!) * 10) / 10 } : {}) }); },
+  });
+
+  // QA: POST /qa/voz keeps a piece of the tester's voice (only when the server allows QA mode; the route does not exist otherwise)
+  const vozQA = new VozQA({
+    qa: o.qa === true, dir: sesiones.dir ? join(sesiones.dir, CARPETA_VOZ) : null, log, topeMB: o.vozQA?.topeMB, totalMB: o.vozQA?.totalMB,
+    quien: (token) => {
+      const v = verificar(identitySign, token, today());
+      if (!v) return null;
+      const c = inst.conns.find((k) => (k.invitado ?? k.who?.id) === v.id);
+      return { id: v.id, entity: c?.entity ?? -1 };
+    },
+    ip: (req) => ipDeConexion(req.socket.remoteAddress, req.headers["x-forwarded-for"], o.proxyConfiable === true),
+    apuntar: (entity, datos) => sesiones.voz(entity, datos),
+  });
+
   // the world as a zip (download / upload): see mundo-zip.ts; `apagar` is filled in below, once the loop exists
   let apagar: () => Promise<void> = async () => {};
   const copia = new CopiaMundo({
@@ -453,6 +485,8 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     if (method === "HEAD" && path.endsWith(".trazo")) { const t = /^\/a\/([0-9a-f]{64})\.trazo$/.exec(path); if (t) subidas.tocarTrazo(t[1]); } // J18b: a page about to place this stroke
     if ((method === "GET" || method === "HEAD") && path.startsWith("/a/") && activos.servir(path, res, method === "HEAD", req.headers.range, String(req.headers["accept-encoding"] ?? ""), String(req.headers.accept ?? ""), qs)) return; // H1: files by their sha256; ?px=N a picture's copy for that size
     if ((method === "PUT" || method === "OPTIONS") && path.startsWith("/a/")) return subidas.atender(method, path, req, res); // H9: uploads
+    if (vozQA.atender(method, path, req, res)) return; // QA: a piece of the tester's voice (QA mode only)
+    if (clipsQA.atender(method, path, req, res)) return; // QA: a Graboso clip of the tester (QA mode only)
     if (agentesHttp.atender(method, path, req, res)) return; // ADR-080: numinia.com's panel manages the outside agents (pass-authenticated)
     if (habitantesHttp.atender(method, path, req, res)) return; // the panel manages this world's own AI inhabitants (pass-authenticated)
     if (appsHttp.atender(method, path, req, res)) return; // M20: an admin edits/reloads an app's script (pass or administration code)
@@ -466,7 +500,7 @@ export function startServer(o: ServerOptions): Promise<RunningServer> {
     const answer = (body: string) => {
       const r = inst.features.http(method, path, Object.fromEntries(new URLSearchParams(qs)), body);
       if (r) return reply(res, r);
-      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", "/llms.txt", ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
+      json(res, 404, { error: `no existe ${method} ${path}`, hay: ["/health", "/status", "/metrics", "/metrics.prom", "/sesiones", "/agentes", "/habitantes", "/funciones", "/apps", "/manifiesto.json", "/leeme-ia", "/llms.txt", ...(o.qa === true ? ["POST /qa/clip (modo QA)", "POST /qa/voz (modo QA)"] : []), ...inst.features.routes(), "WebSocket en cualquier ruta (/ws)"] });
     };
     if (method === "GET") return answer("");
     let body = "", size = 0;

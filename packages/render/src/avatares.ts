@@ -5,7 +5,7 @@
 // hidden from every camera (layers), never `.visible = false`, so those keep working.
 import * as THREE from "three/webgpu";
 import { acercarPeso, pesoManoMeta } from "./mano-pose.ts";
-import { BRAZOS_PEGADOS_RAD, INCLINAR_TAU_S, inclinarMeta, ladearMeta, CABEZA_QUIETA, CABEZA_TAU_S, MARCHA_RITMO, acercarA, esMarcha, levantarSuela, SUELA_BAJA, SUELA_BAJA_MARCHA, reboteDe, ATERRIZAJE_S, ATERRIZAJE_SIN_CARRERA_MS, FUNDIDO_PARADA_S, FUNDIDO_SALTO_S, FUNDIDO_S, PARADA_S, nuevoVuelo, ritmoVoltereta, seguirVuelo, cadenciaAnimacion, clipPara, cupoVRM, distanciaVRM, elegirAvatar, elegirCercanos, empezarMovimiento, estadoPor, girarHacia, metaApoyo, movimientoOcupa, nuevaMarcha, pasoDeMovimiento, seguir, suavizarApoyo } from "./avatares-politica.ts";
+import { BRAZOS_PEGADOS_RAD, INCLINAR_TAU_S, inclinarMeta, ladearMeta, CABEZA_QUIETA, CABEZA_TAU_S, MARCHA_RITMO, acercarA, esMarcha, levantarSuela, SUELA_BAJA, SUELA_BAJA_MARCHA, PIE_ALCANCE_M, PIE_BAJA, PIE_MAX_M, PIE_SUBE, reboteDe, ATERRIZAJE_S, ATERRIZAJE_SIN_CARRERA_MS, FUNDIDO_PARADA_S, FUNDIDO_SALTO_S, FUNDIDO_S, PARADA_S, nuevoVuelo, ritmoVoltereta, seguirVuelo, cadenciaAnimacion, clipPara, cupoVRM, distanciaVRM, elegirAvatar, elegirCercanos, empezarMovimiento, estadoPor, girarHacia, metaApoyo, movimientoOcupa, nuevaMarcha, pasoDeMovimiento, seguir, suavizarApoyo } from "./avatares-politica.ts";
 import { FASE_TALON, clipsDeMezcla, mezclaMarcha, ritmoDe, tiempoDeClip, type Marchas, type Mezcla } from "./marcha-mezcla.ts";
 /** Time constant (s) of turning towards a fixed heading: a person (or an AI) turns to you in about half a second, never snaps. */
 export const GIRO_FIJO_S = 0.15;
@@ -281,6 +281,12 @@ export function createAvatares(o: { world: THREE.Object3D; mobile: boolean; xr: 
         const aSuelo = a.estado !== "saltar" && !(mov && paso && !paso.esperar) && !a.apoyo;
         const suela = aSuelo ? m.suelaMasBaja(c) : null;
         aj.suela = levantarSuela(aj.suela, suela === null ? 0 : suela, dtp, aj.marcha > 0.5 ? SUELA_BAJA_MARCHA : SUELA_BAJA);
+        // the slope under each foot (not the flat floor at the root): the ankle that would be under the surface comes up, the hips stay
+        if (aSuelo && o.suelo) {
+          const sueloF = o.suelo, asentarF = o.asentar;
+          const consulta = altura + PIE_ALCANCE_M; // the ray starts above the foot that reaches up a slope
+          if (m.ajustarPies(c, aj, { raizY: altura + aj.suela, dt: dtp, max: PIE_MAX_M, sube: PIE_SUBE, baja: PIE_BAJA, superficie: (x, z) => sueloF(x, z, consulta) + (asentarF ? asentarF(x, z, consulta) : 0) })) c.humanoid.update();
+        }
       }
     } else a.pendienteDt = 0;
     // t_3f0e5846: a sitting or crouching body keeps its feet on the floor whatever its leg proportions (two ankle positions, only while the posture plays)

@@ -43,6 +43,10 @@ export function montarMenuAjustes(c: ContextoMenu): MenuAjustes {
   const listaEl = $("ajustes-grupos"), estado = $("ajustes-estado"), titulo = $("ajustes-titulo");
   if (!dlg || !boton || !listaEl || !estado) { console.warn("[ajustes] faltan #ajustes, #ajustes-abrir, #ajustes-grupos o #ajustes-estado en la página"); /* i18n-ok: developer log */ return { abrir: () => false, cerrar() {}, abierto: () => false }; }
   const lista: HTMLElement = listaEl;
+  // the look of the inside (ajustes.css) is a side chunk; under node there is no CSS and it does not matter. A window asked for before the look
+  // has landed waits for it (a moment at most), so it never shows half dressed.
+  let estiloListo = false, pideAbrir = false;
+  void import("./ajustes-estilo.ts").catch(() => null).then(() => { estiloListo = true; if (pideAbrir) { pideAbrir = false; abrir(); } });
 
   let espera: ReturnType<typeof setTimeout> | undefined;
   const anunciar = (texto: string, ms = 0) => { clearTimeout(espera); espera = setTimeout(() => { estado.textContent = texto; }, ms); };
@@ -238,6 +242,7 @@ export function montarMenuAjustes(c: ContextoMenu): MenuAjustes {
   let volverA: HTMLElement | null = null;
   function abrir(): boolean {
     if (!dlg || dlg.open || enXR()) return !!dlg?.open;
+    if (!estiloListo) { pideAbrir = true; return true; }
     volverA = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     for (const x of infos) x.pintar();
     if (aplicarModo()) { categoria = categoriaInicial(modo, conAjustes(), categoria); mostrar(); }
@@ -246,7 +251,7 @@ export function montarMenuAjustes(c: ContextoMenu): MenuAjustes {
     titulo?.focus(); // a quiet start: the dialog's name is read, nothing changes by accident; Tab walks the settings
     return true;
   }
-  function cerrar(): void { if (dlg?.open) dlg.close(); }
+  function cerrar(): void { pideAbrir = false; if (dlg?.open) dlg.close(); }
   dlg.addEventListener("close", () => {
     boton.setAttribute("aria-expanded", "false");
     const a2 = volverA && document.contains(volverA) && volverA !== document.body ? volverA : null;

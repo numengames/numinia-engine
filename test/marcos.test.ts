@@ -25,16 +25,19 @@ test("the table stays valid with its boxes and glass; the new checks catch a bad
 });
 
 test("the wireframe's boxes at 1600×900: «now» top left, map + clock top right, chat 440×150 bottom left, actions centred below", () => {
-  assert.deepEqual(rect("hud.ahora"), { x: 16, y: 14, w: 480, h: 38 });
+  assert.deepEqual(rect("hud.ahora"), { x: 16, y: 16, w: 480, h: 38 });
   assert.equal(cajaDe(marco("hud.reloj"), "normal")!.ancla, "arriba-derecha");
-  assert.equal(cajaDe(marco("hud.minimapa"), "normal")!.dy, 94);
-  assert.deepEqual(rect("hud.avisos"), { x: 580, y: 14, w: 440, h: 0 }, "notices: centred, 440 wide, at y = 14");
+  assert.equal(cajaDe(marco("hud.minimapa"), "normal")!.dy, 96); // pulido-hud: every top offset is a multiple of 4
+  assert.deepEqual(rect("hud.avisos"), { x: 580, y: 16, w: 440, h: 0 }, "notices: centred, 440 wide, at y = 16");
   // the action bar grows with its chips (no fixed height: two rows of chips took 130 px and the second row left the screen); what is stacked
   // over it is pushed by its real height (`tras` + the page's --sitio-* variable), here 130 + 12 of air
   const sitios = { "hud.acciones": sitioDe(130, true), "hud.habilidades": sitioDe(66, true) };
   assert.deepEqual(rectDe({ ...cajaDe(marco("hud.acciones"), "normal")!, alto: 130 }, 1600, 900), { x: 620, y: 754, w: 360, h: 130 });
   assert.deepEqual(rectDe({ ...cajaDe(marco("hud.habilidades"), "normal")!, alto: 66 }, 1600, 900, sitios), { x: 620, y: 676, w: 360, h: 66 });
   assert.deepEqual(rectDe(cajaDe(marco("hud.accion"), "normal")!, 1600, 900, sitios), { x: 620, y: 612, w: 360, h: 52 }, "the prompt sits above the bar and the skills: it appears without moving them");
+  // pulido-hud: the action bar has a floor of 66 (one row of 48 px chips) and grows UP from there; bar and skills share the axis and the width
+  assert.equal(cajaDe(marco("hud.acciones"), "normal")!.altoMin, 66);
+  assert.equal(cajaDe(marco("hud.acciones"), "normal")!.ancho, cajaDe(marco("hud.habilidades"), "normal")!.ancho);
   assert.equal(cajaDe(marco("hud.chat"), "normal")!.ancho, 440);
   assert.deepEqual(rectDe({ ...cajaDe(marco("hud.chat"), "normal")!, alto: 150 }, 1600, 900), { x: 16, y: 734, w: 440, h: 150 });
   assert.equal(cajaDe(marco("hud.misiones"), "normal")!.ancho, 292);
@@ -77,7 +80,7 @@ test("cssMarcos: one rule per box, wide screens only, glass by table, plain at t
   const css = cssMarcos();
   assert.ok(css.startsWith(`@media (min-width:${ANCHO_MIN_MARCOS}px){`));
   for (const m of MARCOS_PLAZA.filter((x) => x.caja)) assert.ok(css.includes(`html[data-densidad-nivel] body ${m.selector}{position:fixed`), `${m.id} placed`);
-  assert.ok(css.includes("html[data-densidad-nivel] body #reloj{position:fixed !important;right:16px !important;left:auto !important;top:62px"));
+  assert.ok(css.includes("html[data-densidad-nivel] body #reloj{position:fixed !important;right:16px !important;left:auto !important;top:64px"));
   assert.ok(css.includes("left:calc(50% - 180px + 0px)"), "centred boxes use their width");
   for (const m of MARCOS_PLAZA.filter((x) => x.cristal)) {
     assert.ok(css.includes(`body ${m.selector}:not(:empty){background:rgba(30,26,23,.55) !important;`) && css.includes(`blur(${m.cristal}px)`), `${m.id} glass`);

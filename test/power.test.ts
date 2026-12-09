@@ -13,7 +13,7 @@ function drawsIn(p: ReturnType<typeof createPower>, ms: number, f: { hidden: boo
   return n;
 }
 
-test("mobile class: 30 fps cap, pixel ratio 1.25; desktop 60 fps, ratio 2", () => {
+test("mobile class: 30 fps cap, pixel ratio 1.25; desktop on auto up to 120 fps, ratio 2", () => {
   const p = createPower(phone), d = createPower(desk);
   assert.equal(p.mobile, true);
   assert.equal(p.pixelRatio(), 1.25);
@@ -21,7 +21,7 @@ test("mobile class: 30 fps cap, pixel ratio 1.25; desktop 60 fps, ratio 2", () =
   const n = drawsIn(p, 1000, { hidden: false, active: true });
   assert.ok(n >= 28 && n <= 31, `phone drew ${n} in 1 s`);
   const m = drawsIn(d, 1000, { hidden: false, active: true });
-  assert.ok(m >= 58 && m <= 61, `desktop drew ${m} in 1 s`);
+  assert.ok(m >= 118 && m <= 121, `desktop drew ${m} in 1 s`);
 });
 
 test("idle draws 10-15 fps on mobile, hidden draws nothing, battery mode is cooler", () => {
@@ -192,4 +192,61 @@ test("E1: leaving XR starts a clean measure: nothing counted inside carries over
   for (let t = 0; t < 20000 && primero < 0; t += 1000 / 60) if (p.reportCost(18, 1000 / 60)) primero = t;
   assert.ok(primero >= 7000, `changed ${primero} ms after leaving XR`);
   assert.ok(p.scale < 1, "the flat governor works again outside XR");
+});
+
+// ---- QA round 3 (lane B): a cap is an average rate, whatever the display's refresh rate ----
+/** Draws per second over `ms` of a display that refreshes at `hz` (callbacks on clean multiples of the period, like a vsync). */
+function fpsEn(p: ReturnType<typeof createPower>, hz: number, f: { hidden: boolean; active: boolean }, ms = 10000) {
+  let n = 0;
+  for (let k = 0; k * (1000 / hz) < ms; k++) if (p.shouldDraw(k * (1000 / hz), f)) n++;
+  return (n * 1000) / ms;
+}
+
+test("a 60 fps cap draws ~60 fps on 75, 90, 144, 165 and 240 Hz displays (it used to draw 37, 45, 48, 55)", () => {
+  for (const hz of [60, 75, 90, 100, 120, 144, 165, 240]) {
+    const p = createPower(desk); p.setMaxFps(60);
+    const fps = fpsEn(p, hz, { hidden: false, active: true });
+    assert.ok(fps >= 59 && fps <= 61, `${hz} Hz display: ${fps} fps under a 60 fps cap`);
+  }
+});
+
+test("a cap above the display rate gives the display rate; the other caps hold at any refresh rate", () => {
+  for (const hz of [50, 59.94]) assert.ok(Math.abs(fpsEn(createPower(desk), hz, { hidden: false, active: true }) - hz) < 1, `${hz} Hz`);
+  for (const hz of [60, 75, 144]) {
+    const f30 = fpsEn(createPower(phone), hz, { hidden: false, active: true });
+    assert.ok(f30 >= 29 && f30 <= 31, `phone on ${hz} Hz: ${f30} fps under a 30 fps cap`);
+    const f12 = fpsEn(createPower(phone), hz, { hidden: false, active: false });
+    assert.ok(f12 >= 11.5 && f12 <= 12.5, `phone idle on ${hz} Hz: ${f12}`);
+    const f30d = fpsEn(createPower(desk), hz, { hidden: false, active: false });
+    assert.ok(f30d >= 29 && f30d <= 31, `desktop idle on ${hz} Hz: ${f30d}`);
+  }
+  for (const hz of [144, 165]) { const p = createPower(desk); p.setMaxFps(120); const f = fpsEn(p, hz, { hidden: false, active: true }); assert.ok(f >= 119 && f <= 121, `120 cap on ${hz} Hz: ${f}`); }
+});
+
+test("after a stall the cap does not burst to catch up, and going from idle to active takes the shorter interval at once", () => {
+  const p = createPower(desk), f = { hidden: false, active: true }; p.setMaxFps(60);
+  for (let t = 0; t < 1000; t += 1000 / 120) p.shouldDraw(t, f);
+  // 2 s stall, then 120 Hz callbacks again: at most one draw in the first 20 ms (no catch-up burst)
+  let n = 0; for (let t = 3000; t < 3020; t += 1000 / 120) if (p.shouldDraw(t, f)) n++;
+  assert.ok(n <= 2, `${n} draws in 20 ms after a stall`);
+  const q = createPower(desk); q.setMaxFps(60);
+  for (let t = 0; t < 1000; t += 1000 / 120) q.shouldDraw(t, { hidden: false, active: false }); // idle: 30 fps
+  let m = 0; for (let t = 1000; t < 1100; t += 1000 / 120) if (q.shouldDraw(t, { hidden: false, active: true })) m++;
+  assert.ok(m >= 5, `${m} draws in 100 ms right after becoming active (60 fps = 6)`);
+});
+
+test("a desktop on auto draws at the display's rate up to 120 (144 Hz → ~120, 75 Hz → 75); a phone stays at 30", () => {
+  for (const [hz, lo, hi] of [[60, 59, 61], [75, 74, 76], [90, 89, 91], [144, 119, 121], [165, 119, 121], [240, 119, 121]]) {
+    const f = fpsEn(createPower(desk), hz, { hidden: false, active: true });
+    assert.ok(f >= lo && f <= hi, `${hz} Hz on auto: ${f} fps`);
+  }
+  assert.ok(fpsEn(createPower(phone), 144, { hidden: false, active: true }) <= 31);
+});
+
+test("above 60 fps no pixels are given up: dynamic resolution still judges cost against 60 fps on the auto desktop", () => {
+  const p = createPower(desk);
+  for (let t = 0; t < 60000; t += 1000 / 120) p.reportCost(10, 1000 / 120); // 10 ms: slow for 120 fps, fine for 60
+  assert.equal(p.scale, 1, "10 ms a draw keeps full resolution");
+  for (let t = 0; t < 60000; t += 1000 / 60) p.reportCost(16, 1000 / 60); // 16 ms: slow for 60 too
+  assert.ok(p.scale < 1, "a draw that misses 60 fps still lowers resolution");
 });

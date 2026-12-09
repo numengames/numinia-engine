@@ -356,7 +356,14 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
       vistas = [...vistas.slice(0, 2), { texto: ya ? mc.desmarcar : mc.marcar, si: [], marca: ya ? "desmarcar" : "marcar" }, { texto: ya ? mc.dejar : mc.desechar, si: [], marca: "cerrar" }];
     }
     abiertos.set(e, { pnj: n.id, vistas });
-    P?.emit("dialogo", { pnj: n.id, nombre: n.nombre, texto: decir(e, n, nodo), o1: vistas[0]?.texto ?? "", o2: vistas[1]?.texto ?? "", o3: vistas[2]?.texto ?? "", o4: vistas[3]?.texto ?? "" }, { to: e });
+    P?.emit("dialogo", { pnj: n.id, nombre: n.nombre, texto: decir(e, n, nodo), o1: vistas[0]?.texto ?? "", o2: vistas[1]?.texto ?? "", o3: vistas[2]?.texto ?? "", o4: vistas[3]?.texto ?? "", ...oferta(vistas) }, { to: e });
+  };
+  /** The quest card of a conversation that offers one (an answer shown with `dar_mision`): its title, summary, steps and
+   *  rewards, so the page can lay the offer out before you accept it. A conversation that offers none sends nothing more. */
+  const oferta = (vistas: readonly Vista[]): { mision: string; titulo: string; resumen: string; objetivos: string; premios: string } | Record<string, never> => {
+    const ac = vistas.find((v) => v.accion?.tipo === "dar_mision")?.accion, m = ac && ac.tipo === "dar_mision" ? A.misiones.get(ac.mision) : undefined;
+    if (!m) return {};
+    return { mision: m.id, titulo: m.titulo, resumen: m.descripcion, objetivos: corta(m.pasos.map((s) => s.texto).join("\n"), 512), premios: recompensa(m) }; // the wire carries 512 bytes of steps: a long quest shows its first ones
   };
   const cerrar = (e: number, n: Hablante) => { abiertos.delete(e); soltarRonda(e, n.id); P?.emit("fin", { pnj: n.id, nombre: n.nombre }, { to: e }); };
   // H2: the class totals. Only counts, per quest and question step, in ONE store key per quest (`r:<quest>`): who answered, when and in which session are
@@ -445,6 +452,7 @@ export function crearMisiones(o: OpcionesMisiones = {}): ServerPart[] {
         const r = hacer(e, n, op.accion, pregunta);
         if (!r.ok) return rechazarP(e, r.motivo); // the conversation stays where it was
       }
+      if (op.qa) P?.emit("prueba", { prueba: op.qa.prueba, veredicto: op.qa.veredicto }, { to: e }); // QA in the world: the page reports this verdict (kept only by a server in QA mode)
       if (op.accion?.tipo === "despedir" || !op.ir) return cerrar(e, n);
       abrir(e, n, op.ir);
     });

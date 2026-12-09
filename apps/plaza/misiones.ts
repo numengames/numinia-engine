@@ -22,19 +22,19 @@ import { audio } from "../../packages/render/src/audio/nucleo.ts"; // S1: one au
 import type { Evaluacion } from "./evaluacion-tarjeta.ts"; // P13: the end card of a completed quest that has `evaluacion` (features/misiones/client.ts EvaluacionVista); the card itself is a lazy chunk
 import { pintarCerrar } from "./cerrar.ts";
 
-type Res = { ok: true } | { ok: false; why: string };
-type Paso = { n: number; texto: string; hecho: boolean; donde: string; tipo?: string; espera?: number; listoEn?: number };
-type Mision = { id: string; titulo: string; descripcion: string; estado: "activa" | "hecha"; paso: number; pasos: number; seguida: boolean; recompensa: string; lista: Paso[]; pistas?: false; evaluacion?: Evaluacion };
-type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
-type Grupo = { nombre: string; hechos: number; total: number };
-type Ctl = {
+export type Res = { ok: true } | { ok: false; why: string };
+export type Paso = { n: number; texto: string; hecho: boolean; donde: string; tipo?: string; espera?: number; listoEn?: number };
+export type Mision = { id: string; titulo: string; descripcion: string; estado: "activa" | "hecha"; paso: number; pasos: number; seguida: boolean; recompensa: string; lista: Paso[]; pistas?: false; evaluacion?: Evaluacion };
+export type Objetivo = { mision: string; paso: number; nombre: string; texto: string; x: number; z: number; seguida: boolean };
+export type Grupo = { nombre: string; hechos: number; total: number };
+export type Ctl = {
   libro(): Mision[]; objetivos(): Objetivo[]; senalados?(): Objetivo[]; seguir(id: string): Res; abandonar(id: string): Res; estado: { nota: string }; // P3: senalados = the objectives that point (a quest with pistas:false has none)
   resumen(): { seguida: { mision: string; grupo: Grupo | null } | null };
   dialogo(): unknown;
   alCambiar(fn: (que: "libro" | "dialogo" | "nota") => void): unknown;
   alSecuencia?(fn: (s: { tipo: string; texto?: string; sonido?: string }) => void): unknown; // U14 (5)
 };
-type Lugar = { beacon(x: number, z: number, text: string, ms: number): void; rayoDestello?(): void; vr?: { active: boolean } };
+export type Lugar = { beacon(x: number, z: number, text: string, ms: number): void; rayoDestello?(): void; vr?: { active: boolean } };
 /** Hear every event the server sends this page (main.ts: session.features.tap): the book wants «aceptada» and «avance». */
 type Oir = (fn: (feature: string, event: string, msg: Record<string, unknown>) => void) => void;
 
@@ -268,75 +268,66 @@ export function montarLibro(c: Ctl, o: {
   const senalados = () => (c.senalados ?? c.objetivos)();
   const balizar = (ob: Objetivo | undefined) => { if (ob) o.view.beacon(ob.x, ob.z, ob.nombre, BALIZA_MS); };
   const tactil = esTactil();
-  // the head stays (its close button keeps its focus across repaints); the body is drawn again on every change
-  const titulo = ligar(el("h2"), "textContent", "Adventures", "Aventuras"), cerrar = pintarCerrar(el("button", "", "cerrar"), { tecla: "J" }), cuerpo = el("div", "", "cuerpo");
-  const cabeza = el("header", "", "cabeza");
+  // the head stays (its close button keeps its focus across repaints); the body is the traveller's book (libro-vista.ts: a rail of
+  // sections, Adventures first), a lazy chunk with its own look and faces. It paints from this controller's book and calls back for the
+  // actions below; nothing here lost what the book did before (the top line, the notes, the column of light, VR, the announcements).
+  const titulo = ligar(el("h2"), "textContent", "Traveller's book", "Libro del viajero"), cerrar = pintarCerrar(el("button", "", "cerrar"), { tecla: "J" }), cuerpo = el("div", "", "cuerpo");
+  const migas = el("span", "", "lb-migas"), cabeza = el("header", "", "cabeza");
   titulo.tabIndex = -1;
   cerrar.type = "button";
-  cabeza.append(titulo, cerrar);
+  cabeza.append(titulo, migas, cerrar);
   o.panel.replaceChildren(cabeza, cuerpo);
-  const pintar = () => {
-    if (o.panel.hidden) return;
-    const libro = c.libro(), activas = libro.filter((m) => m.estado === "activa"), hechas = libro.filter((m) => m.estado === "hecha");
-    const ahoras = ahorasDe(c.objetivos()); // every step to do now (a grupo: several)
-    const partes: HTMLElement[] = [];
-    if (!libro.length) partes.push(el("p", tx(`You have no adventures yet. Talk to people in the plaza: ${cercaDeAlguien(perfil().clase)}.`, `Aún no tienes aventuras. Habla con la gente de la plaza: ${cercaDeAlguien(perfil().clase)}.`)));
-    for (const m of activas) {
-      const art = el("article", "", m.seguida ? "mision seguida" : "mision");
-      art.append(el("h3", m.titulo), el("p", m.descripcion, "descripcion"));
-      const ol = el("ol", "", "pasos");
-      for (const s of m.lista) ol.append(filaPaso(s, estadoPaso(m, s, ahoras)));
-      const seguir = el("button", m.seguida ? tx("Stop following", "Dejar de seguir") : tx("Follow", "Seguir"));
-      seguir.type = "button";
-      seguir.addEventListener("click", () => { c.seguir(m.seguida ? "" : m.id); if (!m.seguida) balizar(senalados().find((x) => x.mision === m.id)); });
-      const dejar = el("button", tx("Abandon", "Abandonar"));
-      dejar.type = "button";
-      dejar.addEventListener("click", () => c.abandonar(m.id));
-      const fila = el("div", "", "fila");
-      fila.append(seguir, dejar);
-      art.append(ol, fila);
-      if (m.recompensa) art.append(el("p", tx(`Reward: ${m.recompensa}`, `Recompensa: ${m.recompensa}`), "recompensa"));
-      partes.push(art);
-    }
-    if (hechas.length) { // a completed quest: all its steps are done, so one row with the check
-      partes.push(el("h3", tx(`Done (${hechas.length})`, `Hechas (${hechas.length})`)));
-      const ul = el("ul", "", "hechas");
-      for (const m of hechas) {
-        const li = filaPaso({ n: 0, texto: `${m.titulo}${m.recompensa ? ` · ${m.recompensa}` : ""}`, hecho: true, donde: "" }, "hecho"); li.dataset.mision = m.id;
-        if (m.evaluacion && o.evaluacion) { // P13: the card can be opened again from the book
-          const ver = el("button", tx("View evaluation", "Ver evaluación"), "ver-evaluacion"); ver.type = "button"; ver.setAttribute("aria-label", tx(`View evaluation: ${m.titulo}`, `Ver evaluación: ${m.titulo}`)); // the visible words come first (WCAG label in name)
-          ver.addEventListener("click", () => verEvaluacion(m.id, true));
-          li.append(ver);
-        }
-        ul.append(li);
-      }
-      partes.push(ul);
-    }
-    cuerpo.replaceChildren(...partes);
-  };
+  type Vista = ReturnType<typeof import("./libro-vista.ts").crearVista>;
+  let vista: Vista | undefined, vistaLista: Promise<Vista> | undefined;
+  const cargarVista = () => (vistaLista ??= import("./libro-vista.ts").then((m) => (vista = m.crearVista({
+    panel: o.panel, cuerpo, migas, libro: () => c.libro(), ahoras: () => ahorasDe(c.objetivos()),
+    aventuras: {
+      seguir: (id, seguida) => { c.seguir(seguida ? "" : id); if (!seguida) balizar(senalados().find((x) => x.mision === id)); },
+      abandonar: (id) => { c.abandonar(id); },
+      verEvaluacion: tarjeta ? (id) => { void verEvaluacion(id, true); } : undefined,
+      rumbo: (id) => {
+        const yo = o.here(), obs = senalados().filter((x) => x.mision === id);
+        if (!yo || !obs.length) return null;
+        const ob = obs.reduce((p, q) => (Math.hypot(q.x - yo.x, q.z - yo.z) < Math.hypot(p.x - yo.x, p.z - yo.z) ? q : p));
+        return { nombre: ob.nombre, texto: rumbo(ob.x - yo.x, ob.z - yo.z), dx: ob.x - yo.x, dz: ob.z - yo.z };
+      },
+      vacio: () => tx(`You have no adventures yet. Talk to people in the plaza: ${cercaDeAlguien(perfil().clase)}.`, `Aún no tienes aventuras. Habla con la gente de la plaza: ${cercaDeAlguien(perfil().clase)}.`),
+    },
+  }))).catch((e) => { vistaLista = undefined; throw e; }));
+  const abierto = () => o.boton.getAttribute("aria-expanded") === "true"; // true from the press, while the chunk comes
+  const pintar = () => { if (abierto()) vista?.pintar(); };
   /** Open or close it. Opened by hand (J, the button), the focus goes to its title; opened by itself, it stays where it
-   * was (the keys keep walking). Closing, a focus left inside lets go. */
-  const abrir = (si: boolean, foco = true) => {
+   * was (the keys keep walking). Closing, a focus left inside lets go. Every opening starts on Adventures, unless `seccion`
+   * names another one (the sheet's «See them in the book» opens it on Badges). */
+  const abrir = (si: boolean, foco = true, seccion?: Parameters<Vista["abrir"]>[0]) => {
     if (!si && o.panel.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    o.panel.hidden = !si;
     o.boton.setAttribute("aria-expanded", String(si));
-    if (si) { pintar(); if (foco) titulo.focus({ preventScroll: true }); }
+    if (!si) { o.panel.hidden = true; return; }
+    const mostrar = (v: Vista) => {
+      if (!abierto()) return; // closed again while the chunk came
+      o.panel.hidden = false; v.abrir(seccion); v.pintar();
+      if (foco) titulo.focus({ preventScroll: true });
+    };
+    if (vista) mostrar(vista);
+    else cargarVista().then(mostrar, () => { o.boton.setAttribute("aria-expanded", "false"); anunciar(tx("The book could not be loaded. Try again.", "No se pudo cargar el libro. Inténtalo otra vez.")); });
   };
+  const precargar = () => { void cargarVista().catch(() => {}); }; // a moment after the first frame, so J answers at once
+  if (typeof requestIdleCallback === "function") requestIdleCallback(precargar, { timeout: 8000 }); else setTimeout(precargar, 4000);
   alCambiarIdioma(() => pintar()); // the open book is written again in the new language
-  o.boton.addEventListener("click", () => abrir(!!o.panel.hidden));
+  o.boton.addEventListener("click", () => abrir(!abierto()));
   cerrar.addEventListener("click", () => abrir(false));
   for (const x of [o.boton, o.panel]) x.addEventListener("pointerdown", (ev) => ev.stopPropagation()); // not a joystick touch
   addEventListener("keydown", (e) => {
     // Escape closes the open book, unless a modal dialog sits on top (that one takes this Escape; the book waits for the next)
-    if (e.code === "Escape" && !o.panel.hidden && !e.repeat && !escribiendo(e) && !document.querySelector("dialog[open]")) { e.preventDefault(); abrir(false); return; }
+    if (e.code === "Escape" && abierto() && !e.repeat && !escribiendo(e) && !document.querySelector("dialog[open]")) { e.preventDefault(); abrir(false); return; }
     if (!teclas.es(e, "misiones") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e)) return;
-    abrir(o.panel.hidden);
+    abrir(!abierto());
   });
 
   // it opens by itself on accepting a quest, when the conversation that gave it has closed (and never in VR)
   const solo = abrirSolo();
   const quizasAbrir = () => {
-    if (!solo.toca({ dialogo: !!c.dialogo(), vr: !!o.view.vr?.active }) || !o.panel.hidden) return;
+    if (!solo.toca({ dialogo: !!c.dialogo(), vr: !!o.view.vr?.active }) || abierto()) return;
     abrir(true, false);
     anunciar(tactil ? tx("The adventure journal has opened.", "El libro de aventuras se ha abierto.") : tx("The adventure journal has opened: J closes it.", "El libro de aventuras se ha abierto: J lo cierra.")); // it took no focus: say it
   };
@@ -462,7 +453,7 @@ export function montarLibro(c: Ctl, o: {
       if (tarjeta && !o.view.vr?.active) verEvaluacion(String(msg.mision), false, true).then(() => { if (!tarjeta.hidden) ocultarCompletada(); });
       else anunciar(tx(`${String(msg.titulo)}: ${Number(msg.puntos) || 0} points. ${String(msg.resumen ?? "")}`, `${String(msg.titulo)}: ${Number(msg.puntos) || 0} puntos. ${String(msg.resumen ?? "")}`)); // in VR there is no card: the score is said
     }
-    if (event === "abrirLibro" && o.panel.hidden && !o.view.vr?.active) { // P3: a pick-up asked for it (the notebook): same as when a quest is accepted — it takes no focus, and never in VR
+    if (event === "abrirLibro" && !abierto() && !o.view.vr?.active) { // P3: a pick-up asked for it (the notebook): same as when a quest is accepted — it takes no focus, and never in VR
       abrir(true, false);
       anunciar(tactil ? tx("The adventure journal has opened.", "El libro de aventuras se ha abierto.") : tx("The adventure journal has opened: J closes it.", "El libro de aventuras se ha abierto: J lo cierra."));
     }
@@ -472,7 +463,6 @@ export function montarLibro(c: Ctl, o: {
     if (s.tipo === "texto" && s.texto) anunciar(s.texto);
     if (s.tipo === "sonido" && s.sonido && o.ajuste) sonarCasa(contexto, o.ajuste, s.sonido, salida);
   });
-  let esperas = ""; // U14 (5): the countdowns shown in the open book
   setInterval(() => {
     if (!o.nota.hidden && performance.now() > notaHasta) o.nota.hidden = true;
     if (bannerHasta && performance.now() > bannerHasta && o.banner) { // it fades out, then it is emptied (nothing left to read)
@@ -481,10 +471,7 @@ export function montarLibro(c: Ctl, o: {
       setTimeout(() => { if (!bannerHasta) b.replaceChildren(); }, 400);
     }
     linea();
-    if (!o.panel.hidden) {
-      const f = c.libro().flatMap((m) => m.lista.map((s) => segundosDe(s))).join(",");
-      if (f !== esperas) { esperas = f; if (/[1-9]/.test(f)) pintar(); }
-    }
+    if (abierto()) vista?.latido(); // U14 (5): the countdowns and the heading, in place
   }, 250);
-  return { abrir, pintar };
+  return { abrir, pintar, /** Open the book on one of its sections (agents, the sheet). */ abrirEn: (seccion: Parameters<Vista["abrir"]>[0]) => abrir(true, true, seccion) };
 }

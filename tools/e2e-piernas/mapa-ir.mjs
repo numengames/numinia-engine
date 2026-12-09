@@ -57,9 +57,9 @@ try {
   let llego = false;
   for (let i = 0; i < rumbos.length && !llego; i++) {
     await a.keyboard.press("m"); // the big map
-    await a.waitForSelector("#mapa-grande li[data-id='leg:" + i + "'] button.andar", { timeout: 10000 });
+    await a.waitForSelector("#libro li[data-id='leg:" + i + "'] button.andar", { timeout: 10000 });
     const inicio = await yo(a);
-    await a.click(`#mapa-grande li[data-id='leg:${i}'] button.andar`);
+    await a.click(`#libro li[data-id='leg:${i}'] button.andar`);
     // sample the position while it walks
     const t0 = Date.now(); let max = 0, prev = inicio, d = 99; const aviso = [];
     while (Date.now() - t0 < 30000) {

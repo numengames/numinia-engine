@@ -95,6 +95,7 @@ PR que añaden piezas no chocan).
 
 - [Límites de esta primera versión (y qué fila de la cola los quita)](extender/limites-de-esta-primera-version.md)
 - [Quién es quién (I1)](extender/quien-es-quien.md)
+- [El libro del viajero: añadir una sección](extender/libro-del-viajero.md)
 - [Guardar lo que tiene que sobrevivir a un reinicio (S4)](extender/guardar-lo-que-tiene-que-sobrevivir-a-un-reinicio.md)
 - [Lo que toda función declara (accesibilidad, V1: si falta, la función no se carga)](extender/lo-que-toda-funcion-declara.md)
 - [Cosas colocadas en el mundo y permisos (H1)](extender/cosas-colocadas-en-el-mundo-y-permisos.md)
@@ -149,7 +150,7 @@ PR que añaden piezas no chocan).
 - [Send backpressure (BP1): snapshots skipped for a socket that does not drain, the connection cut after 10 s (4007)](extender/contrapresion.md)
 - [HTTP routes: who may call what and what each can leak (SEC2)](extender/rutas-http.md)
 - [Connection cap per network address (O4a): `MOTOR_MAX_CONN_IP`, close code 4006](extender/tope-por-ip.md)
-- [QA mode: one switch the server allows (`MOTOR_QA=1`, `?qa=`, setting «QA mode», session marked `qa`)](extender/modo-qa.md)
+- [QA mode: one switch the server allows (`MOTOR_QA=1`, `?qa=`, setting «QA mode», session marked `qa`; the Graboso's clips kept by the server, `POST /qa/clip`)](extender/modo-qa.md)
 - [HUD frames that stack (`tras`, real heights, narrow screens, the phone dash button); `tools/hud-solapes.mjs`](extender/hud-marcos-apilados.md)
 - [Walking: a brisk real walk (2 m/s) and a blend of the stroll, brisk walk, jog and sprint loops by speed](extender/andar.md)
 - [The wrist menu in AR and changing between the flat page, AR and VR (xr-cambio.ts)](extender/menu-xr-cambio.md)
@@ -160,3 +161,4 @@ PR que añaden piezas no chocan).
 - [Reconnection (U1R): the page makes a lost socket again, as the same guest; the server lets go of the old avatar](extender/reconexion.md)
 - [The nearby list (V4): an HTML list of the people and things around you for screen readers and keyboards; key T](extender/lista-de-cercanos.md)
 - [Comfort and safety (V7): the screen's flash limiter, seated mode in VR, reduced motion](extender/comodidad.md)
+- [Escuchar y la ficha de aventura: el lector de un panel y la oferta de una persona (`pnj` v9)](extender/lector.md)

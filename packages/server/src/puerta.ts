@@ -12,7 +12,8 @@
 // The world's name: MOTOR_DOMINIO (comma-separated public names, e.g. «motor.ejemplo.com») when set — then a ticket made
 // for another world can never be replayed here; without it, the host the connection asked for (enough on a PC; the
 // log says it once). Owners add and remove agents from inside the world: /agente añadir|quitar (roles-mundo.ts), which
-// writes or deletes the file (tmp + rename) and reads the list again, no restart.
+// writes or deletes the file (tmp + rename) and reads the list again, no restart. A file put there BY HAND (file over app) is
+// found too, without a restart: a ticket from an id not on the list reads the folder again, at most once every RELEER_MS.
 import { mkdirSync, renameSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KeyObject } from "node:crypto";
@@ -22,6 +23,7 @@ import { AGENTES_CARPETA, leerAgentes, lectorAventura, validarAgente } from "./a
 import type { AgenteExterno } from "./aventura.ts";
 
 export const VISTOS_MAX = 10_000; // nonces kept at once (± 2 min of tickets); beyond, new tickets wait
+export const RELEER_MS = 5_000;   // an unknown id reads aventura/agentes/ again at most this often (a hand-placed file needs no restart)
 
 export type OpcionesPuerta = {
   aventura: string | null;                 // the adventure folder (its agentes/ is read and written)
@@ -39,7 +41,7 @@ export function crearPuerta(o: OpcionesPuerta) {
   const habitantes = o.habitantes ?? (() => new Set<string>());
   let lista = new Map<string, { a: AgenteExterno; k: KeyObject }>();
   const vistos = new Map<string, number>(); // "<id>.<nonce>" -> until (ms)
-  let dichoSinDominio = false;
+  let dichoSinDominio = false, leidoEn = -Infinity;
   const no = (porque: string) => { log(`[agentes] billete de agente de fuera rechazado (${porque})`); return null; };
 
   /** Read aventura/agentes/ again (at start and after an order): what loads and, in the log, what does not. */
@@ -56,7 +58,8 @@ export function crearPuerta(o: OpcionesPuerta) {
   const verificar = (ticket: string, anfitrion: string | undefined): { id: string; nombre: string } | null => {
     const b = leerBillete2(ticket);
     if (!b) return no("mal formado");
-    const ag = lista.get(b.id);
+    let ag = lista.get(b.id);
+    if (!ag && ahora() - leidoEn >= RELEER_MS) { leidoEn = ahora(); leer(); ag = lista.get(b.id); } // a file put in by hand since the last read
     if (!ag) return no(`«${b.id}» no está en aventura/agentes/ de este mundo`);
     const t = ahora(), desfase = b.ms - t;
     if (Math.abs(desfase) > BILLETE2_VENTANA_MS) return no(`«${b.id}»: hora fuera de ± ${BILLETE2_VENTANA_MS / 60000} min (su reloj va ${Math.round(desfase / 1000)} s ${desfase > 0 ? "adelantado" : "atrasado"})`);

@@ -19,3 +19,14 @@ test("anclar: it never covers another panel when a free side exists", () => {
   const s = sitioLibre({ x: 1200, y: 400 }, T, V, [panel]);
   assert.equal(corta({ ...s, ...T }, panel), false, JSON.stringify(s));
 });
+
+test("anclar: a big card slides along its side past the panels in the way, and never lands over the person", () => {
+  const V2 = { w: 1280, h: 720 }, C = { w: 420, h: 480 };
+  const hud = { x: 16, y: 62, w: 290, h: 126 }, mapa = { x: 1108, y: 94, w: 156, h: 156 }, barra = { x: 460, y: 480, w: 360, h: 240 };
+  const p = { x: 670, y: 220 }; // a person in the middle of the screen, the card too big for the plain spots
+  const s = sitioLibre(p, C, V2, [hud, mapa, barra]);
+  const caja = { ...s, ...C };
+  for (const o of [hud, mapa, barra]) assert.equal(corta(caja, o), false, `${JSON.stringify(s)} covers ${JSON.stringify(o)}`);
+  assert.ok(caja.x >= p.x + 28 || caja.x + caja.w <= p.x - 28, `beside the person, not over them: ${JSON.stringify(s)}`);
+  assert.ok(caja.y >= 16 && caja.y + caja.h <= V2.h - 16, "inside the window");
+});

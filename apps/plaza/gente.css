@@ -1,0 +1,102 @@
+/* «Gente» (Tab): one column, 384×560 (the size comes from the frame's --mc-ancho / --mc-alto when it sets them). Search, the two
+   lists, group headings with a stepped rule and a count, a row per person (marker, name, where, tags, distance); the row you pick opens
+   its actions right under it, inside the fixed frame. The frame itself (corners, fan, Esc + close) is not drawn here.
+   Loaded after the first frame (gente-estilo.ts). Look: maqueta pack/gente.js. */
+#gente { --n-texto3: #8A7D72; }
+#gente.gente-panel { width: min(var(--mc-ancho, 384px), calc(100vw - 16px)); height: min(var(--mc-alto, 560px), calc(100vh - 16px)); max-height: none; }
+#gente .cuerpo { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+#gente .gente-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+#gente button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* search */
+#gente .gente-buscar { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--n-linea); border-radius: 6px; background: rgba(20, 17, 15, .6); color: var(--n-texto2); }
+#gente .gente-buscar:hover { border-color: var(--n-texto2); }
+#gente .gente-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--n-texto); font: 15px var(--n-titulos); outline: none; }
+#gente .gente-buscar input::placeholder { color: var(--n-texto3); }
+#gente .gente-buscar:focus-within { border-color: var(--n-turquesa); box-shadow: 0 0 0 1px var(--n-turquesa); }
+#gente .gente-buscar:focus-within :focus-visible { outline: none !important; }
+
+/* the two lists: a slim switch */
+#gente .gente-pestanas { flex: none; display: flex; gap: 4px; }
+#gente .gente-pestanas button { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent !important; border: 1px solid var(--n-linea) !important; border-radius: 6px !important; color: var(--n-texto2) !important; font: 500 13px var(--n-titulos) !important; }
+#gente .gente-pestanas button:hover { border-color: var(--n-texto2) !important; color: var(--n-texto) !important; }
+#gente .gente-pestanas button[aria-selected="true"] { background: var(--n-elev) !important; color: var(--n-texto) !important; box-shadow: inset 0 -2px 0 var(--n-turquesa); }
+
+/* the list */
+#gente .gente-lista { flex: 1; min-height: 0; overflow: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; }
+#gente .gente-item { display: block; }
+#gente .gente-seccion { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; color: color-mix(in srgb, var(--n-ambar) 55%, transparent); }
+#gente .gente-item + .gente-seccion { margin-top: 12px; }
+#gente .gente-lista > .gente-seccion:first-child { margin-top: 4px; }
+#gente .gente-seccion::before { content: ""; flex: none; width: 16px; height: 10px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M1 9h4V5h4V1h6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M1 9h4V5h4V1h6'/%3E%3C/svg%3E") center / contain no-repeat; }
+#gente .gente-seccion span { font: 500 11px/1.2 var(--n-mono, "Geist Mono", ui-monospace, monospace); letter-spacing: .15em; text-transform: uppercase; color: var(--n-verdemar); }
+#gente .gente-seccion i { flex: 1; height: 1px; background: linear-gradient(90deg, var(--n-linea), transparent); }
+#gente .gente-seccion::after { content: attr(data-n); font: 500 12px var(--n-mono, "Geist Mono", ui-monospace, monospace); color: var(--n-texto2); }
+#gente .vacio { margin: 24px 8px; text-align: center; color: var(--n-texto2); }
+
+/* a row: marker · name + where + tags · distance */
+#gente .gente-fila { width: 100%; display: grid; grid-template-columns: 16px 1fr auto; gap: 12px; align-items: start; min-height: 52px; padding: 8px 12px !important; text-align: left; background: transparent !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto) !important; cursor: pointer; }
+#gente .gente-fila:hover { background: var(--n-elev) !important; }
+#gente .gente-fila[aria-current="true"] { background: linear-gradient(90deg, rgba(166, 218, 213, .10), var(--n-elev) 55%) !important; border-color: var(--n-linea) !important; }
+#gente .gente-fila.fuera .textos { opacity: .75; }
+#gente .gente-fila[data-ia="dormida"] .textos { opacity: .7; }
+#gente .ge-marca { width: 12px; height: 12px; box-sizing: border-box; margin: 6px 2px 0; border: 2px solid var(--n-texto3); border-radius: 50%; }
+#gente .ge-m-cerca { background: var(--n-verdemar); border-color: var(--n-verdemar); }
+#gente .ge-m-mundo { background: transparent; border-color: var(--n-verdemar); }
+#gente .ge-m-fuera { background: transparent; border-style: dotted; border-color: var(--n-texto3); }
+#gente .gente-fila .textos { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#gente .ge-nom { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+#gente .gente-fila b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+#gente .gente-fila .sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--n-texto2); }
+#gente .ge-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border: 1px solid var(--n-linea); border-radius: 6px; font-size: 12px; line-height: 1; color: var(--n-texto2); white-space: nowrap; }
+#gente .ge-tag.agente { border-color: color-mix(in srgb, var(--n-ambar) 55%, transparent); color: var(--n-texto); }
+#gente .ge-tag svg { width: 14px; height: 14px; }
+#gente .ge-dist { padding-top: 2px; min-width: 40px; text-align: right; font: 500 13px var(--n-mono, "Geist Mono", ui-monospace, monospace); color: var(--n-texto2); }
+
+/* the picked row's actions, in place */
+#gente .gente-acc { margin: 4px 0 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--n-linea); border-radius: 6px; background: rgba(41, 36, 32, .55); }
+#gente .gente-acc-cab { display: flex; gap: 12px; align-items: flex-start; }
+#gente .gente-acc-cab .retrato.busto { width: 44px; height: 44px; }
+#gente .gente-datos { flex: 1; min-width: 0; }
+#gente .gente-datos .sub { margin: 0; font-size: 13px; color: var(--n-texto2); }
+#gente .gente-datos .sub:empty { display: none; }
+#gente .gente-titulo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#gente .chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--n-linea); font-size: 12px; color: var(--n-texto2); white-space: nowrap; }
+#gente .chip.ok { color: var(--n-hecho); border-color: #3c5230; }
+#gente .gente-ahora p { margin: 0; font-size: 13px; color: var(--n-texto2); }
+#gente .gente-botones { display: flex; gap: 8px; }
+#gente .gente-botones button { flex: 1; justify-content: center; }
+#gente .gente-botones button, #gente .gente-delicados button, #gente .gente-anadir { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px !important; font-weight: 500; white-space: nowrap; }
+#gente .gente-delicados { display: flex; flex-wrap: wrap; gap: 4px 0; padding-top: 8px; border-top: 1px solid var(--n-linea); }
+#gente .gente-delicados button { padding: 0 8px !important; color: var(--n-texto2) !important; }
+#gente .gente-delicados button[aria-pressed="true"] { color: var(--n-texto) !important; background: var(--n-elev) !important; }
+#gente .gente-delicados .empuja { flex-basis: 100%; justify-content: flex-start; }
+#gente .gente-delicados button:not(.empuja) { flex: 1 1 0; justify-content: center; min-width: 0; }
+#gente button.principal { background: var(--n-accion) !important; border-color: var(--n-accion) !important; color: var(--n-accion-tinta) !important; }
+#gente button.principal:hover:not(:disabled) { background: var(--n-accion-h) !important; }
+#gente button.fantasma, #gente .gente-anadir { background: transparent !important; }
+#gente button.peligro-texto { background: transparent !important; color: #F35059 !important; }
+
+/* options, small print, status and foot */
+#gente .gente-opciones { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--n-linea); }
+#gente .opcion { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--n-texto2); font-size: 13px; }
+#gente .opcion[hidden] { display: none; }
+#gente .opcion input { width: 18px; height: 18px; flex: none; accent-color: var(--n-turquesa); }
+#gente .gente-letra { margin: 0; font-size: 11px; color: var(--n-texto2); }
+#gente .estado { flex: none; margin: 0; font: 400 12px/1.4 var(--n-mono, "Geist Mono", ui-monospace, monospace); color: var(--n-texto2); }
+#gente .estado:empty { display: none; }
+#gente .gente-pie { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--n-linea); }
+#gente .gente-cuenta { min-width: 0; font: 400 12px var(--n-mono, "Geist Mono", ui-monospace, monospace); color: var(--n-texto2); text-align: right; }
+#gente .gente-anadir { margin-left: -8px; color: var(--n-verdemar) !important; border-color: transparent !important; }
+
+/* the report form keeps its look */
+#gente-denuncia button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px !important; font-weight: 500; }
+#gente-denuncia .gente-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+#gente-denuncia .gente-letra { margin: 0 0 8px; font-size: 11px; color: var(--n-texto2); }
+
+/* phones: the panel is the whole screen (as the other panels), rows and buttons keep a 44 px target */
+html[data-aparato^="movil"] #gente.gente-panel { width: calc(100vw - 16px); height: calc(100vh - 16px); }
+@media (max-width: 480px) { #gente .gente-botones { flex-wrap: wrap; } #gente .gente-fila { min-height: 56px; } }
+@media (pointer: coarse) { #gente .gente-fila, #gente .gente-pestanas button, #gente .opcion { min-height: 44px; } }

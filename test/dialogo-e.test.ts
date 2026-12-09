@@ -57,7 +57,7 @@ async function pagina() {
     for (const f of [...captura, ...oyentes]) { if (parar) break; f(ev); }
   };
   const restaurar = () => { g.document = viejo.document; g.addEventListener = viejo.addEventListener; g.setInterval = viejo.setInterval; };
-  return { m, caja, otros, opciones: () => caja.children[2].children, tecla, pump, elegidas, usos, restaurar, actual: () => i.actual() };
+  return { m, caja, otros, opciones: () => caja.children.find((c) => c.className === "opciones")!.children, tecla, pump, elegidas, usos, restaurar, actual: () => i.actual() };
 }
 
 test("E next to a person opens the conversation and does NOT also answer option 1; a second, separate E does", async () => {

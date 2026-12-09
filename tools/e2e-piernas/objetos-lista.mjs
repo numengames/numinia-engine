@@ -95,12 +95,12 @@ try {
   await a.keyboard.press("KeyB"); // leave the builder: the map's button must bring it back
   await a.waitForFunction(() => document.getElementById("panel-construir").hidden, null, { timeout: 5000 });
   await a.evaluate(() => globalThis.__numinia.mapa.abrir());
-  await a.waitForSelector(`#mapa-grande li[data-id="c:objetos:${idOeste}"] .ver`, { state: "attached", timeout: 8000 });
-  await a.locator(`#mapa-grande li[data-id="c:objetos:${idOeste}"] .ver`).click();
-  r.mapa = { nombre: await a.evaluate(() => document.querySelector("#mapa-grande .detalle h3")?.textContent), editar: await a.locator("#mapa-grande .detalle .editar").count() };
-  await a.evaluate(() => document.querySelector("#mapa-grande .detalle")?.scrollIntoView({ block: "center" }));
+  await a.waitForSelector(`#libro li[data-id="c:objetos:${idOeste}"] .ver`, { state: "attached", timeout: 8000 });
+  await a.locator(`#libro li[data-id="c:objetos:${idOeste}"] .ver`).click();
+  r.mapa = { nombre: await a.evaluate(() => document.querySelector("#libro .detalle h3")?.textContent), editar: await a.locator("#libro .detalle .editar").count() };
+  await a.evaluate(() => document.querySelector("#libro .detalle")?.scrollIntoView({ block: "center" }));
   await foto(a, "9-mapa-seleccion-con-editar");
-  await a.locator("#mapa-grande .detalle .editar").click();
+  await a.locator("#libro .detalle .editar").click();
   await a.waitForFunction((id) => !document.getElementById("panel-construir").hidden && globalThis.__numinia.constructor.estado.seleccionado === id && /Mesa del oeste/.test(document.getElementById("ficha-objeto")?.textContent ?? ""), idOeste, { timeout: 5000 });
   r.mapa.despues = await a.evaluate(() => ({ mapaAbierto: globalThis.__numinia.mapa.abierto(), construyendo: !document.getElementById("panel-construir").hidden, sel: globalThis.__numinia.constructor.estado.seleccionado, ficha: !document.getElementById("ficha-objeto").hidden, titulo: document.querySelector("#ficha-objeto")?.textContent?.slice(0, 40) }));
   await foto(a, "10-mapa-editar-abre-construir");
@@ -109,8 +109,8 @@ try {
   b.on("pageerror", (e) => r.errors.push(String(e)));
   await b.goto(BASE); await listo(b);
   await a.evaluate(() => globalThis.__numinia.mapa.abrir());
-  const persona = await a.waitForSelector('#mapa-grande li[data-id^="p"] .ver', { state: "attached", timeout: 15000 }).then(() => true, () => false);
-  if (persona) { await a.locator('#mapa-grande li[data-id^="p"] .ver').first().click(); r.mapa.personaEditar = await a.locator("#mapa-grande .detalle .editar").count(); } else r.mapa.personaEditar = "sin persona en el mapa";
+  const persona = await a.waitForSelector('#libro li[data-id^="p"] .ver', { state: "attached", timeout: 15000 }).then(() => true, () => false);
+  if (persona) { await a.locator('#libro li[data-id^="p"] .ver').first().click(); r.mapa.personaEditar = await a.locator("#libro .detalle .editar").count(); } else r.mapa.personaEditar = "sin persona en el mapa";
   await a.evaluate(() => globalThis.__numinia.mapa.cerrar());
   await b.close();
   // leave the world as found

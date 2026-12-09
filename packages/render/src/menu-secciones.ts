@@ -32,7 +32,7 @@ export type SeccionMundo = {
 export const SECCIONES_MUNDO: readonly SeccionMundo[] = [
   { id: "tu", icono: "user", es: "Tú", en: "You", orden: 1, tecla: "C", botones: ["hud-personaje-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "gente", icono: "users", es: "Gente", en: "People", orden: 2, tecla: "Tab", botones: ["gente-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
-  { id: "bolsa", icono: "package", es: "Bolsa", en: "Bag", orden: 3, tecla: "I", botones: ["inventario-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
+  { id: "bolsa", icono: "backpack", es: "Bolsa", en: "Bag", orden: 3, tecla: "I", botones: ["inventario-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "misiones", icono: "scroll", es: "Aventuras", en: "Adventures", orden: 4, tecla: "J", botones: ["misiones"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "mapa", icono: "map-trifold", es: "Dónde estoy", en: "Where am I", orden: 5, tecla: "M", botones: ["minimapa-abrir"], aparatos: ["pc", "movil", "vr"], vr: { panel: true } },
   { id: "construir", icono: "crane-tower", es: "Construir", en: "Build", orden: 6, tecla: "B", botones: ["construir"], aparatos: ["pc", "vr"], vr: { panel: true } }, // not on a phone: a phone walks and talks (2026-10-22)

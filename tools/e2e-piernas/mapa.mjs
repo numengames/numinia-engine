@@ -72,6 +72,7 @@ async function pasada(engine) {
     ok("redibujo", quieto <= (movimientos > 0 ? 11 : 2) && andando >= (metros > 1 ? 1 : 0) && andando <= 11, { quieto2s: quieto, cambiosDeMarcadores: movimientos, andando2s: andando, metrosAndados: metros, tecla: teclaAndada, busyQuieto });
     // 3) a block placed 3 m in front of A is a marker with its name, in the list with its direction in words
     const n0 = await a.evaluate(() => globalThis.__numinia.session.features.stateOf("objetos").size);
+    await a.evaluate(() => globalThis.__numinia.mapa.capas.poner("objetos", true)); // the «Objetos» layer starts off (Map v2.2): a block is a marker only once it is on
     await a.evaluate(() => globalThis.__numinia.constructor.colocar("bloque"));
     await espera(a, (n) => { const g = globalThis.__numinia; return !!g.constructor.estado.seleccionado && g.session.features.stateOf("objetos").size > n; }, n0, 5000);
     idBloque = await a.evaluate(() => globalThis.__numinia.constructor.estado.seleccionado);
@@ -81,10 +82,10 @@ async function pasada(engine) {
     await a.evaluate(() => globalThis.__numinia.mapa.capas.poner("objetos", true));
     const marcador = await espera(a, (id) => globalThis.__numinia.mapa.marcadores().some((m) => m.id === `c:objetos:${id}` && m.tipo === "objeto" && m.nombre === "Bloque"), idBloque, 5000);
     ok("bloqueEsMarcador", marcador);
-    // 4) M opens the big map; its picture of the zone is generated, has things in it, and has north up
+    // 4) M opens the book on «Mapa» (the one map; 07-12); its picture of the zone is generated, has things in it, and has north up
     const busyAntes = await a.evaluate(() => globalThis.__numinia.view.busy()); // read just before opening it: whatever else keeps the page drawing (living characters, the block just placed) is in this reading too
     await a.keyboard.press("KeyM");
-    const abierto = await espera(a, () => document.getElementById("mapa-grande")?.open === true, null, 3000);
+    const abierto = await espera(a, () => !document.getElementById("libro")?.hidden && !!document.querySelector("#libro .lb-area.lb-seccion-mapa") && document.getElementById("mapa-grande")?.open !== true, null, 3000);
     const imagen = await espera(a, () => (globalThis.__numinia.mapa.imagen()?.conCosas ?? 0) > 100, null, 20000);
     const img = await a.evaluate(() => globalThis.__numinia.mapa.imagen());
     // the plaza has two landmark pillars (hitos-plaza.ts): the golden one 18 m EAST of the centre, the red one 18 m SOUTH. North up =
@@ -127,13 +128,17 @@ async function pasada(engine) {
     // 5b) C2: «Ir» (icon button) remembers where you were; «Volver» appears and, pressed, forgets the origin
     const sinOrigen = await a.evaluate(() => globalThis.__numinia.mapa.puedeVolver());
     await a.locator(`${fila} .ir`).click();
-    const conOrigen = await espera(a, () => globalThis.__numinia.mapa.puedeVolver() && !!document.querySelector("#mapa-grande .detalle .volver"), null, 3000);
-    await a.locator("#mapa-grande .detalle .volver").click();
+    // 07-12: a trip closes the window so you SEE it; the origin is remembered and «Volver» is on the card when the book opens again
+    const cierraAlIr = await espera(a, () => document.getElementById("libro")?.hidden === true && document.getElementById("mapa-grande")?.open !== true, null, 3000);
+    await a.keyboard.press("KeyM");
+    const conOrigen = await espera(a, () => globalThis.__numinia.mapa.puedeVolver() && !!document.querySelector("#libro .detalle .volver") && !document.getElementById("libro").hidden, null, 3000);
+    await a.locator("#libro .detalle .volver").click();
     const sinVolver = await espera(a, () => !globalThis.__numinia.mapa.puedeVolver(), null, 3000);
-    ok("irYvolver", sinOrigen === false && conOrigen && sinVolver, { sinOrigen, conOrigen, sinVolver });
+    const cierraAlVolver = await espera(a, () => document.getElementById("libro")?.hidden === true, null, 3000);
+    ok("irYvolver", sinOrigen === false && cierraAlIr && conOrigen && sinVolver && cierraAlVolver, { sinOrigen, cierraAlIr, conOrigen, sinVolver, cierraAlVolver });
     // 6) I opens «Tú» (the map closes) with your name and no device numbers (they live in Ajustes › Gráficos); Escape closes it
     await a.keyboard.press("KeyC");
-    const fichaAbierta = await espera(a, () => document.getElementById("ficha")?.open === true && document.getElementById("mapa-grande")?.open === false, null, 3000);
+    const fichaAbierta = await espera(a, () => document.getElementById("ficha")?.open === true && document.getElementById("mapa-grande")?.open !== true && document.getElementById("libro")?.hidden !== false, null, 3000);
     const nombre = await a.evaluate(() => globalThis.__numinia.session.who?.nombre ?? "");
     const textoFicha = await a.evaluate(() => globalThis.__numinia.ficha.texto());
     const aparato = await a.evaluate(() => document.querySelector("#ajustes fieldset[data-grupo=aparato]")?.textContent ?? "");

@@ -1,4 +1,4 @@
-// anclar (Pablo 11-11): a box that stays beside someone in the world (the person talking to you, the one who gave your quest),
+// anclar (11-11): a box that stays beside someone in the world (the person talking to you, the one who gave your quest),
 // and never covers another panel. Every frame while shown: their head on the screen → the first free spot around them (right,
 // left, above, below; the side away from the centre first, where your own character stands), kept inside the window. When no spot
 // is free it takes the one that covers least. Phones keep their own bottom sheets (nothing here runs on a coarse pointer).
@@ -7,7 +7,7 @@ const HUECO = 56, MARGEN = 16;
 
 /** Panels a box beside someone must not cover (the visible ones only; the box itself is skipped). */
 export const OCUPADOS = ["#hud-personaje", "#barra-arriba", "#mision-seguida", "#minimapa", "#libro", "#dialogo", "#mision-ahora",
-  "#panel-construir", "#dock-construir", "#acciones", "#chat", ".panel-j5[open]", "#ficha-objeto", "#interactuar", "#avisos-pila"];
+  "#panel-construir", "#dock-construir", "#acciones", "#chat", ".panel-j5[open]", "#ficha-objeto", "#interactuar", "#avisos-pila", "#habilidades"];
 
 const corta = (a: Caja, b: Caja): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
@@ -22,6 +22,20 @@ export function sitioLibre(p: { x: number; y: number }, t: { w: number; h: numbe
     const tapa = ocupado.reduce((s, o) => s + corta(c, o), 0);
     if (tapa === 0) return { x: c.x, y: c.y };
     if (tapa < menos) { menos = tapa; mejor = c; }
+  }
+  // A big box (the quest card, 2026-12-07) rarely fits the plain spots: slide it along its side, further from the person
+  // and up or down past the panels in the way, and take the free spot that moves least. Still beside them, never over them.
+  const lados = p.x >= ventana.w / 2 ? [1, -1] : [-1, 1];
+  const ys = [p.y - 40, ...ocupado.flatMap((o) => [o.y + o.h + 8, o.y - t.h - 8])];
+  for (const lado of lados) {
+    const x0 = lado > 0 ? p.x + HUECO : p.x - HUECO - t.w, xs = [x0, ...ocupado.map((o) => (lado > 0 ? o.x + o.w + 8 : o.x - t.w - 8)), lado > 0 ? ventana.w - MARGEN - t.w : MARGEN];
+    const libres = xs.filter((x) => (lado > 0 ? x >= x0 : x <= x0)).flatMap((x) => ys.map((y) => dentro(x, y)))
+      .filter((c) => (lado > 0 ? c.x >= p.x + HUECO / 2 : c.x + c.w <= p.x - HUECO / 2) && ocupado.every((o) => corta(c, o) === 0));
+    if (libres.length) {
+      const d = (c: Caja): number => Math.abs(c.x - x0) + Math.abs(c.y - (p.y - 40));
+      const c = libres.reduce((a, b) => (d(b) < d(a) ? b : a));
+      return { x: c.x, y: c.y };
+    }
   }
   return { x: mejor.x, y: mejor.y };
 }

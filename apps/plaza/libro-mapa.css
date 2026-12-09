@@ -1,0 +1,51 @@
+/* «Mapa» (libro-mapa.ts): the layers on the left, the map's own drawing on the page. The big map's rules in mapa.css are scoped to
+   #mapa-grande, so what the lent drawing and detail card need is restated here, under the section's own prefix. */
+.lb-mapa-izq { gap: 8px; }
+.lb-mapa-capas { display: flex; flex-direction: column; gap: 2px; }
+/* the layers as chips (icon, name, count): they wrap in one or two rows, so the list of places below keeps its room.
+   `#libro.lb-caja` matches the specificity of the book's own row rule (libro.css), which this page only reshapes. */
+#libro.lb-caja .lb-mapa-capas { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+#libro.lb-caja .lb-mapa-capas .lb-etiqueta { flex: 1 0 100%; }
+#libro.lb-caja .lb-mapa-capas .lb-fila { display: inline-flex; align-items: center; width: auto; min-height: 44px; gap: 8px; padding: 0 12px; border-radius: 6px; }
+#libro.lb-caja .lb-mapa-capas .lb-fila .lb-fila-t small { display: none; } /* shown or hidden is the chip's pressed state (aria-pressed) */
+#libro.lb-caja .lb-mapa-capas .lb-fila[aria-pressed="true"] { background: var(--lb-elevada) !important; border-color: var(--n-turquesa, #018EA1) !important; box-shadow: none !important; }
+#libro.lb-caja .lb-mapa-capas .lb-fila[aria-pressed="false"] { opacity: .6; }
+/* the places: the map's own list and search, lent to this page (rows of the map: name, then walk · go · mark, 44 px each) */
+.lb-mapa-lista { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.lb-mapa-lista h3 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* a name for the list, for screen readers only: the layers label above says what the page is */
+.lb-mapa-lista #mapa-buscar { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--n-linea, #3A332D); border-radius: 6px; background: var(--n-fondo, #14110F); color: var(--n-texto, #F9EBDC); font: 14px var(--lb-sans); }
+.lb-mapa-lista #mapa-buscar:focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: 2px; }
+.lb-mapa-lista #mapa-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-mapa-lista #mapa-lista li { display: flex; gap: 4px; margin: 0; }
+.lb-mapa-lista #mapa-lista button { min-height: 44px; border: 1px solid var(--n-linea, #3A332D); border-radius: 6px; background: rgba(41, 36, 32, .72); color: var(--n-texto, #F9EBDC); font: 500 13px/1.3 var(--lb-sans); cursor: pointer; }
+.lb-mapa-lista #mapa-lista .ver { flex: 1; min-width: 0; padding: 4px 10px; text-align: left; overflow-wrap: anywhere; }
+.lb-mapa-lista #mapa-lista .ic { flex: none; width: 44px; min-width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.lb-mapa-lista #mapa-lista .andar { background: var(--n-accion, #017C8D); border-color: var(--n-accion, #017C8D); color: var(--n-accion-tinta, #fff); }
+.lb-mapa-lista #mapa-lista button:hover:not(:disabled) { border-color: var(--n-verdemar, #A6DAD5); }
+.lb-mapa-lista #mapa-lista button:focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: 2px; }
+.lb-mapa-lista #mapa-lista button:disabled { opacity: .45; cursor: not-allowed; }
+.lb-mapa-apagada { color: var(--lb-texto3); }
+.lb-mapa-pag { padding: 0; overflow: hidden; background: var(--n-fondo, #14110F); border-color: var(--n-linea, #3A332D); }
+.lb-mapa-lienzo { position: absolute; inset: 0; }
+.lb-mapa-lienzo .lienzo { position: absolute; inset: 0; }
+.lb-mapa-lienzo canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.lb-mapa-lienzo canvas:focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: -2px; }
+.lb-mapa-lienzo .controles { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+.lb-mapa-lienzo .estado-imagen { position: absolute; left: 8px; top: 8px; margin: 0; color: #23303b; font-weight: 600; }
+.lb-mapa-lienzo button, .lb-mapa-detalle button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--n-linea, #3A332D); border-radius: 6px;
+  background: rgba(20, 17, 15, .78); color: var(--n-texto, #F9EBDC); font: 500 14px var(--lb-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.lb-mapa-lienzo button:hover, .lb-mapa-detalle button:hover:not(:disabled) { border-color: var(--n-verdemar, #A6DAD5); }
+.lb-mapa-lienzo button:focus-visible, .lb-mapa-detalle button:focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: 2px; }
+.lb-mapa-detalle button:disabled { opacity: .5; cursor: not-allowed; }
+.lb-mapa-detalle .detalle { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 8px 4px; }
+.lb-mapa-detalle h3 { margin: 0; font: 500 18px/1.2 var(--lb-sans); color: var(--n-texto, #F9EBDC); }
+.lb-mapa-detalle p { margin: 0; font: 13px/1.4 var(--lb-sans); color: var(--n-texto2, #C4B5A6); }
+.lb-mapa-detalle .andar { background: var(--n-accion, #017C8D); border-color: var(--n-accion, #017C8D); }
+@media (max-width: 720px) {
+  /* on a phone the map is on top and the detail, the layers and the places scroll below it */
+  .lb-mapa-cuerpo { grid-template-rows: minmax(200px, 40%) minmax(0, 1fr); }
+  .lb-mapa-cuerpo .lb-izq, .lb-mapa-cuerpo:not(.lb-leyendo) .lb-pag { display: flex; }
+  .lb-mapa-cuerpo.lb-leyendo .lb-izq { display: flex; }
+  .lb-mapa-cuerpo .lb-pag { order: -1; position: relative; min-height: 200px; }
+  .lb-mapa-izq { max-height: none; overflow-y: auto; margin-bottom: 0; }
+}

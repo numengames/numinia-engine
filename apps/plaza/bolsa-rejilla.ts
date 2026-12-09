@@ -28,6 +28,28 @@ const COLOR_HEX: Record<string, string> = { verde: "#6fcf7f", azul: "#5aa2ff", p
 const COLOR_TIPO: Record<Objeto["tipo"], string> = { arma: "#e59a5c", reliquia: "#b78cff", token: "#c3ceda", captura: "#c3ceda" };
 export const colorDe = (o: Pick<Objeto, "tipo" | "color">): string => COLOR_HEX[o.color] ?? COLOR_TIPO[o.tipo];
 
+/** The house rarity of a slot (the palette of the screens: common, uncommon, rare, epic, legendary; «coral» = a red token). Drives the slot's
+ * border and glyph colour through `data-r` in bolsa.css, so no colour outside the house palette is ever written by the page. */
+export type Rareza = "comun" | "poco" | "raro" | "epico" | "legendario" | "coral";
+const RAREZA_DE_NOMBRE: Record<string, Rareza> = { plateada: "comun", verde: "poco", azul: "raro", dorada: "legendario", roja: "coral" };
+const RAREZA_DE_TIPO: Record<Objeto["tipo"], Rareza> = { arma: "raro", reliquia: "epico", token: "comun", captura: "comun" };
+export const rarezaDe = (o: Pick<Objeto, "tipo" | "color">): Rareza => RAREZA_DE_NOMBRE[o.color] ?? RAREZA_DE_TIPO[o.tipo];
+
+/** What the tabs above the grid show: everything, the gear (weapons and relics), the seeds (tokens) or the catch. */
+export type Filtro = "todo" | "equipo" | "semillas" | "pesca";
+export const FILTROS: readonly Filtro[] = ["todo", "equipo", "semillas", "pesca"];
+export const filtroDe = (o: Pick<Objeto, "tipo">): Exclude<Filtro, "todo"> => o.tipo === "arma" || o.tipo === "reliquia" ? "equipo" : o.tipo === "token" ? "semillas" : "pesca";
+export const tituloFiltro = (f: Filtro): string => f === "todo" ? tx("All", "Todo") : f === "equipo" ? tx("Gear", "Equipo") : f === "semillas" ? tx("Seeds", "Semillas") : tx("Catch", "Pesca");
+/** The bag's slots seen through a tab: the objects of that kind first, in the same order, then empty sockets up to `huecos`
+ * (the same length as the unfiltered grid, so the box never changes size). «todo» is the grid as it is. */
+export function filtrar(bolsa: readonly (Objeto | null)[], f: Filtro): (Objeto | null)[] {
+  if (f === "todo") return [...bolsa];
+  const v = bolsa.filter((o): o is Objeto => !!o && filtroDe(o) === f);
+  return [...v, ...Array.from({ length: Math.max(0, bolsa.length - v.length) }, () => null)];
+}
+/** How many bag objects each tab holds (the carried ones live in the equipment row, not in the bag). */
+export const cuentaFiltro = (bolsa: readonly (Objeto | null)[], f: Filtro): number => bolsa.filter((o) => !!o && (f === "todo" || filtroDe(o) === f)).length;
+
 export type Plano = { equipo: (Objeto | null)[]; bolsa: (Objeto | null)[]; ocupados: number; huecos: number; llena: boolean };
 /** Objects → slots. `equipo[0]` is the weapon, `equipo[1..3]` the relics; `bolsa` has exactly `huecos` entries (null = an empty socket),
  * the not-carried objects in the order they arrive (a thing put back returns to the place it had). More objects than slots (a server that

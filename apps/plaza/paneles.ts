@@ -9,6 +9,7 @@ import { alCambiarIdioma, tx } from "../../packages/feature/src/idioma.ts";
 import { esMovil } from "../../packages/client/src/movil.ts"; // U24: a phone names no key
 import { pintarCerrar } from "./cerrar.ts";
 import { hacerArrastrable } from "./arrastrar.ts";
+import { piezaDeId, vestirMarco } from "./marco-casa.ts";
 export { escribiendo };
 
 /** Say something politely to screen readers (the page's aria-live region, as the features' announcements do). */
@@ -50,6 +51,7 @@ export function crearDialogo(o: { id: string; titulo: string | (() => string); t
   cabeza.append(h2, cerrarB);
   const cuerpo = document.createElement("div"); cuerpo.className = "cuerpo";
   dialog.append(cabeza, cuerpo);
+  vestirMarco(dialog, { pieza: piezaDeId(o.id) }); // the house frame (marco-casa.ts): every dialog of the page wears it
   document.body.appendChild(dialog);
   o.boton.setAttribute("aria-haspopup", "dialog"); o.boton.setAttribute("aria-controls", o.id);
   o.boton.setAttribute("aria-expanded", "false"); rotular();

@@ -1,0 +1,101 @@
+/* The Bag (inventario.ts): the inside of the house screen «bolsa» (416 × 560), as in the approved pack (pack/bolsa.js).
+   The frame (corners, fan, Esc + X) is the frame lane's: this file only sizes the box when no frame has (--mc-ancho/--mc-alto)
+   and paints what is inside. Colours: the house variables of tema.css (--n-*) and the palette's rarity colours; no shadows, two radii (6, 8). */
+#inventario, .bolsa-tip, .bolsa-fantasma {
+  --r-comun: #8A7D72; --r-poco: #8FC46B; --r-raro: #5D9BD6; --r-epico: #A98BE0; --r-legendario: #EFA517; --r-coral: #F35059;
+  --tx3: #8A7D72; --c: var(--r-comun);
+}
+:is(#inventario) [data-r="comun"], .bolsa-tip[data-r="comun"], .bolsa-fantasma[data-r="comun"] { --c: var(--r-comun); }
+:is(#inventario) [data-r="poco"], .bolsa-tip[data-r="poco"], .bolsa-fantasma[data-r="poco"] { --c: var(--r-poco); }
+:is(#inventario) [data-r="raro"], .bolsa-tip[data-r="raro"], .bolsa-fantasma[data-r="raro"] { --c: var(--r-raro); }
+:is(#inventario) [data-r="epico"], .bolsa-tip[data-r="epico"], .bolsa-fantasma[data-r="epico"] { --c: var(--r-epico); }
+:is(#inventario) [data-r="legendario"], .bolsa-tip[data-r="legendario"], .bolsa-fantasma[data-r="legendario"] { --c: var(--r-legendario); }
+:is(#inventario) [data-r="coral"], .bolsa-tip[data-r="coral"], .bolsa-fantasma[data-r="coral"] { --c: var(--r-coral); }
+html:not([data-aparato^="movil"]) #inventario { width: min(var(--mc-ancho, 416px), calc(100vw - 16px)); top: 64px; bottom: auto; margin-top: 0; max-height: calc(100vh - 76px); }
+html:not([data-aparato^="movil"]) #inventario[open] { height: min(var(--mc-alto, 560px), calc(100vh - 76px)); }
+#inventario .cuerpo { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+#inventario .bolsa { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 12px; }
+#inventario .etiqueta { font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .15em; text-transform: uppercase; color: var(--tx3); }
+#inventario .mono { font-family: "Geist Mono", ui-monospace, monospace; }
+/* the seam: stitched dashes either side of a stepped clasp */
+#inventario .costura { display: flex; align-items: center; gap: 8px; height: 12px; flex: none; color: rgba(239, 165, 23, .55); }
+#inventario .costura::before, #inventario .costura::after { content: ""; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--tx3) 0 4px, transparent 4px 8px); opacity: .55; }
+#inventario .costura svg { width: 48px; height: 12px; flex: none; }
+/* what you carry */
+#inventario .llevas { display: flex; align-items: center; gap: 12px; flex: none; }
+#inventario .llevas .etiqueta { flex: 1; min-width: 0; }
+#inventario .equipo { display: flex; gap: 8px; flex: none; }
+/* tabs with counts */
+#inventario .bolsa-tabs { display: flex; flex: none; border-bottom: 1px solid var(--n-linea); }
+#inventario button.bolsa-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 0 4px; background: none !important; border: 0 !important; border-radius: 6px 6px 0 0 !important;
+  color: var(--tx3) !important; font: 500 13px "Geist", system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color 120ms; }
+#inventario button.bolsa-tab:hover { color: var(--n-texto2) !important; }
+#inventario button.bolsa-tab[aria-selected="true"] { color: var(--n-texto) !important; box-shadow: inset 0 -2px 0 var(--n-turquesa) !important; }
+#inventario button.bolsa-tab .mono { font-size: 11px; color: var(--tx3); }
+#inventario button.bolsa-tab:focus-visible { outline: 2px solid var(--n-verdemar); outline-offset: -2px; }
+/* the grid */
+#inventario .bolsa-lista { flex: 1; min-height: 0; padding: 4px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--n-linea) transparent; }
+#inventario .rejilla { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#inventario .hueco { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; touch-action: manipulation;
+  background: rgba(20, 17, 15, .6) !important; border: 1px solid var(--n-linea) !important; border-radius: 6px !important; color: var(--n-texto2) !important; transition: border-color 120ms; }
+#inventario .hueco[data-r]:not([data-r="comun"]) { border-color: color-mix(in srgb, var(--c) 55%, var(--n-linea)) !important; color: var(--c) !important; }
+#inventario .hueco:not(.vacio):hover { border-color: var(--tx3) !important; }
+#inventario .hueco.eq { width: 48px; }
+#inventario .hueco.vacio { background: rgba(20, 17, 15, .3) !important; opacity: .7; cursor: default; }
+#inventario .hueco.vacio.eq { border-style: dashed !important; border-color: rgba(138, 125, 114, .5) !important; opacity: 1; color: var(--tx3) !important; }
+#inventario .hueco[data-arrastrable] { touch-action: none; cursor: grab; }
+#inventario .hueco.arrastrando { opacity: .35; }
+#inventario .hueco .ic { display: grid; place-items: center; width: 100%; height: 100%; pointer-events: none; }
+#inventario .hueco .ic svg { width: 56%; height: 56%; }
+#inventario .hueco.eq .ic svg { width: 50%; height: 50%; }
+#inventario .hueco .ic.silueta { opacity: .5; }
+#inventario .hueco .n { position: absolute; right: 3px; bottom: 2px; padding: 0 3px; border-radius: 4px; background: rgba(20, 17, 15, .75); color: var(--n-texto); font: 500 11px/1.35 "Geist Mono", ui-monospace, monospace; pointer-events: none; }
+#inventario .hueco.sel { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+#inventario .hueco:focus-visible { outline: 3px solid var(--n-verdemar); outline-offset: 2px; z-index: 1; }
+#inventario .equipo.destino, #inventario .rejilla.destino { outline: 2px dashed var(--n-ambar); outline-offset: 4px; }
+#inventario .hueco.nuevo { animation: bolsa-nuevo 1.3s ease-out 1; }
+@keyframes bolsa-nuevo { 0%, 40% { outline: 2px solid var(--n-ambar); outline-offset: 2px; transform: scale(1.08); } 100% { outline: 2px solid transparent; outline-offset: 2px; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #inventario .hueco.nuevo { animation: none; outline: 2px solid var(--n-ambar); outline-offset: 2px; } }
+/* slots used and Prestige */
+#inventario .bolsa-pie { display: flex; align-items: center; gap: 12px; flex: none; min-height: 24px; }
+#inventario .medidor { flex: 1; height: 4px; border-radius: 2px; background: var(--n-linea); overflow: hidden; }
+#inventario .medidor i { display: block; height: 100%; background: var(--n-verdemar); border-radius: 2px; transition: width 200ms; }
+#inventario .medidor.llena i { background: var(--r-coral); }
+#inventario .cuenta { font-size: 13px; color: var(--n-texto); }
+#inventario .cuenta.llena { color: var(--r-coral); }
+#inventario .prestigio { display: flex; align-items: center; gap: 4px; padding-left: 12px; border-left: 1px solid var(--n-linea); color: var(--n-ambar); font-size: 13px; }
+#inventario .prestigio[hidden] { display: none; }
+#inventario .prestigio .mono { color: var(--n-texto); }
+/* the detail strip: always the same height, whichever object is picked */
+#inventario .ficha-objeto { position: relative; box-sizing: border-box; flex: none; height: 136px; display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--n-linea); border-radius: 8px; background: rgba(20, 17, 15, .55); overflow: hidden; }
+#inventario .ficha-objeto::before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(58, 51, 45, .6); border-radius: 6px; pointer-events: none; }
+#inventario .ficha-objeto h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 20px; color: var(--n-texto); overflow-wrap: anywhere; }
+#inventario .ficha-objeto p { margin: 0; }
+#inventario .ficha-objeto .cab { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+#inventario .ficha-objeto .cab > div { min-width: 0; }
+#inventario .ficha-objeto .gran { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--c) 55%, var(--n-linea)); border-radius: 6px; background: rgba(20, 17, 15, .6); color: var(--c); }
+#inventario .ficha-objeto .tipo { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; color: var(--n-texto2); }
+#inventario .ficha-objeto .tipo i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+#inventario .ficha-objeto .valor { font: 400 12px/16px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
+#inventario .ficha-objeto p.vacio { font-size: 13px; line-height: 20px; color: var(--n-texto2); }
+#inventario .ficha-objeto .resumen { font-size: 12px; color: var(--n-verdemar); }
+#inventario .ficha-objeto .acciones, #inventario .ficha-objeto .soltar-pregunta { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+#inventario .ficha-objeto .soltar-pregunta { flex-wrap: wrap; }
+#inventario .ficha-objeto .pregunta { flex: 1 1 100%; font-size: 13px; line-height: 20px; color: var(--n-texto); }
+#inventario .ficha-objeto button.accion { min-height: 44px; padding: 0 16px; background: var(--n-accion) !important; color: #fff !important; border: 1px solid transparent !important; border-radius: 6px !important; font: 500 14px "Geist", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+#inventario .ficha-objeto button.accion:hover { background: var(--n-accion-h) !important; }
+#inventario .ficha-objeto button.accion.soltar, #inventario .ficha-objeto button.accion.soltar-si { margin-left: auto; background: transparent !important; color: var(--r-coral) !important; border-color: var(--n-linea) !important; }
+#inventario .ficha-objeto button.accion.soltar:hover, #inventario .ficha-objeto button.accion.soltar-si:hover { background: rgba(211, 52, 64, .14) !important; }
+#inventario .ficha-objeto button.accion.soltar-no { background: transparent !important; color: var(--n-texto) !important; border-color: var(--n-linea) !important; }
+#inventario .ficha-objeto button.accion.soltar-no:hover { border-color: var(--n-verdemar) !important; color: var(--n-verdemar) !important; }
+#inventario .ficha-objeto button.accion:focus-visible { outline: 3px solid var(--n-verdemar); outline-offset: 2px; }
+@media (max-width: 720px) {
+  #inventario .bolsa { padding: 8px 12px 12px; }
+  #inventario .ficha-objeto { height: auto; min-height: 136px; }
+}
+@media (max-height: 640px) { #inventario .ficha-objeto { height: auto; min-height: 120px; } }
+/* the tooltip and the drag ghost sit on the page, not in the panel */
+.bolsa-tip { position: absolute; z-index: 5; display: grid; max-width: 220px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--c) 55%, var(--n-linea)); border-radius: 6px; background: rgba(20, 17, 15, .95); color: var(--n-texto); font: 12px/1.35 "Geist", system-ui, sans-serif; pointer-events: none; }
+.bolsa-tip[hidden] { display: none; }
+.bolsa-tip span { color: var(--n-texto2); font-size: 11px; }
+.bolsa-fantasma { position: fixed; z-index: 60; display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--c); border-radius: 6px; background: rgba(20, 17, 15, .9); color: var(--c); pointer-events: none; transform: translate(-50%, -50%); }

@@ -389,3 +389,7 @@ export function levantarSuela(actual: number, suela: number, dt: number, baja = 
 /** One frame of an exponential approach (1/s `ritmo`), frame-rate independent. */
 export const acercarA = (actual: number, meta: number, dt: number, ritmo: number): number =>
   Math.abs(meta - actual) < 0.001 ? meta : actual + (meta - actual) * (1 - Math.exp(-ritmo * Math.max(0, dt)));
+
+/** Per-foot slope clearance (m, 1/s): the most an ankle is brought up to stay out of a slope, how far above the root the surface under a sole is
+ * looked for, and how fast the lift rises when a foot sinks and relaxes when it does not (avatares-vrm.ts `ajustarPies`). */
+export const PIE_MAX_M = 0.4, PIE_ALCANCE_M = 0.35, PIE_SUBE = 120, PIE_BAJA = 25;

@@ -152,7 +152,12 @@ export const LIM_FASES = 8; // most named phases of a card
 export type Condicion = { mision: string; estado: Estado; paso?: string; tiene?: string };
 export type Accion = { tipo: "dar_mision" | "avanzar_paso" | "entregar"; mision: string } | { tipo: "despedir" };
 /** P17: `neutra` (only ever `true`; absent = false) marks an option without `accion` in a question node that is NOT a wrong answer («can you repeat that?»). */
-export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion; neutra?: true };
+export type Opcion = { texto: string; si: Condicion[]; ir?: string; accion?: Accion; neutra?: true; qa?: PruebaQA };
+/** QA tests inside a world: an option may say «choosing me is the verdict of this test» (`qa: { prueba, veredicto }`). The server tells the
+ * page of the one who chose (event `prueba`); the page reports it to the session log, which keeps it only when the server runs in QA mode
+ * (packages/server/src/sesiones.ts, report kind `prueba`; docs/extender/qa-aventura.md). The conversation itself works as without it. */
+export const VEREDICTOS_QA = ["pasa", "en_parte", "no_pasa"] as const;
+export type PruebaQA = { prueba: string; veredicto: (typeof VEREDICTOS_QA)[number] };
 export type Nodo = { texto: string; opciones: Opcion[] };
 export type Apariencia = { modelo: string; escala: number };
 /** A deterministic conversation: which node opens (the first `entrada` whose `si` holds) and the nodes. A person's or, P3, a
@@ -654,13 +659,21 @@ function leerDialogo(v: unknown, path: string, is: Issue[], cosa = false): Dialo
     campos(n, ["texto", "opciones"], p, is);
     const opciones = lista(n.opciones, `${p}.opciones`, 0, LIM.opciones, is, true).map((x, i) => {
       const po = `${p}.opciones[${i}]`, oo = objeto(x, po, is) ?? {};
-      campos(oo, ["texto", "si", "ir", "accion", "neutra"], po, is);
+      campos(oo, ["texto", "si", "ir", "accion", "neutra", "qa"], po, is);
       const op: Opcion = { texto: texto(oo.texto, `${po}.texto`, LIM.opcion, is), si: condiciones(oo.si, `${po}.si`, is) };
       if (oo.ir !== undefined) { op.ir = id(oo.ir, `${po}.ir`, is); if (op.ir && !(op.ir in nodosO)) is.push({ path: `${po}.ir`, message: `no hay ningún nodo «${op.ir}» (hay: ${nombresNodos.join(", ")})` }); }
       const ac = accion(oo.accion, `${po}.accion`, is, cosa);
       if (ac) op.accion = ac;
       if (oo.neutra === true) op.neutra = true; // P17: not a wrong answer in a question node
       else if (oo.neutra !== undefined && oo.neutra !== false) is.push({ path: `${po}.neutra`, message: "true (esta opción no cuenta como respuesta errónea en una pregunta: «¿puede repetirlo?») o quítelo" });
+      if (oo.qa !== undefined) { // QA tests in the world: the verdict this option stands for
+        const q = objeto(oo.qa, `${po}.qa`, is) ?? {};
+        campos(q, ["prueba", "veredicto"], `${po}.qa`, is);
+        const veredicto = (VEREDICTOS_QA as readonly unknown[]).includes(q.veredicto) ? (q.veredicto as PruebaQA["veredicto"]) : null;
+        if (!veredicto) is.push({ path: `${po}.qa.veredicto`, message: `uno de: ${VEREDICTOS_QA.join(", ")}` });
+        const prueba = id(q.prueba, `${po}.qa.prueba`, is);
+        if (veredicto && prueba) op.qa = { prueba, veredicto };
+      }
       return op;
     });
     nodos[k] = { texto: texto(n.texto, `${p}.texto`, LIM.linea, is), opciones };

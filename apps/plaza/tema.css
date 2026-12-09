@@ -247,10 +247,10 @@ html[data-densidad-nivel="normal"]:not(.menos-movimiento) #chat:has(#chat-form:n
 @media (min-width: 900px) {
   body #mision-seguida { padding: 5px 14px !important; line-height: 26px; }
   #reloj { z-index: 4; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 82px; padding: 0 10px; margin: 0; pointer-events: auto; font: 12px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .05em; white-space: nowrap; }
-  #reloj svg { flex: none; stroke: var(--n-verdemar); fill: none; stroke-width: 1.6; }
+  #reloj svg { flex: none; color: var(--n-verdemar); fill: currentColor; stroke: none; } /* pulido-hud: the house clock (Phosphor), no longer a hand-drawn stroke */
   body #minimapa canvas { width: min(152px, 30vmin); height: min(152px, 30vmin); }
   body #minimapa { align-items: flex-end; }
-  body #libro { right: 16px !important; top: 340px !important; width: 292px !important; max-height: calc(100% - 356px) !important; }
+  body #libro { right: 16px !important; top: 344px !important; width: 292px !important; max-height: calc(100% - 360px) !important; }
   body #hud { top: 60px; left: 16px; }
   /* the chat: a 440×150 box in Normal (lines settle at the bottom), a taller one in Completo; empty = no box */
   html[data-densidad-nivel="normal"] #chat-lista:not(:empty), html[data-densidad-nivel="completo"] #chat-lista:not(:empty) { display: flex; flex-direction: column; box-sizing: border-box; max-height: none; padding: 10px 14px; line-height: 1.45; }
@@ -304,14 +304,14 @@ html[data-aparato^="movil"] #avisos-pila { left: calc(var(--sl, 0px) + var(--m, 
    packages/client/src/cristal.ts and are proven AA there (test/cristal.test.ts compares this block with them). Off at «Baja»
    quality / battery mode (data-sin-cristal, marcos.ts), in high contrast, on the phone profile (a blur per frame heats a phone)
    and when the system asks for less transparency: those keep the plain surface above. ---- */
-html:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) :is(#ajustes[open], .panel-j5[open]) {
+html:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) :is(#ajustes[open], .panel-j5[open]), html:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) #libro.marco-casa:not([hidden]) {
   background: rgba(20, 17, 15, 0.78) !important; -webkit-backdrop-filter: blur(14px) saturate(1.2) brightness(0.85); backdrop-filter: blur(14px) saturate(1.2) brightness(0.85); border-color: rgba(249,235,220,.2) !important;
 }
 html:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) #barra-arriba > .menu-barra:not([hidden]) {
   background: rgba(20, 17, 15, 0.78) !important; -webkit-backdrop-filter: blur(10px) saturate(1.2) brightness(0.85); backdrop-filter: blur(10px) saturate(1.2) brightness(0.85); border-color: rgba(249,235,220,.2) !important;
 }
 @media (prefers-reduced-transparency: reduce) {
-  html :is(#ajustes[open], .panel-j5[open], #barra-arriba > .menu-barra:not([hidden])) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--n-sup) !important; }
+  html :is(#ajustes[open], .panel-j5[open], #libro.marco-casa:not([hidden]), #barra-arriba > .menu-barra:not([hidden])) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--n-sup) !important; }
 }
 /* ---- ajustes as a window: categories left, settings right (MMO interface, M2) ---- */
 #ajustes { inset: 50% auto auto 50% !important; transform: translate(-50%, -50%); width: min(940px, calc(100vw - 20px)) !important; height: min(640px, calc(100vh - 20px)); display: none; flex-direction: column; padding: 0 !important; }
@@ -320,35 +320,7 @@ html:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) #
 #ajustes .cabecera h2 { margin-right: auto; }
 #ajustes .cabecera input[type=search] { width: 220px; padding: 6px 10px; background: var(--n-fondo) !important; color: var(--n-texto) !important; border: 1px solid var(--n-linea); border-radius: 6px; font: inherit; }
 #ajustes .estado { margin: 0; padding: 0 16px; }
-#ajustes .ajustes-cuerpo { flex: 1; display: flex; min-height: 0; }
-#ajustes nav { width: 210px; flex: none; padding: 10px; border-right: 1px solid var(--n-linea); overflow: auto; }
-#ajustes nav [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
-#ajustes nav button { display: flex; gap: 10px; align-items: center; justify-content: flex-start; text-align: left; background: transparent !important; border: 0 !important; color: var(--n-texto2) !important; }
-#ajustes nav button[aria-selected="true"] { background: var(--n-elev, #292420) !important; color: var(--n-texto) !important; box-shadow: inset 2px 0 var(--n-turquesa, #018EA1); }
-#ajustes nav button[hidden] { display: none; }
-#ajustes #ajustes-grupos { flex: 1; overflow: auto; padding: 4px 22px 14px; }
-#ajustes #ajustes-grupos fieldset { border: 0 !important; padding: 0; margin: 0; }
-#ajustes #ajustes-grupos legend { padding: 8px 0 4px; font: 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .15em; text-transform: uppercase; color: var(--n-verdemar); }
-#ajustes .ajuste { padding: 12px 0; }
-#ajustes .vacio { color: var(--n-texto2); }
-#ajustes button.grande { width: 100%; margin-top: 12px; background: var(--n-accion, #017C8D) !important; color: #fff !important; }
-#ajustes .pie { margin: 0; padding: 10px 16px; border-top: 1px solid var(--n-linea); display: flex; gap: 8px; justify-content: flex-end; }
-#ajustes .version-motor { margin: 0; padding: 0 16px 8px; }
-/* MIS-239: folded sections (a phone / a narrow window, class set by menu-ajustes.ts): no strip of tabs, each category is a
-   heading that opens its settings under it — one open at a time */
-#ajustes .cat-cab { display: none; }
-#ajustes.acordeon nav { display: none; }
-#ajustes.acordeon .ajustes-cuerpo { flex-direction: column; }
-#ajustes.acordeon #ajustes-grupos { padding: 4px 12px 14px; }
-#ajustes.acordeon .cat { border-bottom: 1px solid var(--n-linea); }
-#ajustes.acordeon .cat-cab { display: flex; width: 100%; min-height: 48px; gap: 12px; align-items: center; justify-content: flex-start; text-align: left; padding: 8px 6px; background: transparent !important; border: 0 !important; border-radius: 0 !important; color: var(--n-texto) !important; font-size: 1.05em; }
-#ajustes.acordeon .cat-cab > span { flex: 1; }
-#ajustes.acordeon .cat-cab > svg:last-child { transition: transform .15s; }
-#ajustes.acordeon .cat-cab[aria-expanded="true"] { color: var(--n-turquesa, #018EA1) !important; font-weight: 600; }
-#ajustes.acordeon .cat-cab[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: none; }
-#ajustes.acordeon .cat-cuerpo { padding: 0 6px 8px; }
-#ajustes.acordeon .cat:not(.abierta) > .cat-cuerpo { display: none; }
+/* the inside of the settings window (categories, rows, footer, folded sections, key table) is in ajustes.css, loaded after the first frame */
 #ajustes.acordeon .cabecera input[type=search] { flex: 1; min-width: 0; width: auto; }
 @media (max-width: 700px) {
   #ajustes { height: calc(100vh - 20px); }
@@ -372,7 +344,7 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #editar-ui :focus-visible { outline: 2px solid var(--n-turquesa, #018EA1); outline-offset: 1px; }
 
 /* ---- M4: the character HUD (#hud-personaje). Colours only from the variables above; the box and glass come from the table. ---- */
-#hud-personaje { box-sizing: border-box; padding: 10px 12px; color: var(--n-texto); font-size: 12px; pointer-events: auto; }
+#hud-personaje { box-sizing: border-box; min-height: 132px; padding: 12px; color: var(--n-texto); font-size: 12px; pointer-events: auto; }
 #hud-personaje .hp-cab { margin-bottom: 6px; font-size: 15px; }
 #hud-personaje .hp-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #hud-personaje .hp-etq { color: var(--n-texto2); letter-spacing: .04em; display: inline-flex; align-items: center; gap: 2px; }
@@ -447,32 +419,8 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #barra-arriba .menu-barra > #compartir-pantalla[aria-pressed="true"] { border-color: var(--n-verdemar) !important; }
 /* the minimap: the round picture IS the button of the big map (M); the wheel over it zooms */
 #minimapa #minimapa-abrir { display: block; padding: 0 !important; margin: 0; border: 0 !important; background: none !important; border-radius: 50% !important; cursor: pointer; line-height: 0; min-width: 0 !important; min-height: 0 !important; }
-#minimapa #minimapa-abrir:hover canvas { outline: 1px solid var(--n-texto2); outline-offset: 1px; }
-/* MIS-257: the north button rides the minimap's rim (mapa.ts sets its transform); a bold N on an amber disc (dark ring: it reads on the beige map) */
-#minimapa .caja { position: relative; }
-#minimapa #minimapa-norte { position: absolute; left: 0; top: 0; width: 24px; height: 24px; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50% !important; border: 2px solid var(--n-fondo) !important; background: var(--n-ambar) !important; color: var(--n-fondo) !important; box-shadow: 0 1px 5px rgba(0, 0, 0, .5); cursor: pointer; line-height: 1; transition: background .15s, color .15s; }
-#minimapa #minimapa-norte .letra { font: 800 13px/1 "Geist Mono", ui-monospace, monospace; pointer-events: none; }
-#minimapa #minimapa-norte:hover { background: var(--n-fondo) !important; color: var(--n-ambar) !important; border-color: var(--n-ambar) !important; }
-#minimapa #minimapa-norte:focus-visible { outline: 2px solid var(--n-verdemar); outline-offset: 2px; }
-#minimapa #minimapa-norte .icono { pointer-events: none; }
-/* Map v2.2: the filter's magnifying glass, on the minimap's lower-left rim (the north button's twin) */
-#minimapa #minimapa-filtro { position: absolute; left: 0; bottom: 0; width: 26px; height: 26px; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50% !important; border: 1px solid var(--n-ambar) !important; background: var(--n-fondo) !important; color: var(--n-ambar) !important; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); cursor: pointer; line-height: 0; transition: background .15s, color .15s; }
-#minimapa #minimapa-filtro:hover { background: var(--n-ambar) !important; color: var(--n-fondo) !important; }
-#minimapa #minimapa-filtro:focus-visible { outline: 2px solid var(--n-verdemar); outline-offset: 2px; }
-#minimapa #minimapa-filtro .icono { pointer-events: none; }
-/* Lane H: on a finger-driven screen the minimap's two small buttons (the compass and the magnifying glass) get a 44 × 44 box, the size of a thumb.
-   The round picture the person sees stays the same 28 px: the disc is painted by the box's own background and the extra is only touchable space, so
-   the map is not covered by anything new. The magnifying glass moves 8 px out into the square's empty corner so its box takes less of the map. */
-@media (pointer: coarse) {
-  #minimapa #minimapa-norte, #minimapa #minimapa-filtro { width: 44px; height: 44px; border: 0 !important; box-shadow: none !important; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45));
-    background: radial-gradient(circle closest-side, var(--n-fondo) 0 12.5px, var(--n-ambar) 13px 14px, transparent 14.5px) !important; }
-  /* the north keeps its own look (a bold dark N on an amber disc in a dark ring, MIS-257) inside the same 44 px box */
-  #minimapa #minimapa-norte { background: radial-gradient(circle closest-side, var(--n-ambar) 0 10px, var(--n-fondo) 10.5px 12px, transparent 12.5px) !important; }
-  #minimapa #minimapa-filtro { left: -8px; bottom: -8px; }
-  #minimapa #minimapa-norte:hover, #minimapa #minimapa-filtro:hover { background: radial-gradient(circle closest-side, var(--n-ambar) 0 14px, transparent 14.5px) !important; }
-}
+/* the minimap's own buttons (north, filter, open the map) and its ring live in mapa.css, in the house frame */
+#minimapa #minimapa-norte .icono, #minimapa #minimapa-filtro .icono { pointer-events: none; }
 :root { --botones-alto: 0px !important; }
 @media (pointer: coarse) { :root { --botones-alto: 0px !important; } }
 /* your card, top left: a real button laid over it opens your sheet (I) */
@@ -488,7 +436,6 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 /* ux2-tu — «Tú» (I): the player sheet at production level (rediseño v2, story B; maqueta p2). Horizontal tabs, two columns on
    Personaje (your avatar's render / who you are), chips for the Estado ladder, badge tiles; the HUD card's portrait; the
    read-only «Este aparato» and «Tu identidad» groups in Ajustes. Colours only from the house variables. */
-#ficha { width: min(96vw, 980px); }
 #ficha header { padding: 14px 16px; gap: 10px; justify-content: flex-start; border-bottom: 1px solid var(--n-linea); }
 #ficha header h2 { font-size: 18px !important; }
 #ficha header .tecla { font: 500 12px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
@@ -499,85 +446,14 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #ficha .pestanas button:hover { color: var(--n-texto) !important; }
 #ficha .pestanas button[aria-selected="true"] { color: var(--n-texto) !important; border-bottom-color: var(--n-turquesa) !important; }
 #ficha .pestanas button:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: -2px; }
-#ficha .hoja { flex: 1 1 auto; min-height: min(540px, 62vh); overflow: auto; padding: 16px 20px 20px; } /* the same height on every tab: no jump */
-#ficha .hoja[data-pestana="personaje"] { padding: 0; }
 #ficha .hoja section + section { margin-top: 14px; }
-#ficha .hoja[data-pestana="personaje"] section + section { margin: 0; padding: 0 24px 20px 364px; }
 #ficha .hoja h3 { font: 600 12px "Geist", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--n-verdemar); margin: 0 0 8px; }
 #ficha .nota { color: var(--n-texto2); font-size: 13px; margin: 8px 0 0; }
-#ficha .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--n-linea); background: transparent; font: 500 12px "Geist", system-ui, sans-serif; color: var(--n-texto2); }
-#ficha .chip.ok { color: var(--n-hecho); border-color: color-mix(in srgb, var(--n-hecho) 40%, var(--n-linea)); }
-#ficha .chip.aviso { color: var(--n-ambar); border-color: color-mix(in srgb, var(--n-ambar) 45%, var(--n-linea)); }
-#ficha .chip.mal { color: var(--n-texto); background: color-mix(in srgb, var(--n-grana) 30%, transparent); border-color: var(--n-grana); }
-#ficha .tu-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-/* Personaje: the figure column (render on a soft gradient) and the data column */
-#ficha .tu-personaje { display: flex; min-height: 540px; }
-#ficha .tu-figura { flex: 0 0 340px; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px; border-right: 1px solid var(--n-linea); background: radial-gradient(ellipse at 50% 60%, #2a2f3a, transparent 70%); }
-#ficha .tu-marco { flex: 1 1 auto; display: grid; place-items: center; width: 100%; min-height: 0; }
-#ficha .tu-marco img { display: block; height: min(440px, 52vh); width: auto; max-width: 100%; object-fit: contain; }
-#ficha .tu-silueta { display: grid; place-items: center; width: 220px; height: min(440px, 52vh); color: var(--n-texto2); opacity: .55; }
-#ficha .tu-acciones { display: flex; gap: 8px; }
-#ficha .tu-acciones button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; min-width: 40px; padding: 0 12px; font: 500 14px "Geist", system-ui, sans-serif; cursor: pointer; }
-#ficha .tu-acciones button.tu-girar { padding: 0; width: 40px; }
-#ficha .tu-acciones button[hidden] { display: none; }
-#ficha .tu-datos { flex: 1 1 auto; min-width: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 22px; }
-#ficha .tu-cabeza { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#ficha .tu-nombre { margin: 0; font: 600 26px/1.15 "Geist", system-ui, sans-serif; color: var(--n-texto); overflow-wrap: anywhere; }
-#ficha .tu-linea { margin: -18px 0 0; color: var(--n-texto2); font-size: 14px; }
-#ficha .tu-bloque[hidden] { display: none; }
-#ficha .tu-bloque h4 { font: 600 12px "Geist", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--n-verdemar); margin: 0 0 8px; }
-#ficha .tu-bloque p { margin: 0; }
-#ficha .tu-bloque .nota { margin-top: 8px; }
-#ficha .escalera { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; font: inherit; }
-#ficha .escalera li { padding: 0 10px; border-radius: 13px; background: transparent; }
-#ficha .escalera li[aria-current="step"] { background: transparent; }
-#ficha .tu-barra-fila { display: flex; align-items: center; gap: 12px; }
-#ficha .tu-barra { flex: 1; height: 10px; border-radius: 5px; background: var(--n-linea); overflow: hidden; }
-#ficha .tu-barra i { display: block; height: 100%; background: var(--n-verdemar); }
-#ficha .tu-num { font: 500 13px "Geist Mono", ui-monospace, monospace; color: var(--n-texto); }
-#ficha ul.insignias { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; }
-#ficha li.insignia { width: 64px; height: 64px; border-radius: 8px; border: 1px solid var(--n-linea); display: grid; place-items: center; background: var(--n-elev); color: var(--n-ambar); }
-#ficha li.insignia.no { background: transparent; border-style: dashed; color: var(--n-texto2); opacity: .7; }
-#ficha ul.insignias.grandes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-#ficha ul.insignias.grandes li.insignia { width: auto; height: auto; min-height: 64px; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; place-items: center start; column-gap: 10px; padding: 10px 12px; }
-#ficha ul.insignias.grandes li.insignia .icono { grid-row: 1 / 3; justify-self: center; }
-#ficha ul.insignias.grandes .nombre { color: var(--n-texto); font-weight: 600; font-size: 14px; }
-#ficha ul.insignias.grandes .mision { color: var(--n-texto2); font-size: 12px; }
-/* MIS-257: what you carry (4 slots) and the adventures under way, on the Personaje screen itself */
-#ficha .tu-datos { gap: 12px; padding: 14px 24px; }
-#ficha .tu-datos .tu-bloque h4 { margin-bottom: 6px; }
-#ficha .tu-personaje li.insignia { width: 48px; height: 48px; }
-#ficha .tu-carga { display: flex; align-items: center; gap: 12px; }
-#ficha .tu-carga h4 { margin: 0; flex: none; }
-#ficha .tu-carga .tu-barra-fila { flex: 1; min-width: 0; }
-#ficha .tu-linea { margin: -10px 0 0; }
-#ficha .tu-equipo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-#ficha .tu-hueco { --c: var(--n-linea); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-width: 0; border-radius: 8px; border: 1px solid var(--c); background: var(--n-elev); color: var(--n-texto); }
-#ficha .tu-hueco.vacio { background: transparent; border-style: dashed; border-color: var(--n-linea); color: var(--n-texto2); opacity: .75; }
-#ficha .tu-hueco .nom { font-size: 12px; line-height: 1.25; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ficha .tu-lista-aventuras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-#ficha .tu-aventura { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--n-linea); background: var(--n-elev); }
-#ficha .tu-aventura.seguida { border-color: color-mix(in srgb, var(--n-turquesa) 55%, var(--n-linea)); }
-#ficha .tu-aventura .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-#ficha .tu-aventura .titulo { font-weight: 600; font-size: 14px; color: var(--n-texto); overflow-wrap: anywhere; }
-#ficha .tu-aventura .paso { flex: none; font: 500 12px "Geist Mono", ui-monospace, monospace; color: var(--n-texto2); }
-#ficha .tu-aventura .tu-barra { height: 6px; margin-top: 6px; }
-#ficha .tu-aventura .sig { margin: 6px 0 0; font-size: 13px; color: var(--n-texto2); overflow-wrap: anywhere; }
-#ficha .tu-aventuras .nota button { margin-left: 4px; padding: 4px 10px; font: 500 13px "Geist", system-ui, sans-serif; cursor: pointer; }
 #ficha .tu-cuenta { margin: 0 0 12px; color: var(--n-texto2); font: 500 13px "Geist Mono", ui-monospace, monospace; }
-@media (max-width: 760px) {
-  #ficha .tu-personaje { flex-direction: column; min-height: 0; }
-  #ficha .tu-figura { flex: none; border-right: 0; border-bottom: 1px solid var(--n-linea); }
-  #ficha .tu-marco img, #ficha .tu-silueta { height: 280px; }
-  #ficha .hoja[data-pestana="personaje"] section + section { padding: 0 16px 16px; }
-  #ficha .tu-datos { padding: 16px; order: -1; } /* on a phone the game side (name, kit, adventures) comes first, the render after */
-  #ficha .tu-figura { border-bottom: 0; border-top: 1px solid var(--n-linea); }
-  #ficha .tu-hueco .nom { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-}
 /* the HUD card: your bust on the left opens «Tú» */
 #hud-personaje:not([hidden]) { display: flex; gap: 12px; align-items: flex-start; }
 #hud-personaje .hp-cuerpo { flex: 1 1 auto; min-width: 0; }
-#hud-personaje .hp-retrato { flex: none; width: 56px; height: 56px; padding: 0; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--n-linea); border-radius: 6px; background: #2a2f3a; color: var(--n-texto2); cursor: pointer; }
+#hud-personaje .hp-retrato { flex: none; width: 56px; height: 56px; padding: 0; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--n-linea); border-radius: 6px; background: var(--n-elev); color: var(--n-texto2); cursor: pointer; }
 #hud-personaje .hp-retrato:hover { border-color: var(--n-texto2); }
 #hud-personaje .hp-retrato:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
 #hud-personaje .hp-retrato img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -586,71 +462,20 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 #ajustes fieldset.solo-lectura dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 #ajustes fieldset.solo-lectura dt { color: var(--n-texto2); }
 #ajustes fieldset.solo-lectura dd { margin: 0; color: var(--n-texto); overflow-wrap: anywhere; }
-/* ux2-gente */
-/* «Gente» (L) — tabs, the list on the left (bust 44 px, name, where, a green dot when connected), the
-   person picked on the right (full-body portrait, name + «En <mundo>», «Ahora», one main action; the delicate ones apart,
-   at the bottom). Narrow screens show one of the two (data-vista). Maqueta p3 (rediseño v2). */
-#gente.gente-panel { width: min(96vw, 1080px); }
-#gente .cuerpo { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-#gente header { padding: 12px 16px; gap: 12px; }
-#gente header h2 { margin-right: auto; font-size: 18px; }
-#gente .gente-anadir, #gente .gente-botones button, #gente .gente-delicados button, #gente-denuncia button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px !important; font-weight: 500; }
-#gente .gente-pestanas { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--n-linea); }
-#gente .gente-pestanas button { background: transparent !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; padding: 12px 14px !important; color: var(--n-texto2) !important; font: 500 14px var(--n-titulos) !important; min-height: 44px; }
-#gente .gente-pestanas button[aria-selected="true"] { color: var(--n-texto) !important; border-bottom-color: var(--n-turquesa) !important; }
-#gente .gente-cuerpo { display: flex; min-height: min(480px, 70vh); max-height: calc(92vh - 140px); }
-#gente .gente-izq { flex: 0 0 290px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-right: 1px solid var(--n-linea); overflow: auto; }
-#gente .gente-buscar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--n-linea); border-radius: 6px; background: var(--n-fondo); color: var(--n-texto2); }
-#gente .gente-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--n-texto); font: 14px var(--n-titulos); outline: none; }
-#gente .gente-buscar:focus-within { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
-#gente .gente-lista { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
-#gente .gente-seccion { margin: 12px 10px 4px; font: 600 11px var(--n-titulos); letter-spacing: .06em; text-transform: uppercase; color: var(--n-texto2); }
-#gente .gente-fila { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 10px !important; min-height: 60px; text-align: left; background: transparent !important; border: 1px solid transparent !important; border-radius: 6px !important; color: var(--n-texto) !important; cursor: pointer; }
-#gente .gente-fila:hover { background: var(--n-elev) !important; }
-#gente .gente-fila[aria-current="true"] { background: var(--n-elev) !important; border-color: var(--n-linea) !important; }
-#gente .gente-fila.fuera { opacity: .6; }
-#gente .gente-fila .textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#gente .gente-fila b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#gente .gente-fila .sub { font-size: 12px; color: var(--n-texto2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ux2-gente: the «Gente» panel's own look is in gente.css (loaded after the first frame); what the card in the world shares stays here */
 /* an AI in the list and the card: its name, the «IA» chip (the house green, as the map diamond), asleep a little dimmer */
 #gente .nombre-ia, #gente-tarjeta .nombre-ia { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #gente .nombre-ia b, #gente-tarjeta .nombre-ia b { min-width: 0; }
 #gente .marca-ia, #gente-tarjeta .marca-ia { flex: none; padding: 0 6px; border: 1px solid #14897a; border-radius: 4px; color: #14897a; font: 600 10px/16px var(--n-titulos); letter-spacing: .06em; }
-#gente .gente-fila[data-ia="dormida"] .textos { opacity: .7; }
-#gente .gente-nombre-linea { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* burbujas: the small label while you are inside a voice bubble, above the abilities row, centred; and the icon in «Gente» */
 #burbuja-cartel { position: fixed; left: 50%; bottom: 248px; transform: translateX(-50%); max-width: min(90vw, 440px); padding: 6px 12px; border: 1px solid var(--n-linea); border-radius: 999px; background: var(--n-elev); color: var(--n-texto); font: 500 12px "Geist", system-ui, sans-serif; text-align: center; pointer-events: none; z-index: 5; }
 #burbuja-cartel[hidden] { display: none; }
 #gente .insignia-burbuja, #gente-tarjeta .insignia-burbuja { flex: none; display: inline-flex; align-items: center; color: var(--n-texto2); }
 #gente .insignia-baculo, #gente-tarjeta .insignia-baculo { flex: none; display: inline-flex; align-items: center; color: var(--n-ambar, #efa517); }
 #gente .punto, #gente-tarjeta .punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--n-hecho); }
-#gente .vacio { color: var(--n-texto2); margin: 10px; }
-#gente .opcion { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 8px 10px 0; color: var(--n-texto2); font-size: 13px; }
-#gente .opcion[hidden] { display: none; }
-#gente .opcion input { width: 18px; height: 18px; accent-color: var(--n-turquesa); }
-#gente .gente-letra, #gente-denuncia .gente-letra { margin: auto 10px 2px; padding-top: 10px; font-size: 11px; color: var(--n-texto2); }
-#gente .estado { margin: 0; padding: 6px 16px; min-height: 1.4em; font-size: 12px; color: var(--n-texto2); border-top: 1px solid var(--n-linea); }
-#gente .estado:empty { display: none; }
-#gente .gente-der { flex: 1; display: flex; min-width: 0; }
-#gente .gente-nadie { flex: 1; display: grid; place-items: center; color: var(--n-texto2); padding: 20px; text-align: center; }
-#gente .gente-figura { flex: 0 0 210px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 60%, #2a2f3a, transparent 70%); }
-#gente .gente-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 22px 18px 18px 6px; overflow: auto; }
-#gente .gente-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#gente .gente-nombre { margin: 0; font: var(--n-titulos-peso) 26px/1.15 var(--n-titulos); color: var(--n-texto); overflow-wrap: anywhere; }
-#gente .gente-datos .sub { margin: 4px 0 0; color: var(--n-texto2); }
-#gente .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--n-linea); font-size: 12px; color: var(--n-texto2); white-space: nowrap; }
-#gente .chip.ok { color: var(--n-hecho); border-color: #3c5230; }
-#gente .gente-ahora h4 { margin: 0 0 6px; font: 600 12px var(--n-titulos); letter-spacing: .06em; text-transform: uppercase; color: var(--n-verdemar); }
-#gente .gente-ahora p { margin: 0; font-size: 14px; }
-#gente .gente-botones, #gente-denuncia .gente-botones { display: flex; gap: 8px; flex-wrap: wrap; }
-#gente .gente-delicados { margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--n-linea); }
-#gente .gente-delicados .empuja { margin-left: auto; }
-#gente button.principal, #gente-tarjeta button.principal { background: var(--n-accion) !important; border-color: var(--n-accion) !important; color: var(--n-accion-tinta) !important; }
-#gente button.principal:hover:not(:disabled), #gente-tarjeta button.principal:hover { background: var(--n-accion-h) !important; }
-#gente button.fantasma { background: transparent !important; }
-#gente button.peligro-texto, #gente-tarjeta button.peligro-texto { background: transparent !important; color: #F35059 !important; }
-#gente button:disabled { opacity: .5; cursor: not-allowed; }
-#gente .gente-volver { display: none; align-self: flex-start; background: transparent !important; border: 0 !important; color: var(--n-texto2) !important; padding: 0 !important; min-height: 44px; }
+#gente-tarjeta button.principal { background: var(--n-accion) !important; border-color: var(--n-accion) !important; color: var(--n-accion-tinta) !important; }
+#gente-tarjeta button.principal:hover { background: var(--n-accion-h) !important; }
+#gente-tarjeta button.peligro-texto { background: transparent !important; color: #F35059 !important; }
 /* portraits: the house avatar's picture, or a silhouette (never a hole) */
 .retrato { flex: none; display: grid; place-items: center; overflow: hidden; color: var(--n-texto2); }
 .retrato.busto { width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--n-linea); background: #2a2f3a; }
@@ -659,18 +484,6 @@ html.menos-movimiento #ajustes.acordeon .cat-cab > svg:last-child { transition: 
 .retrato.cuerpo img { height: min(420px, 60vh); width: auto; max-width: 100%; object-fit: contain; display: block; }
 .retrato.apagado img { filter: grayscale(1); opacity: .7; }
 .retrato.silueta { opacity: .75; }
-@media (max-width: 760px) {
-  #gente .gente-cuerpo { min-height: 0; max-height: calc(92vh - 130px); }
-  #gente .gente-izq { flex: 1; border-right: 0; }
-  #gente .gente-cuerpo[data-vista="ficha"] .gente-izq, #gente .gente-cuerpo[data-vista="lista"] .gente-der { display: none; }
-  #gente .gente-der { flex-direction: column; overflow: auto; }
-  #gente .gente-figura { flex: none; height: 220px; }
-  #gente .gente-figura .retrato.cuerpo img { height: 210px; }
-  #gente .gente-info { padding: 12px 16px 16px; }
-  #gente .gente-volver { display: inline-flex; }
-  #gente header .gente-anadir span { display: none; }
-  #gente .gente-botones button, #gente .gente-delicados button, #gente .gente-fila { min-height: 44px; }
-}
 /* the report form */
 #gente-denuncia { width: min(92vw, 440px); }
 #gente-denuncia textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--n-linea); border-radius: 6px; background: var(--n-fondo); color: var(--n-texto); font: 14px var(--n-titulos); resize: vertical; }
@@ -881,21 +694,6 @@ html[data-aparato^="movil"] #ficha-objeto .acciones { margin-top: 10px; }
 #libro li.paso > button.ver-evaluacion { grid-column: 2; justify-self: start; margin-top: 4px; padding: 2px 10px; font-size: 12px; }
 
 /* keymap v1: Settings → Controls, two columns (Default | Yours) */
-#ajustes .controles-tabla { margin-top: 10px; }
-#ajustes .controles-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#ajustes .controles-tabla caption { text-align: left; color: var(--n-texto); opacity: .75; padding: 4px 0; }
-#ajustes .controles-tabla th, #ajustes .controles-tabla td { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(238, 242, 246, .12); vertical-align: middle; }
-#ajustes .controles-tabla thead th { position: sticky; top: 0; background: var(--n-fondo, #14181e); }
-#ajustes .controles-tabla tr.grupo th { padding-top: 12px; color: var(--n-verdemar); font: 600 12px "Geist Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .06em; }
-#ajustes .controles-tabla td.defecto kbd { margin-right: 2px; }
-#ajustes .controles-tabla td.fija { opacity: .55; }
-#ajustes .controles-tabla .suya-boton { min-width: 5.5em; padding: 2px 10px; border: 1px dashed currentColor; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-#ajustes .controles-tabla .suya-boton.escuchando { border-style: solid; outline: 2px solid #ffd27a; }
-#ajustes .controles-tabla .suya-borrar { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 16px; }
-#ajustes .controles-tabla .controles-aviso { min-height: 1.6em; margin: 6px 0; }
-#ajustes .controles-tabla .controles-reset { float: right; margin: 4px 0; }
-#ajustes .controles-tabla .controles-otros { margin-top: 12px; font-size: 12px; opacity: .8; }
-#ajustes .controles-tabla .controles-otros ul { margin: 4px 0 0; padding-left: 18px; }
 #teclas .teclas-lista dt.grupo, #teclas .teclas-lista dd.grupo { margin-top: 6px; color: var(--n-verdemar); text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
 
 /* keymap v1: Ctrl+H hides the whole interface; only the 3D view and the microphone warning stay */
@@ -935,3 +733,97 @@ html:not([data-aparato^="movil"]) #dialogo button:not(.adios):hover { background
 
 /* 11-11: while a person talks to you, the box stays beside them (dialogo.ts sitioJunto sets --dlg-x / --dlg-y every frame) */
 html:not([data-aparato^="movil"]) body :is(#dialogo, #mision-ahora).anclado { left: var(--dlg-x) !important; top: var(--dlg-y) !important; right: auto !important; bottom: auto !important; transform: none !important; }
+
+/* 2026-12-07: the conversation's «Listen», and the quest card a person opens beside them when they offer one (dialogo.ts).
+   Tall, at the person's height, structured: «New quest» and the title, what they say, what you have to do, what you will get,
+   and the answers at the foot. Room to breathe between the parts. The reader's bar rises into .dlg-escuchar (lector.css). */
+#dialogo .dlg-escuchar { margin: 4px 0 10px; }
+#dialogo .dlg-escuchar[hidden] { display: none; }
+#dialogo button.dlg-leer {
+  display: inline-flex; align-items: center; gap: 7px; width: auto; padding: 6px 12px 6px 10px !important; border-radius: 999px !important;
+  border: 1px solid rgba(166, 218, 213, .38) !important; background: rgba(1, 124, 141, .14) !important; color: var(--n-verdemar) !important;
+  font: 600 12px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .04em; cursor: pointer;
+}
+#dialogo button.dlg-leer:hover { background: rgba(1, 124, 141, .32) !important; }
+#dialogo button.dlg-leer[hidden] { display: none; }
+#dialogo .dlg-min { color: var(--n-texto2); font-weight: 500; }
+#dialogo .dlg-mision { margin: 10px 0 6px; padding-top: 10px; border-top: 1px solid rgba(249, 235, 220, .12); }
+#dialogo .dlg-mision[hidden], #dialogo .dlg-detalle[hidden], #dialogo .dlg-detalle [hidden] { display: none; }
+#dialogo .dlg-etq { margin: 0 0 4px; font: 600 10px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--n-ambar); }
+#dialogo .dlg-titulo { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; color: var(--n-texto); }
+#dialogo .dlg-lectura .texto { line-height: 1.55; }
+#dialogo[data-ficha="mision"] .dlg-lectura .texto { font-size: 15px; margin: 0 0 6px; }
+#dialogo .dlg-resumen { margin: 0 0 4px; color: var(--n-texto2); line-height: 1.5; }
+#dialogo .dlg-detalle h4 { margin: 14px 0 7px; font: 600 10px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--n-verdemar); }
+#dialogo .dlg-objetivos { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+#dialogo .dlg-objetivos li { position: relative; padding-left: 20px; line-height: 1.45; }
+#dialogo .dlg-objetivos li::before { content: ""; position: absolute; left: 2px; top: .45em; width: 8px; height: 8px; border: 1.5px solid var(--n-verdemar); border-radius: 2px; transform: rotate(45deg); }
+#dialogo .dlg-premios { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+#dialogo .dlg-premios li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(239, 165, 23, .32); background: rgba(239, 165, 23, .07); }
+#dialogo .dlg-premios .ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 6px; background: rgba(239, 165, 23, .16); color: var(--n-ambar); }
+#dialogo .dlg-premios li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#dialogo .dlg-premios small { font: 500 10px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--n-texto2); }
+#dialogo[data-ficha="mision"] .opciones { flex-direction: row; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(249, 235, 220, .12); }
+#dialogo[data-ficha="mision"] .opciones button { flex: 1 1 auto; justify-content: center; }
+html:not([data-aparato^="movil"]) body #dialogo[data-ficha="mision"] { width: 420px !important; max-height: min(640px, calc(100% - 220px)) !important; padding: 16px 18px 0 !important; }
+/* the answers stay at the card's foot when a long quest scrolls */
+#dialogo[data-ficha="mision"] .opciones { position: sticky; bottom: 0; z-index: 1; margin-left: -18px; margin-right: -18px; padding: 12px 18px 14px; background: rgba(30, 26, 23, .97); }
+#dialogo[data-ficha="mision"] .estado:empty { display: none; }
+#dialogo[data-ficha="mision"] .adios { position: absolute; top: 10px; right: 12px; margin: 0 !important; } /* the same X + Close + Esc, in the card's top corner */
+html:not([data-aparato^="movil"]) #dialogo[data-ficha="mision"] .opciones button:first-child { background: #017C8D !important; border-color: rgba(166, 218, 213, .55) !important; }
+/* ==== pulido-hud: ONE family for every HUD piece (top bar, character card, Aventuras, skills and action bars, clock) ====
+   The recipe: dark glass (the frames table's 55 %), a 1 px cream hairline, a still sea-green veil, radius 6 for a control and
+   8 for a frame, Geist 13/600 for a label, Geist Mono 11 for a key, a 20 px Phosphor icon; turquoise for «you can act»
+   (hover, pressed, focus), amber for «ready / new», grana for «live». Shared variables — MAPAS and AVATAR use these when they join:
+   --hud-cristal  the frame glass          --hud-control   a control resting on that glass (+ -h hover)
+   --hud-filete   the hairline             --hud-velo      the veil (a background-image: no shadows in Nocturno)
+   --hud-blur     the blur of a stand-alone control          --hud-ico   the icon side */
+:root {
+  --hud-cristal: rgba(30, 26, 23, .55); --hud-control: rgba(41, 36, 32, .62); --hud-control-h: rgba(41, 36, 32, .86);
+  --hud-filete: rgba(249, 235, 220, .2); --hud-velo: linear-gradient(180deg, rgba(166, 218, 213, .07), rgba(166, 218, 213, 0) 60%);
+  --hud-blur: blur(8px) saturate(120%); --hud-ico: 20px;
+}
+/* controls: the top bar's buttons and the chips of both bottom bars */
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button, #habilidades .hueco) {
+  background-color: var(--hud-control) !important; background-image: var(--hud-velo) !important;
+  border: 1px solid var(--hud-filete) !important; border-radius: var(--n-r-control) !important; color: var(--n-texto) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease, transform .15s ease;
+}
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button) { -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); } /* stand-alone: its own glass */
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button, #habilidades button.hueco):hover { border-color: var(--n-turquesa) !important; background-color: var(--hud-control-h) !important; }
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button, #habilidades button.hueco):active { transform: scale(.97); }
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button:not(#microfono), #acciones button)[aria-pressed="true"],
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button)[aria-expanded="true"] {
+  background-color: rgba(1, 142, 161, .28) !important; border-color: var(--n-turquesa) !important; color: var(--n-texto) !important; font-weight: 600;
+}
+html:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button):disabled { opacity: .5; cursor: default; transform: none; }
+html:not([data-aparato^="movil"]) body #barra-arriba > button .icono { width: var(--hud-ico); height: var(--hud-ico); }
+html:not([data-aparato^="movil"]) body #barra-arriba > .separador { display: none; } /* a loose rule between two groups: the gap says it */
+html:not([data-aparato^="movil"]) body #barra-arriba > #avisos-abrir { margin-left: 6px; }
+/* the bottom bars: the same height of chip (48), the same padding, the same keys, one axis and width (the table) */
+html:not([data-aparato^="movil"]) body #acciones { padding: 8px; align-content: flex-end; }
+html:not([data-aparato^="movil"]) body #acciones button { min-height: 48px; }
+html:not([data-aparato^="movil"]) body #acciones kbd { font: 11px/1.3 "Geist Mono", ui-monospace, monospace; } /* the skill slots keep 12 px (test/movil.test.ts: nothing a player acts on under 12) */
+html:not([data-aparato^="movil"]) body #acciones kbd { border-color: var(--hud-filete); }
+html:not([data-aparato^="movil"]) body #habilidades { padding: 8px; }
+html:not([data-aparato^="movil"]) body #habilidades .hueco { font: 600 13px "Geist", system-ui, sans-serif; opacity: 1; }
+html:not([data-aparato^="movil"]) body #habilidades .hueco:not(button) { color: var(--n-texto2); }
+html:not([data-aparato^="movil"]) body #habilidades button.hueco { opacity: 1; color: var(--n-texto2); } /* off = not enough Carga: the text dims, the box stays legible */
+html:not([data-aparato^="movil"]) body #habilidades button.hueco.lista { color: var(--n-texto); border-color: var(--n-ambar) !important; }
+html:not([data-aparato^="movil"]) body #habilidades button.hueco:focus-visible { outline: 2px solid var(--n-turquesa); outline-offset: 2px; }
+/* the frames: the veil on top of the table's glass; the hairline and the 8 px corner are the table's */
+html[data-densidad-nivel]:not([data-sin-cristal]):not(.alto-contraste):not([data-aparato^="movil"]) body :is(#hud-personaje, #acciones, #habilidades, #reloj, #misiones, #mision-seguida):not(:empty) { background-image: var(--hud-velo) !important; }
+/* Aventuras: a frame that is also a button — turquoise to act, a tint when its book is open */
+html:not([data-aparato^="movil"]) body #misiones .icono { width: var(--hud-ico); height: var(--hud-ico); }
+html:not([data-aparato^="movil"]) body #misiones { font: 600 13px "Geist", system-ui, sans-serif; gap: 8px; padding: 0 12px; transition: border-color .15s ease, background-color .15s ease; }
+html[data-densidad-nivel]:not([data-aparato^="movil"]) body #misiones:hover { border-color: var(--n-turquesa) !important; }
+html[data-densidad-nivel]:not([data-aparato^="movil"]) body #misiones[aria-expanded="true"] { background-color: rgba(1, 142, 161, .28) !important; border-color: var(--n-turquesa) !important; }
+/* the character card: the same hover as every control; the portrait is a control too */
+#hud-personaje > #hud-personaje-abrir:hover, #hud-personaje .hp-retrato:hover { border-color: var(--n-turquesa); }
+/* off switches: plain surface at the lowest quality, black and white in high contrast */
+html[data-sin-cristal]:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button, #habilidades .hueco) { background-color: var(--n-elev) !important; background-image: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.alto-contraste:not([data-aparato^="movil"]) body :is(#barra-arriba > button, #acciones button, #habilidades .hueco) { background-color: #000 !important; background-image: none !important; border-color: #fff !important; color: #fff !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-motion: reduce) { html body :is(#barra-arriba > button, #acciones button, #habilidades .hueco, #misiones) { transition: none; } html body :is(#barra-arriba > button, #acciones button):active { transform: none; } }
+/* pulido-hud: the drop-zone hint is in the page from the start but its own style arrives later (soltar.ts), so for a while it showed as a pale strip at the bottom-left; hidden until a drag makes it .activo */
+#soltar:not(.activo) { display: none; }

@@ -38,14 +38,15 @@ test("north on the rim: up for a north-up map, swinging round as the map turns w
   for (const g of [0.3, -1.1, 2.4]) { const p = puntoNorte(g, c, r); cerca(Math.hypot(p.x - c, p.y - c), r, 1e-9); } // always on the rim
 });
 
-test("the minimap builds the north button, draws no letter, and the button's pressing re-centres (code shape)", () => {
+test("the minimap builds the north button (a compass that points north), draws no letter, and the button's pressing re-centres (code shape)", () => {
   const f = leer("apps/plaza/mapa.ts");
   assert.match(f, /id = "minimapa-norte"/);
-  assert.match(f, /class="letra"[^>]*>N</, "a readable N inside the button, not an icon you have to guess");
+  assert.match(f, /bNorte\.innerHTML = icono\("compass"/, "the house compass icon, its needle turned by the CSS variable --norte");
+  assert.match(f, /setProperty\("--norte-x"/, "the rim position goes out as variables: the folded phone minimap shows the N there (mapa.css)");
   assert.doesNotMatch(f, /fillText\("N"/, "the painted N is gone");
   assert.match(f, /bNorte\.addEventListener\("click"/);
   assert.match(f, /function recentrarMini\(\)[^}]*ponerZoom\(ZOOM_INICIAL\); ponerGiro\(false\)/, "pressing it: usual radius and north up");
   const movil = leer("apps/plaza/movil.css");
   assert.doesNotMatch(movil, /#minimapa \.norte \{ display: none/, "the N must stay visible on the folded phone minimap");
-  assert.match(movil, /#minimapa \.norte \{ width: 20px/, "smaller on the 62 px phone minimap, but there");
+  assert.match(leer("apps/plaza/mapa.css"), /html\[data-aparato\^="movil"\] body #minimapa #minimapa-norte \{[^}]*width: 20px/, "smaller on the 62 px phone minimap, but there");
 });

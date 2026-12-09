@@ -15,6 +15,9 @@ export const TEXTO_LARGO_MAX = 800;           // QA gap 4: the stack and the lon
 export const MAX_CONSOLA_QA = 50;              // per session and per kind (`error`, `aviso`), only for reports that say `completo: true`: apart from the 10 errors above
 export const MAX_ACCIONES_PER_SESSION = 200;   // per session, apart from the reports above: a dice-happy player must not push out the pulses
 /** The actions a page may log (kind `accion`): ids only, never free text. A new action is added here AND in apps/plaza/acciones-informe.ts. */
+export const MAX_PRUEBAS_PER_SESSION = 200;    // QA verdicts per session (the QA adventure has ~20 tests; a tester may change their mind), apart from the reports above
+/** The verdicts of a QA test marked from inside the world (kind `prueba`). A new one is added here AND in features/misiones/formato.ts `VEREDICTOS_QA`. */
+export const VEREDICTOS_PRUEBA = ["pasa", "en_parte", "no_pasa"] as const;
 export const ACCIONES = ["dados", "foto", "soltar", "salto-manos", "cuerpo-vr", "velocidad-vr"] as const;
 export const CONTEO_MAX = 1_000_000;
 
@@ -53,6 +56,9 @@ export const SHAPES: Record<string, Shape> = {
   /** something the player did that nothing else leaves a trace of (`que` is one of ACCIONES; `detalle` a short fixed word like «2d6» or «caña»,
    *  `valor` a number such as a speed in %, `activo` an on/off; never names, texts or places) */
   accion: { que: "texto", detalle: "texto", valor: "numero", activo: "bool" },
+  /** a QA test marked from inside the world (the QA adventure): `clave` = the test (`escaleras`), `veredicto` = one of VEREDICTOS_PRUEBA. Written ONLY when it
+   *  carries the `qa` mark, which the server keeps only when it runs in QA mode (a report of a normal server is dropped). docs/extender/qa-aventura.md */
+  prueba: { clave: "texto", veredicto: "texto", qa: "texto" },
   /** entering or leaving VR/AR, or failing to */
   xr: { modo: "texto", accion: "texto", detalle: "texto" },
   /** an uncaught error in the page. QA gap 4 (all optional; an old page sends none of them): in full mode (`?qa=consola`) the message and place are
@@ -91,7 +97,7 @@ function sumar(t: Totales, p: Rec): void {
   t.largos += n(p.largos); t.cambiosRes += n(p.cambiosRes); t.loaf += n((p.loaf as Rec | undefined)?.n); t.programasMax = Math.max(t.programasMax, n(p.programas));
 }
 
-type Viva = { id: string; inicio: number; informes: number; acciones: number; errores: number; consolaQA: { error: number; aviso: number }; entrada?: Rec; pulso?: Rec; xr: string[]; totales: Totales };
+type Viva = { id: string; inicio: number; informes: number; acciones: number; pruebas: number; errores: number; consolaQA: { error: number; aviso: number }; entrada?: Rec; pulso?: Rec; xr: string[]; totales: Totales };
 export type SesionesOpts = { dir: string | null; log?: (line: string) => void; now?: () => number };
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -115,7 +121,7 @@ export class Sesiones {
   /** A connection opened (call right after the instance spawns its avatar). */
   abrir(entity: number): void {
     const t = this.now();
-    this.vivas.set(entity, { id: `s${t.toString(36)}${entity.toString(36)}`, inicio: t, informes: 0, acciones: 0, errores: 0, consolaQA: { error: 0, aviso: 0 }, xr: [], totales: totalesVacios() });
+    this.vivas.set(entity, { id: `s${t.toString(36)}${entity.toString(36)}`, inicio: t, informes: 0, acciones: 0, pruebas: 0, errores: 0, consolaQA: { error: 0, aviso: 0 }, xr: [], totales: totalesVacios() });
   }
 
   /** A REPORT from that connection. Returns false when it is dropped (unknown kind, too many, second `entrada`). */
@@ -127,6 +133,13 @@ export class Sesiones {
       const datos = limpiar(shape, raw);
       if (v.acciones >= MAX_ACCIONES_PER_SESSION || !(ACCIONES as readonly unknown[]).includes(datos.que)) { this.stats.descartados++; return false; }
       v.acciones++; this.stats.informes++;
+      this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k, ...datos });
+      return true;
+    }
+    if (v && shape && k === "prueba") { // QA verdicts: only in QA mode (the mark survived the server's gate), a known verdict, a plain key, their own budget
+      const datos = limpiar(shape, raw);
+      if (!datos.qa || !/^[a-z0-9-]{1,32}$/.test(String(datos.clave ?? "")) || !(VEREDICTOS_PRUEBA as readonly unknown[]).includes(datos.veredicto) || v.pruebas >= MAX_PRUEBAS_PER_SESSION) { this.stats.descartados++; return false; }
+      v.pruebas++; this.stats.informes++;
       this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k, ...datos });
       return true;
     }
@@ -152,6 +165,21 @@ export class Sesiones {
     else if (k === "error" && ++v.errores > MAX_ERRORS_WRITTEN) return true; // counted, not written
     this.escribir({ t: new Date(this.now()).toISOString(), sesion: v.id, k, ...datos });
     return true;
+  }
+
+  /** QA: a Graboso clip of this connection was kept (written by the server, never a client report: `clip` is not in SHAPES). `datos` are the
+   *  server's own facts (file name, bytes, kind, the seconds the page claimed, where the player stood); the session id and the device class of
+   *  its `entrada` are added here. An unknown connection (entity -1) still writes the line, with no session. */
+  clip(entity: number, datos: Rec): void {
+    const v = this.vivas.get(entity);
+    this.escribir({ t: new Date(this.now()).toISOString(), ...(v ? { sesion: v.id } : {}), k: "clip", ...datos, ...(typeof v?.entrada?.clase === "string" ? { clase: v.entrada.clase } : {}), ...(typeof v?.entrada?.aparato === "string" ? { aparato: v.entrada.aparato } : {}) });
+  }
+
+  /** QA: a piece of the tester's voice of this connection was kept (written by the server, never a client report: `voz` is not in SHAPES).
+   *  `datos` = file name, bytes, kind, the bounded start (UTC, ISO) and the seconds; the session id and the device class are added here. */
+  voz(entity: number, datos: Rec): void {
+    const v = this.vivas.get(entity);
+    this.escribir({ t: new Date(this.now()).toISOString(), ...(v ? { sesion: v.id } : {}), k: "voz", ...datos, ...(typeof v?.entrada?.clase === "string" ? { clase: v.entrada.clase } : {}), ...(typeof v?.entrada?.aparato === "string" ? { aparato: v.entrada.aparato } : {}) });
   }
 
   /** The connection closed. Writes a closing line only for sessions that reported something. */

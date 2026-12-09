@@ -28,6 +28,8 @@ export const ANCLAS: readonly Ancla[] = ["arriba-izquierda", "arriba-centro", "a
  *  `ancho` is required for `-centro` (the CSS centres with it); `alto` and `ancho` may be left to the content. */
 export type Caja = {
   ancla: Ancla; dx: number; dy: number; ancho?: number; alto?: number;
+  /** a floor, not a height: the box grows with its content (the action bar wraps to a second row and grows UP) */
+  altoMin?: number;
   /** Frames this one stacks behind, in the direction of its anchor (a bottom frame sits above them, a top frame below them): the ids of the table.
    *  Their real height is read in the page (apps/plaza/sitio-marcos.ts → `--sitio-<id>`), so a bar that grows a row pushes the ones beyond it
    *  instead of being drawn under them, and a hidden one leaves no gap. */
@@ -73,22 +75,22 @@ export type MarcoDensidad = {
 
 /** The panels the page has today. Mínimo = the «now» line, the folded chat, the contextual action and nothing else. */
 export const MARCOS_PLAZA: readonly MarcoDensidad[] = [
-  { id: "hud.ahora", selector: "#mision-seguida", densidad: "minimo", cuando: "siempre", caja: { ancla: "arriba-izquierda", dx: 16, dy: 14, ancho: 480, alto: 38 }, cristal: 8, get nombre() { return tx("«Now» line (the followed adventure)", "Línea de «ahora» (la aventura seguida)"); } },
-  { id: "hud.avisos", selector: "#avisos-pila", densidad: "minimo", cuando: "al_cambiar", segundos: SEGUNDOS_AL_CAMBIAR, caja: { ancla: "arriba-centro", dx: 0, dy: 14, ancho: 440 }, cajaCompacta: { dy: 60 }, cajaEstrecha: { ancho: 340, dx: 40 }, cristal: 8, get nombre() { return tx("Notice stack (≤ 3, 6 s)", "Pila de avisos (≤ 3, 6 s)"); } },
+  { id: "hud.ahora", selector: "#mision-seguida", densidad: "minimo", cuando: "siempre", caja: { ancla: "arriba-izquierda", dx: 16, dy: 16, ancho: 480, alto: 38 }, cristal: 8, get nombre() { return tx("«Now» line (the followed adventure)", "Línea de «ahora» (la aventura seguida)"); } },
+  { id: "hud.avisos", selector: "#avisos-pila", densidad: "minimo", cuando: "al_cambiar", segundos: SEGUNDOS_AL_CAMBIAR, caja: { ancla: "arriba-centro", dx: 0, dy: 16, ancho: 440 }, cajaCompacta: { dy: 60 }, cajaEstrecha: { ancho: 340, dx: 40 }, cristal: 8, get nombre() { return tx("Notice stack (≤ 3, 6 s)", "Pila de avisos (≤ 3, 6 s)"); } },
   // P15: no `cristal`: this one is not a dim glass chip like the rest, it is the house amber (tema.css) so it is not lost among them; set 24 px clear of the action bar
   { id: "hud.accion", selector: "#interactuar", densidad: "minimo", cuando: "siempre", caja: { ancla: "abajo-centro", dx: 0, dy: 16, ancho: 360, alto: 52, tras: ["hud.acciones", "hud.habilidades"] }, cajaEstrecha: { ancla: "abajo-derecha", dx: 16 }, get nombre() { return tx("Contextual action", "Acción contextual"); } },
   { id: "hud.chat", selector: "#chat", densidad: "minimo", cuando: "siempre", caja: { ancla: "abajo-izquierda", dx: 16, dy: 16, ancho: 440 }, get nombre() { return tx("Chat (the container: list, typing line and pill)", "Chat (el contenedor: lista, línea de escribir y pastilla)"); } },
   { id: "hud.chat.pastilla", selector: "#chat-boton", densidad: "minimo", cuando: "siempre", get nombre() { return tx("Folded chat (pill)", "Chat plegado (pastilla)"); } },
   { id: "hud.chat.lineas", selector: "#chat-lista", densidad: "normal", cuando: "al_cambiar", segundos: SEGUNDOS_AL_CAMBIAR, fijoEn: ["completo"], cristal: 12, get nombre() { return tx("Chat: latest lines", "Chat: últimas líneas"); } },
-  { id: "hud.barra", selector: "#barra-arriba", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 14 }, get nombre() { return tx("Button bar", "Barra de botones"); } },
-  { id: "hud.reloj", selector: "#reloj", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 62, alto: 28 }, cristal: 8, get nombre() { return tx("Clock", "Reloj"); } },
-  { id: "hud.minimapa", selector: "#minimapa", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 94 }, get nombre() { return tx("Minimap", "Minimapa"); } },
-  { id: "hud.personaje", selector: "#hud-personaje", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-izquierda", dx: 16, dy: 62, ancho: 290 }, cristal: 12, get nombre() { return tx("Character: Status, Load and Breath", "Personaje: Estado, Carga y Aliento"); } },
-  { id: "hud.misiones", selector: "#misiones", densidad: "normal", cuando: "bajo_demanda", tecla: "KeyJ", caja: { ancla: "arriba-derecha", dx: 16, dy: 292, ancho: 292, alto: 40 }, cristal: 12, get nombre() { return tx("Adventures (button; J opens the journal)", "Aventuras (botón; J abre el libro)"); } },
-  { id: "hud.objetivo", selector: "#objetivo", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-centro", dx: 0, dy: 14, ancho: 340, tras: ["hud.avisos"] }, cajaCompacta: { dy: 60 }, cajaEstrecha: { dx: 40 }, cristal: 12, get nombre() { return tx("Target (the creature aimed at)", "Objetivo (criatura apuntada)"); } },
+  { id: "hud.barra", selector: "#barra-arriba", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 16 }, get nombre() { return tx("Button bar", "Barra de botones"); } },
+  { id: "hud.reloj", selector: "#reloj", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 64, alto: 28 }, cristal: 8, get nombre() { return tx("Clock", "Reloj"); } },
+  { id: "hud.minimapa", selector: "#minimapa", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-derecha", dx: 16, dy: 96 }, get nombre() { return tx("Minimap", "Minimapa"); } },
+  { id: "hud.personaje", selector: "#hud-personaje", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-izquierda", dx: 16, dy: 64, ancho: 290 }, cristal: 12, get nombre() { return tx("Character: Status, Load and Breath", "Personaje: Estado, Carga y Aliento"); } },
+  { id: "hud.misiones", selector: "#misiones", densidad: "normal", cuando: "bajo_demanda", tecla: "KeyJ", caja: { ancla: "arriba-derecha", dx: 16, dy: 296, ancho: 292, alto: 40 }, cristal: 12, get nombre() { return tx("Adventures (button; J opens the journal)", "Aventuras (botón; J abre el libro)"); } },
+  { id: "hud.objetivo", selector: "#objetivo", densidad: "normal", cuando: "siempre", caja: { ancla: "arriba-centro", dx: 0, dy: 16, ancho: 340, tras: ["hud.avisos"] }, cajaCompacta: { dy: 60 }, cajaEstrecha: { dx: 40 }, cristal: 12, get nombre() { return tx("Target (the creature aimed at)", "Objetivo (criatura apuntada)"); } },
   { id: "hud.habilidades", selector: "#habilidades", densidad: "normal", cuando: "siempre", caja: { ancla: "abajo-centro", dx: 0, dy: 16, ancho: 360, alto: 66, tras: ["hud.acciones"] }, cajaEstrecha: { ancla: "abajo-derecha", dx: 16 }, cristal: 12, get nombre() { return tx("Skills (3 slots)", "Habilidades (3 huecos)"); } },
   { id: "hud.acciones", selector: "#acciones", densidad: "normal", cuando: "siempre", // no `alto`: the bar grows UP with its chips (one row of up to four, then a second), and what is stacked over it follows (`tras`)
-  caja: { ancla: "abajo-centro", dx: 0, dy: 16, ancho: 360 }, cajaEstrecha: { ancla: "abajo-derecha", dx: 16 }, cristal: 12, get nombre() { return tx("Action bar", "Barra de acciones"); } },
+  caja: { ancla: "abajo-centro", dx: 0, dy: 16, ancho: 360, altoMin: 66 }, cajaEstrecha: { ancla: "abajo-derecha", dx: 16 }, cristal: 12, get nombre() { return tx("Action bar", "Barra de acciones"); } },
   { id: "hud.ayuda", selector: "#help", densidad: "completo", cuando: "siempre", caja: { ancla: "abajo-derecha", dx: 16, dy: 16, ancho: 410 }, cajaEstrecha: { ancla: "abajo-izquierda", tras: ["hud.chat"] }, cristal: 12, get nombre() { return tx("Key help", "Ayuda de teclas"); } },
 ];
 /** Not governed by the dial, on purpose: events and what you asked for (mission banner, narrator, dice, summons, the open
@@ -181,7 +183,7 @@ function reglasCaja(c: Caja): string {
   const d = c.tras?.length ? `calc(${px(c.dy)} + ${c.tras.map((id) => `var(${nombreSitio(id)}, 0px)`).join(" + ")})` : px(c.dy); // pushed past the frames it stacks behind
   const v = c.ancla.startsWith("arriba") ? `top:${d} !important;bottom:auto !important;` : `bottom:${d} !important;top:auto !important;`;
   return `position:fixed !important;${h}${v}margin:0 !important;transform:none !important;box-sizing:border-box !important;`
-    + (c.ancho ? `width:${px(c.ancho)} !important;max-width:calc(100vw - 32px) !important;` : "") + (c.alto ? `height:${px(c.alto)} !important;` : "");
+    + (c.ancho ? `width:${px(c.ancho)} !important;max-width:calc(100vw - 32px) !important;` : "") + (c.alto ? `height:${px(c.alto)} !important;` : "") + (c.altoMin ? `min-height:${px(c.altoMin)} !important;` : "");
 }
 /** The one stylesheet that places and dresses the frames, made from the table (so the table is the only place a position lives).
  *  `html[data-densidad-nivel]` in front makes each rule beat the older id rules of the page without reordering anything. */

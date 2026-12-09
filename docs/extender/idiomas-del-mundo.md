@@ -19,6 +19,9 @@ un reinicio no trae una lista vieja. Límite: las líneas nuevas entran en el in
 contra `<mundo>/entorno/<fichero>`.
 Código: `packages/server/src/idiomas.ts`, `entorno-idioma.ts`; pruebas: `test/idiomas.test.ts`, `test/idiomas-entorno.test.ts`. **Para añadir un idioma:** copia la carpeta `idiomas/es.*` con el
 nuevo código, traduce los valores, pon `"idioma"` en la ficha.
+**Un mundo que nace en otro idioma:** `MOTOR_IDIOMA=es` (con `MOTOR_PLANTILLA`) escribe `"idioma": "es"` en la `ficha.json` del mundo
+al nacer, y desde entonces lo dice su ficha; un mundo que ya existe no cambia. Un código que no es de idioma no arranca y dice qué poner.
+Pruebas: `test/idioma-nacimiento.test.ts`.
 **Lo que NO hace todavía** (siguientes trozos): un idioma por jugador (hoy es el del mundo); las plantillas que no son el Taller
 (`hermes`, `tabletop-rpg-room`, `art-gallery`: su `entorno/` sigue en inglés); los avisos y rótulos que pone el motor mismo (el panel del cable,
 «Wire … created») y los botones de la página (Construir, Añadir…; por eso el inglés de las misiones los cita con su nombre en castellano entre paréntesis).

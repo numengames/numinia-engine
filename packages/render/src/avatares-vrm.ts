@@ -324,8 +324,8 @@ function puntosDeSuela(vrm: VRM): Float32Array | null {
 }
 
 /** What the gait polish does to one copy between frames (see avatares-politica.ts `esMarcha`): the fade 0…1 and the head's slow average. */
-export type Ajuste = { marcha: number; cuello: THREE.Quaternion; cabeza: THREE.Quaternion; listo: boolean; suela: number; inclinar: number; ladear: number; vAntes: number; rumboAntes: number; /** how much of the relaxed hand the fingers wear (0…1) */ manos: number };
-export const nuevoAjuste = (): Ajuste => ({ marcha: 0, cuello: new THREE.Quaternion(), cabeza: new THREE.Quaternion(), listo: false, suela: 0, inclinar: 0, ladear: 0, vAntes: 0, rumboAntes: 0, manos: 0 });
+export type Ajuste = { marcha: number; cuello: THREE.Quaternion; cabeza: THREE.Quaternion; listo: boolean; suela: number; /** how far each ankle is held up (m): [left, right] */ pies: [number, number]; inclinar: number; ladear: number; vAntes: number; rumboAntes: number; /** how much of the relaxed hand the fingers wear (0…1) */ manos: number };
+export const nuevoAjuste = (): Ajuste => ({ marcha: 0, cuello: new THREE.Quaternion(), cabeza: new THREE.Quaternion(), listo: false, suela: 0, pies: [0, 0], inclinar: 0, ladear: 0, vAntes: 0, rumboAntes: 0, manos: 0 });
 
 type DedoNodo = { hueso: THREE.Object3D; dedo: (typeof DEDOS)[number]; junta: 0 | 1 | 2; der: boolean };
 const _dedos = new WeakMap<Copia, DedoNodo[]>(); // the 30 finger bones of a copy, found once
@@ -420,4 +420,44 @@ export function suelaMasBaja(c: Copia): number | null {
     for (let k = 0; k < SUELA_PUNTOS; k++) { _p.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld); min = Math.min(min, _p.y - base); }
   }
   return min === Infinity ? null : min;
+}
+
+const _pp = new THREE.Vector3();
+/**
+ * Keep each foot out of the SLOPE it steps on (QA 7-12: «las cuestas las sube, pero se le siguen enterrando los pies»). `suelaMasBaja` + the body lift
+ * only know a flat floor at the root's height, so on a ramp the foot reaching uphill (or any foot ahead of the body) goes under the surface by
+ * reach × tan(slope). Here every sole point is compared with the surface under THAT point (`superficie(x, z)` = the walkable height, m): the
+ * deepest one says how far the ankle must come up, and the knee bends for it with the hips staying put (the same two-bone solve as `bajarCadera`).
+ * Only ever lifts (a foot above the surface is left to the clip). `raizY` = the world height the root will have this frame. Call after
+ * `humanoid.update()` and the body lift; returns true when a leg changed, so the caller runs `humanoid.update()` once more.
+ * `meta` = how far each ankle must come up now (m), `aj.pies` = the smoothed value (rises at once, relaxes in a few frames).
+ */
+export function ajustarPies(c: Copia, aj: Ajuste, o: { raizY: number; superficie: (x: number, z: number) => number; dt: number; max: number; sube: number; baja: number }): boolean {
+  const s = c.plantilla.suela;
+  if (!s) return false;
+  const e = c.plantilla.vrm.meta.metaVersion === "0" ? -1 : 1;
+  c.raiz.getWorldPosition(_p);
+  const base = _p.y;
+  let cambio = false;
+  for (let lado = 0; lado < 2; lado++) {
+    const pie = c.humanoid.getRawBoneNode(lado === 0 ? "leftFoot" : "rightFoot");
+    if (!pie) continue;
+    pie.updateWorldMatrix(true, false);
+    let falta = 0;
+    for (let k = 0; k < SUELA_PUNTOS; k++) {
+      _pp.fromArray(s, (lado * SUELA_PUNTOS + k) * 3).applyMatrix4(pie.matrixWorld);
+      const sup = o.superficie(_pp.x, _pp.z);
+      if (Number.isFinite(sup)) falta = Math.max(falta, sup - (_pp.y - base + o.raizY));
+    }
+    const meta = Math.min(o.max, Math.max(0, falta));
+    const d = meta - aj.pies[lado];
+    aj.pies[lado] = Math.abs(d) < 0.0005 ? meta : aj.pies[lado] + d * (1 - Math.exp(-(d > 0 ? o.sube : o.baja) * Math.max(0, o.dt)));
+    if (aj.pies[lado] < 0.002) continue;
+    const nombre = lado === 0 ? "left" : "right", h = c.humanoid;
+    const su = h.getNormalizedBoneNode(`${nombre}UpperLeg` as "leftUpperLeg"), inf = h.getNormalizedBoneNode(`${nombre}LowerLeg` as "leftLowerLeg"), pi = h.getNormalizedBoneNode(`${nombre}Foot` as "leftFoot"), cad = h.getNormalizedBoneNode("hips");
+    if (!su || !inf || !pi || !cad) continue;
+    _arriba.set(0, 1, 0).applyQuaternion(_qh.copy(cad.quaternion).invert());
+    if (bajarCadera({ superior: su, inferior: inf, pie: pi }, _arriba, aj.pies[lado], e)) cambio = true;
+  }
+  return cambio;
 }
