@@ -79,6 +79,8 @@ const MAGIAS: Record<string, (b: Uint8Array) => boolean> = {
   mp4: (b) => empieza(b, 4, ascii("ftyp")),
   webm: (b) => empieza(b, 0, [0x1a, 0x45, 0xdf, 0xa3]),
 };
+/** The same table looked up by a kind's name: a Map, so a name such as `constructor` never reaches Object's prototype. */
+const MAGIA_DE = new Map(Object.entries(MAGIAS));
 
 /** Do these bytes look like a file of this kind? Models are read whole (comprobarGlb; a .vrm must also carry its
  * VRM extension); the rest by their first bytes. Never throws. */
@@ -94,8 +96,9 @@ export function comprobarFichero(tipo: string, b: Uint8Array): Result<{ tipo: st
     if (!g.ok) return { ok: false, issues: g.issues };
     const ext = (g.value.json.extensions ?? {}) as Record<string, unknown>;
     if (tipo === "vrm" && !ext.VRM && !ext.VRMC_vrm) return fail("vrm.extensions", "es un .glb sin la extensión VRM: no es un avatar VRM");
-  } else if (!Object.prototype.hasOwnProperty.call(MAGIAS, tipo) || !MAGIAS[tipo](b)) {
-    return fail("magic", `los primeros bytes no son los de un .${tipo}: ¿es otro tipo de fichero con la extensión cambiada?`);
+  } else {
+    const magia = MAGIA_DE.get(tipo);
+    if (!magia || !magia(b)) return fail("magic", `los primeros bytes no son los de un .${tipo}: ¿es otro tipo de fichero con la extensión cambiada?`);
   }
   return { ok: true, value: { tipo, bytes: b.length } };
 }
